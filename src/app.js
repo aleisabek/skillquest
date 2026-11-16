@@ -939,7 +939,7 @@ function quizStep(s){
            : '<div class="opts">'+order.map(k=>'<button class="opt" data-k="'+k+'">'+q[3][k]+'</button>').join('')+'</div>')+
     '<div id="after"></div></div>';
   const advance = ()=>{ s.i++; s.showChoices = false; s.usedChoices = false; quizStep(s); };
-  const finish = (ok, viaChoice, your)=>{
+  const finish = (ok, viaChoice, your, picked)=>{
     /* Mistake journal: retries update their entry; new misses are saved with your answer. */
     if(idx.journal){ if(journalResult(idx.journal, ok)) noteReview(); if(ok){ s.right++; addXP(10); } }
     else {
@@ -959,7 +959,7 @@ function quizStep(s){
     const nx = s.i+1 < s.items.length || (s.mix && s.mix.n < s.mix.of) ? 'Next' : 'Finish';
     /* After a correct answer on a skill question, ask whether it was sure or a guess: guesses barely raise mastery. */
     const btns = (sid && ok) ? '<button class="primary" id="sure">'+nx+' · I was sure</button><button id="guess">'+nx+' · I guessed</button>' : '<button class="primary" id="next">'+nx+'</button>';
-    $('#after').innerHTML = '<div class="explain">'+(ok?'✅ <b>Correct.</b> ':'❌ <b>Not quite.</b> ')+(!ok ? 'Answer: <b>'+q[3][q[4]]+'</b>. ' : '')+q[5]+'</div>'+(s.mix ? mixReveal(s) : '')+'<div class="row" style="margin-top:12px">'+btns+'</div>';
+    $('#after').innerHTML = '<div class="explain">'+(ok?'✅ <b>Correct.</b> ':'❌ <b>Not quite.</b> ')+(!ok ? whyWrongHTML(q, picked) : '')+(!ok ? 'Answer: <b>'+q[3][q[4]]+'</b>. ' : '')+q[5]+'</div>'+(s.mix ? mixReveal(s) : '')+'<div class="row" style="margin-top:12px">'+btns+'</div>';
     if(sid && ok){
       $('#sure').onclick = ()=>{ recordSkill(sid, true, !viaChoice); advance(); };
       $('#guess').onclick = ()=>{ recordSkill(sid, true, false); advance(); };
@@ -975,7 +975,8 @@ function quizStep(s){
       if(!inp.value.trim()) return;
       const ok = typedOk(inp.value, plainText(q[3][q[4]]));
       inp.disabled = true; $('#chk').disabled = true; inp.classList.add(ok ? 'ok' : 'no');
-      finish(ok, false, inp.value.trim());
+      /* a typed answer that is one of the wrong options gets that option's reason too */
+      finish(ok, false, inp.value.trim(), ok ? -1 : q[3].findIndex((o, k)=>k !== q[4] && typedOk(inp.value, plainText(o))));
     };
     $('#chk').onclick = check;
     inp.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); check(); } };
@@ -984,8 +985,14 @@ function quizStep(s){
     const k = +b.dataset.k, ok = k===q[4];
     view.querySelectorAll('.opt').forEach(x=>{ x.disabled=true; if(+x.dataset.k===q[4]) x.classList.add('right'); });
     if(!ok) b.classList.add('wrong');
-    finish(ok, !!s.usedChoices, plainText(q[3][k]));
+    finish(ok, !!s.usedChoices, plainText(q[3][k]), k);
   });
+}
+/* Why the option you picked is wrong: q[6] lines up with the options (fixed QUIZ items and mcq() generators may have it).
+   Empty when there is no pick (k < 0) or no reason for it, so the general explanation stands alone as before. */
+function whyWrongHTML(q, k){
+  const r = Array.isArray(q[6]) && k >= 0 && k !== q[4] ? q[6][k] : '';
+  return r ? '<span class="whywrong">You picked <b>'+q[3][k]+'</b>: '+r+'</span> ' : '';
 }
 function quizEnd(s){
   if(s.then) return s.then(s);   /* one question of a mixed set: hand back to it */

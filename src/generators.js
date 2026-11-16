@@ -3,18 +3,29 @@
    correct answer from those values, so you practice the skill instead of memorizing. */
 const rnd = (a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const pick = arr=>arr[Math.floor(Math.random()*arr.length)];
-/* Multiple choice: right answer + distinct wrong answers (needs 3 different wrongs) */
-function mcq(track, lv, q, right, wrongs, e){
+/* Multiple choice: right answer + distinct wrong answers (needs 3 different wrongs).
+   why (optional): what each wrong option means, so a miss is told why *its* pick was wrong. A map {option: reason} or a
+   function option => reason; an others() explanation brings its own. Stored as d[6], lined up with the options (d[6][0],
+   the right answer, is ''); options without a reason get ''. */
+function mcq(track, lv, q, right, wrongs, e, why){
   const r = String(right);
   const w = shuffle([...new Set(wrongs.map(String))].filter(x=>x!==r)).slice(0,3);
   if(w.length < 3) return null;
-  return {gen:true, d:[track, lv, q, [r, ...w], 0, typeof e === 'function' ? e(w) : e]};
+  const d = [track, lv, q, [r, ...w], 0, typeof e === 'function' ? e(w) : e];
+  const src = why || (typeof e === 'function' && e.why) || null;
+  if(src){ const get = typeof src === 'function' ? src : o=>src instanceof Map ? src.get(o) : src[o];
+    const ws = w.map(o=>{ const x = get(o); return x ? String(x) : ''; });
+    if(ws.some(Boolean)) d.push(['', ...ws]); }
+  return {gen:true, d};
 }
 /* lowercase a sentence's first letter, but leave names and acronyms (OK, IMAP, Task Manager) alone */
 const lc1 = s=>{ s = String(s); return /^[A-Z][a-z]+ [a-z]/.test(s) || /^[A-Z][a-z]*$/.test(s) || /^A /.test(s) ? s.charAt(0).toLowerCase()+s.slice(1) : s; };
 /* For lookup questions: the answer, then what each wrong option on screen is for. pairs = [[option as shown, what it means], ...] */
 function others(lead, pairs){ const m = new Map(pairs.map(([o, d])=>[String(o), d]));
-  return w=>lead+' The others: '+w.map(o=>o+' = '+lc1(m.get(o) || '')).join('; ')+'.';
+  const f = w=>lead+' The others: '+w.map(o=>o+' = '+lc1(m.get(o) || '')).join('; ')+'.';
+  /* the same meanings, one per option, for "why your pick was wrong" (mcq stores them as d[6]) */
+  f.why = o=>m.get(String(o)) ? 'that\'s '+lc1(m.get(String(o)))+'.' : '';
+  return f;
 }
 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const pad2 = n=>String(n).padStart(2,'0');
@@ -43,9 +54,14 @@ const GEN = {
       '<code>'+r+'</code> is private. Private ranges: 10.0.0.0/8, 172.16.0.0 to 172.31.255.255, and 192.168.0.0/16. Watch for look-alikes such as 172.32.x.x or 192.169.x.x, which are public.'); }, {noType:true}),
   sk('Subnetting', ()=>{ const p = rnd(22,30), h = Math.pow(2,32-p)-2;
       return mcq('net',1,'How many usable host addresses are in a <code>/'+p+'</code> network?', h, [h+2, Math.pow(2,33-p)-2, Math.pow(2,31-p)-2, h+1],
-      'Usable hosts = 2^(32 − '+p+') − 2 = '+(h+2)+' − 2 = '+h+'. The 2 removed are the network and broadcast addresses.'); }),
+      'Usable hosts = 2^(32 − '+p+') − 2 = '+(h+2)+' − 2 = '+h+'. The 2 removed are the network and broadcast addresses.',
+      {[h+2]:'that\'s every address in the block. The network and broadcast addresses can\'t be given to hosts, so subtract 2.',
+       [Math.pow(2,33-p)-2]:'that\'s a /'+(p-1)+': one host bit too many, which doubles the block.',
+       [Math.pow(2,31-p)-2]:'that\'s a /'+(p+1)+': one host bit too few, which halves the block.',
+       [h+1]:'subtract 2, not 1: the network address and the broadcast address are both unusable.'}); }),
   sk('Subnetting', ()=>{ const p = rnd(20,30); return mcq('net',1,'Which subnet mask is the same as <code>/'+p+'</code>?', maskOf(p), [maskOf(p-1),maskOf(p+1),maskOf(p+2),maskOf(p-2)],
-      '/'+p+' means '+p+' ones in the mask, which is '+maskOf(p)+'.'); }),
+      '/'+p+' means '+p+' ones in the mask, which is '+maskOf(p)+'.',
+      Object.fromEntries([-2,-1,1,2].map(k=>[maskOf(p+k), 'that\'s /'+(p+k)+' ('+(p+k)+' ones), '+Math.abs(k)+' bit'+(Math.abs(k)>1?'s':'')+' '+(k<0?'short':'too many')+'.']))); }),
   sk('IP addressing', ()=>{ const kinds = [[()=>[127,0,0,rnd(1,9)],'Loopback: the device talking to itself'],[()=>[169,254,rnd(0,255),rnd(1,254)],'APIPA: the device could not reach a DHCP server'],[privIP,'A normal private address on a local network'],[pubIP,'A public address on the internet']];
       const [f,m] = pick(kinds); const ip = ipStr(f());
       return mcq('net',1,'A device shows the address <code>'+ip+'</code>. What does that tell you?', m, kinds.map(k=>k[1]), '<code>'+ip+'</code>: '+m+'. How to tell: 127.x.x.x is loopback; 169.254.x.x is APIPA (no DHCP server answered); 10.x.x.x, 172.16.x.x to 172.31.x.x and 192.168.x.x are private; everything else is public.'); }, {lookup:true})
@@ -54,7 +70,14 @@ const GEN = {
       const pre = a.slice(0,3).join('.')+'.'; const right = pre+(wantNet?net:bc);
       return mcq('net',2,'What is the <b>'+(wantNet?'network':'broadcast')+' address</b> of <code>'+ipStr(a)+'/'+p+'</code>?', right,
         [pre+(wantNet?bc:net), pre+((net+blk)%256), pre+Math.max(0,net-blk), pre+(wantNet?net+1:bc-1), pre+a[3]],
-        '/'+p+' makes blocks of '+blk+' addresses. '+a[3]+' falls in the block '+net+' to '+bc+', so the network address is '+pre+net+' and the broadcast is '+pre+bc+'.'); }),
+        '/'+p+' makes blocks of '+blk+' addresses. '+a[3]+' falls in the block '+net+' to '+bc+', so the network address is '+pre+net+' and the broadcast is '+pre+bc+'.',
+        /* later entries win when two wrongs are the same address, so the most specific reason is kept */
+        Object.fromEntries([
+          [pre+((net+blk)%256), 'that address starts a different block. '+a[3]+' is in the block '+net+' to '+bc+'.'],
+          [pre+Math.max(0,net-blk), 'that address starts a different block. '+a[3]+' is in the block '+net+' to '+bc+'.'],
+          [pre+(wantNet?net+1:bc-1), 'that\'s the '+(wantNet?'first':'last')+' usable host. The '+(wantNet?'network':'broadcast')+' address is one '+(wantNet?'below':'above')+' it.'],
+          [pre+(wantNet?bc:net), 'that\'s the '+(wantNet?'broadcast':'network')+' address: the '+(wantNet?'last':'first')+' address in the block, not the '+(wantNet?'first':'last')+'.'],
+          [pre+a[3], 'that\'s the host itself. Find the block of '+blk+' it falls in.']])); }),
   sk('Subnetting', ()=>{ const p = rnd(26,28), blk = Math.pow(2,32-p), c = rnd(0,255), d = rnd(1,254), net = d-d%blk;
       let inSame = d; while(inSame===d) inSame = net + rnd(1, blk-2);
       const others = [];

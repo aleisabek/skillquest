@@ -843,3 +843,5 @@ h1 .ico{color:var(--text);-webkit-text-fill-color:currentColor;background:none}
 /* phone header: drop the tagline and the look's name (the ◐ button still cycles looks), tighten the rows */
 @media (max-width:600px){ .logo .ver,#themeName,#rank{display:none} .glass .logo{font-size:1.05rem;letter-spacing:.15em}
   .glass header .top{gap:6px 8px;padding-bottom:4px} .glass header .stats,.glass header .status{flex-wrap:nowrap;gap:4px} .glass header .status .pill{white-space:nowrap} .glass nav{gap:2px;padding-bottom:8px} }
+/* "You picked X: why that's wrong" sits on its own line, above the answer */
+.explain .whywrong{display:block;margin:2px 0 8px}

@@ -54,7 +54,9 @@ T.QUIZ.forEach((q, i) => q[3].forEach((o, k) => { if (k !== q[4] && JOKES.test(t
 let gens = 0;
 for (const t of T.TRACKS) for (const lv of [1, 2]) ((T.GEN[t.id] || {})[lv] || []).forEach((f, k) => {
   const qs = [];
-  for (let i = 0; i < 60; i++) { let q = null; try { q = f(); } catch (e) {} if (q && q.d[3].length >= 3) qs.push([q.d[3], q.d[4]]); }
+  /* 600 draws: with 60, a generator whose real rate is about 25% crossed the 35% limit by chance now and then (a flaky
+     fail on 'sec Mitigations', whose rate over 20,000 draws is under 25%) */
+  for (let i = 0; i < 600; i++) { let q = null; try { q = f(); } catch (e) {} if (q && q.d[3].length >= 3) qs.push([q.d[3], q.d[4]]); }
   if (!qs.length) return; gens++;
   /* a generator that always shows the same labels (Incident / Service request / Problem / Change) gives nothing away */
   const fixedLabels = new Set(qs.map(([o]) => o.map(txt).sort().join('|'))).size === 1;
