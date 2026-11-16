@@ -1,0 +1,63 @@
+/* Motion primitives for the screens still to build (DESIGN_AND_BUILD_SPEC.md, section 14.4). Each is a few lines of
+   markup over classes in styles/motion.css: copy the component or just the classes. They replay when they are
+   re-mounted (change their `key`), and in Calm they simply show their finished state. */
+import type { ReactNode } from 'react';
+
+/* Custom properties are allowed in `style` everywhere in the app: style={{ '--i': 3 }}. (React's own type leaves them out.) */
+declare module 'react' {
+  interface CSSProperties { [customProperty: `--${string}`]: string | number | undefined }
+}
+
+/**
+ * Terminal output that arrives a line at a time, 20ms apart. Goes in the usual .sq-term well.
+ * A line is a React node, so spans with the syntax classes (p c f s n m e) work. Never pass typed or pasted text
+ * through innerHTML to get here (spec rule 6): as a string child it is rendered as text.
+ */
+export function TermLines({ lines, label }: { lines: readonly ReactNode[]; label?: string }) {
+  return (
+    <pre className="sq-term sq-m-lines" aria-label={label}>
+      {lines.map((line, i) => <span key={i} style={{ '--i': i }}>{line}</span>)}
+    </pre>
+  );
+}
+
+/** A lab's status. UNVERIFIED is dashed with a hollow mark; VERIFIED is solid with a tick, and locks in once when it changes. */
+export function VerifyBadge({ verified }: { verified: boolean }) {
+  return (
+    <span className="sq-verify" data-state={verified ? 'verified' : 'unverified'} role="status">
+      <span className="sq-mark" aria-hidden="true">{verified ? '✓' : '○'}</span>
+      {verified ? 'Verified' : 'Unverified'}
+    </span>
+  );
+}
+
+/**
+ * One value from 0 to 1 as a ring that sweeps to its place. `children` is the text in the middle.
+ * Honest labels (spec rule 7): what feeds this is a practice score or a count. Never caption it mastery or readiness,
+ * and never draw it from a number the engine did not give you.
+ */
+export function Dial({ value, tone, children, label }: { value: number; tone?: 'ok' | 'warn'; children?: ReactNode; label: string }) {
+  const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
+  return (
+    <span className="sq-dial" data-tone={tone} role="img" aria-label={label} style={{ '--pct': pct }}>
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <circle className="sq-dial-track" cx="18" cy="18" r="15.5" />
+        {pct > 0 && <circle className="sq-dial-arc sq-m-sweep" cx="18" cy="18" r="15.5" pathLength={100} />}
+      </svg>
+      <b aria-hidden="true">{children}</b>
+    </span>
+  );
+}
+
+/**
+ * One hop of a packet-flow diagram: the line draws itself, then dashes travel along it three times and rest.
+ * Use inside an <svg className="sq-flow">; `d` runs in the direction the packet travels.
+ */
+export function FlowLink({ d }: { d: string }) {
+  return (
+    <>
+      <path className="sq-flow-link sq-m-draw" d={d} pathLength={1} />
+      <path className="sq-flow-link sq-m-march" d={d} />
+    </>
+  );
+}

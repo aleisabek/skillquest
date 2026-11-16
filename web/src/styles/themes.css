@@ -18,7 +18,7 @@
   /* family: matte */
   --sq-glass:100%; --sq-blur:0px; --sq-saturate:100%; --sq-edge-mix:0%;
   --sq-radius-s:2px; --sq-radius-m:3px; --sq-radius-l:4px; --sq-shadow:none;
-  --sq-bracket-on:1; --sq-label-tracking:.16em; --sq-sky-display:none;
+  --sq-bracket-on:1; --sq-label-tracking:.16em; --sq-sky-display:none; --sq-scan-display:block;
   --sq-font-display:var(--sq-font-mono);
   /* depth, matte: a quieter highlight, square pills, a solid well with a fine tactical grid instead of dots */
   --sq-hi:color-mix(in srgb, var(--sq-text) 5%, transparent); --sq-radius-pill:2px;

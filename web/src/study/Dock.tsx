@@ -26,15 +26,17 @@ export function Dock({ session, evidenceShown, onEvidence, onRestart }: DockProp
   const { state: s, item, done, dispatch } = session;
   const card = item?.kind === 'card';
 
-  let secondary = <button className="sq-btn" disabled={done || s.revealed || s.hinted} onClick={() => dispatch({ type: 'hint' })}>Hint <kbd>H</kbd></button>;
+  /* data-key names the keyboard shortcut(s) a button answers to. A click shows the pressed look through CSS :active;
+     a shortcut shows the same look through pressKey() (motion/motion.ts), which finds the button by this attribute. */
+  let secondary = <button className="sq-btn" data-key="h" disabled={done || s.revealed || s.hinted} onClick={() => dispatch({ type: 'hint' })}>Hint <kbd>H</kbd></button>;
   let primary = <button className="sq-btn" data-kind="primary" onClick={onRestart}>New session</button>;
-  if (!done && card && !s.revealed) primary = <button className="sq-btn" data-kind="primary" onClick={() => dispatch({ type: 'flip' })}>Flip <kbd>Space</kbd></button>;
+  if (!done && card && !s.revealed) primary = <button className="sq-btn" data-kind="primary" data-key="space enter" onClick={() => dispatch({ type: 'flip' })}>Flip <kbd>Space</kbd></button>;
   if (!done && card && s.revealed) {
-    secondary = <button className="sq-btn" onClick={() => dispatch({ type: 'rate', good: false })}>↺ Again <kbd>1</kbd></button>;
-    primary = <button className="sq-btn" data-kind="primary" onClick={() => dispatch({ type: 'rate', good: true })}>✓ Got it <kbd>2</kbd></button>;
+    secondary = <button className="sq-btn" data-key="1" onClick={() => dispatch({ type: 'rate', good: false })}>↺ Again <kbd>1</kbd></button>;
+    primary = <button className="sq-btn" data-kind="primary" data-key="2" onClick={() => dispatch({ type: 'rate', good: true })}>✓ Got it <kbd>2</kbd></button>;
   }
-  if (!done && !card && !s.revealed) primary = <button className="sq-btn" data-kind="primary" disabled={s.picked === null} onClick={() => dispatch({ type: 'answer' })}>Answer <kbd>Enter</kbd></button>;
-  if (!done && !card && s.revealed) primary = <button className="sq-btn" data-kind="primary" onClick={() => dispatch({ type: 'next' })}>Next → <kbd>Enter</kbd></button>;
+  if (!done && !card && !s.revealed) primary = <button className="sq-btn" data-kind="primary" data-key="enter" disabled={s.picked === null} onClick={() => dispatch({ type: 'answer' })}>Answer <kbd>Enter</kbd></button>;
+  if (!done && !card && s.revealed) primary = <button className="sq-btn" data-kind="primary" data-key="enter" onClick={() => dispatch({ type: 'next' })}>Next → <kbd>Enter</kbd></button>;
 
   return (
     <footer className="sq-dock sq-panel">

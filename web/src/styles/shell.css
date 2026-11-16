@@ -36,7 +36,7 @@
   width: min(100% - 1rem, var(--sq-card-max)); margin-bottom: .5rem;
   max-height: min(72%, 28rem); overflow: auto; scrollbar-width: thin;
   background: var(--sq-card); box-shadow: var(--sq-elev-3);
-  animation: sq-rise var(--sq-dur-3) var(--sq-ease-out) both;
+  animation: sq-rise var(--sq-dur-3) var(--sq-ease-out) backwards;
 }
 .sq-shell[data-evidence="auto"] .sq-evidence, .sq-shell[data-evidence="closed"] .sq-evidence { display: none; }
 /* while the sheet is up, the card and its content move to the top of the stage so the sheet covers as little as possible */
@@ -60,7 +60,8 @@
     flex-direction: column; gap: .25rem; width: 100%; padding: .55rem .1rem; border-radius: 0; border: 0;
     font: 600 .56rem/1.1 var(--sq-font-mono); letter-spacing: .06em; text-transform: uppercase;
   }
-  [data-layout="watchfloor"] .sq-navitem[aria-current="page"] { box-shadow: inset 2px 0 0 var(--sq-accent); }
+  [data-layout="watchfloor"] .sq-navpill { border: 0; border-radius: 0; box-shadow: inset 2px 0 0 var(--sq-accent); }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-navpill { border-radius: var(--sq-radius-s); }
   [data-layout="watchfloor"] .sq-wordmark { display: none; }
   [data-layout="watchfloor"] .sq-monogram { display: block; }
   [data-layout="watchfloor"] .sq-lookbtn span { display: none; }
@@ -83,7 +84,8 @@
     grid-template: "nav telemetry" auto "nav stage" minmax(0, 1fr) "nav dock" auto / var(--sq-rail) minmax(0, 1fr);
   }
   [data-layout="watchfloor"] .sq-evidence {
-    grid-area: evidence; align-self: stretch; justify-self: stretch; width: auto; max-height: none; margin: 0; animation: none;
+    grid-area: evidence; align-self: stretch; justify-self: stretch; width: auto; max-height: none; margin: 0;
+    animation: sq-slide-next var(--sq-dur-3) var(--sq-ease-out) backwards;   /* it comes in from its own edge; the card glides aside (useFlip) */
     background: var(--sq-surface-1); box-shadow: var(--sq-shadow);
   }
   [data-layout="watchfloor"] .sq-shell[data-evidence="auto"] .sq-evidence { display: block; }
@@ -112,22 +114,26 @@
     display: block; position: fixed; inset: 0; z-index: 20; border: 0; padding: 0;
     background: color-mix(in srgb, var(--sq-bg) 74%, transparent);
     -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
-    animation: sq-fade var(--sq-dur-2) var(--sq-ease-out) both;
+    animation: sq-fade var(--sq-dur-2) var(--sq-ease-out) backwards;
   }
 }
 [data-layout="watchfloor"] .sq-btn.sq-menubtn { display: inline-flex; }
 
 /* ---------- nav ---------- */
 .sq-nav { display: flex; align-items: center; gap: .5rem; padding: .35rem .6rem; }
-.sq-navlist { display: flex; gap: .15rem; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sq-navlist { position: relative; display: flex; gap: .15rem; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+/* The active marker is ONE element shared by all six items. useGlide() puts it under the current item and it glides
+   there from wherever it was, in a row, a rail or a drawer. The items sit above it and carry no fill of their own. */
+.sq-navpill { background: var(--sq-accent-soft); border: 1px solid color-mix(in srgb, var(--sq-accent) 40%, transparent); border-radius: var(--sq-radius-s); }
 .sq-navitem {
+  position: relative;
   display: flex; align-items: center; gap: .4rem; padding: .4rem .65rem; white-space: nowrap;
   background: none; border: 1px solid transparent; border-radius: var(--sq-radius-s);
   color: var(--sq-text-muted); font-size: .82rem;
   transition: color var(--sq-dur-1), background-color var(--sq-dur-1), border-color var(--sq-dur-1);
 }
 .sq-navitem:hover { color: var(--sq-text); background: color-mix(in srgb, var(--sq-text) 5%, transparent); }
-.sq-navitem[aria-current="page"] { color: var(--sq-text); background: var(--sq-accent-soft); border-color: color-mix(in srgb, var(--sq-accent) 40%, transparent); }
+.sq-navitem[aria-current="page"] { color: var(--sq-text); }
 .sq-navitem[aria-current="page"] svg { color: var(--sq-accent); }
 .sq-navitem svg { width: 1.15rem; height: 1.15rem; flex: none; }
 .sq-wordmark { font: 700 .92rem/1 var(--sq-font-display); letter-spacing: .28em; padding: 0 .4rem; white-space: nowrap; }
@@ -156,7 +162,9 @@
   transition: transform var(--sq-dur-1) var(--sq-ease-out), border-color var(--sq-dur-1), background-color var(--sq-dur-1), box-shadow var(--sq-dur-1), filter var(--sq-dur-1);
 }
 .sq-btn:hover:not(:disabled) { border-color: var(--sq-accent); }
-.sq-btn:active:not(:disabled) { transform: translateY(1px) scale(.985); box-shadow: inset 0 2px 4px var(--sq-lo); }
+/* pressed: the button gives by 3% and its keycap goes down further. A keyboard shortcut plays the same press (pressKey in motion/motion.ts). */
+.sq-btn:active:not(:disabled) { transform: scale(var(--sq-press)); box-shadow: inset 0 2px 4px var(--sq-lo); }
+.sq-btn:active:not(:disabled) kbd { transform: scale(var(--sq-press-key)); }
 .sq-btn:disabled { opacity: .38; box-shadow: none; }
 .sq-btn[data-kind="primary"] {
   background: var(--sq-accent); border-color: var(--sq-accent); color: var(--sq-on-accent);
@@ -187,15 +195,18 @@
 .sq-count { flex: none; font: 600 .78rem/1 var(--sq-font-mono); color: var(--sq-text-faint); letter-spacing: .04em; }
 .sq-count b { color: var(--sq-text); font-weight: 700; }
 .sq-segs { flex: 1; min-width: 0; height: 1rem; display: flex; align-items: flex-end; gap: 3px; overflow: hidden; }
+/* Every segment is a full-height box, scaled from its bottom edge. A change of state is then a transform the
+   compositor can run with a small spring (no layout); animating `height` would lay the dock out again every frame. */
 .sq-segs i {
-  flex: 1 1 0; min-width: 2px; height: 3px; border-radius: 1px;
+  flex: 1 1 0; min-width: 2px; height: 100%; border-radius: 1px;
+  transform-origin: 50% 100%; transform: scaleY(.19);   /* to do: a 3px line */
   background: color-mix(in srgb, var(--sq-border-strong) 60%, transparent);
-  transition: height var(--sq-dur-2) var(--sq-ease-out), background-color var(--sq-dur-2);
+  transition: transform var(--sq-dur-3) var(--sq-ease-spring), background-color var(--sq-dur-2);
 }
-.sq-segs i[data-state="right"] { height: 100%; background: var(--sq-ok); }
-.sq-segs i[data-state="assisted"] { height: 100%; background: linear-gradient(to top, var(--sq-warn) 50%, transparent 50%); box-shadow: inset 0 0 0 1px var(--sq-warn); }
-.sq-segs i[data-state="wrong"] { height: 45%; background: var(--sq-bad); }
-.sq-segs i[data-state="now"] { height: 100%; background: var(--sq-accent-soft); box-shadow: inset 0 0 0 2px var(--sq-accent); animation: sq-settle var(--sq-dur-3) var(--sq-ease-spring) both; }
+.sq-segs i[data-state="right"] { transform: none; background: var(--sq-ok); }
+.sq-segs i[data-state="assisted"] { transform: none; background: linear-gradient(to top, var(--sq-warn) 50%, transparent 50%); box-shadow: inset 0 0 0 1px var(--sq-warn); }
+.sq-segs i[data-state="wrong"] { transform: scaleY(.45); background: var(--sq-bad); }
+.sq-segs i[data-state="now"] { transform: none; background: var(--sq-accent-soft); box-shadow: inset 0 0 0 2px var(--sq-accent); }
 
 /* ---------- the stage: a recessed, textured well. Whatever a screen shows sits IN it, never stretched across it. ---------- */
 /* container-type: size is safe here because the shell grid, not the content, decides how big the stage is. It gives the
@@ -208,6 +219,14 @@
   border-radius: var(--sq-radius-l);
   background: var(--sq-stage-vignette), var(--sq-stage-glow), var(--sq-stage-texture), var(--sq-stage);
   box-shadow: var(--sq-stage-shadow);
+}
+/* ambient (matte family): a faint scan line crossing the well. It is paused and invisible until <html> is marked
+   data-ambient="awake" (motion.css), which lasts a few seconds after a card or screen change; idle, it costs nothing. */
+.sq-stage::before {
+  content: ""; display: var(--sq-scan-display); position: absolute; inset: 0 auto 0 0; width: 30%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--sq-scan)); border-right: 1px solid var(--sq-scan-edge);
+  opacity: 0; transition: opacity var(--sq-dur-5) var(--sq-ease-in-out);
+  animation: sq-scan var(--sq-dur-scan) linear infinite paused;
 }
 
 /* ---------- the focal card (the "frame"): header bar, then a body that always fits ---------- */
@@ -239,6 +258,17 @@
   background: linear-gradient(var(--sq-hi), transparent 85%), color-mix(in srgb, var(--sq-raised) 60%, transparent);
   box-shadow: 0 1px 0 var(--sq-lo);
 }
+/* the mode badge, first in the bar: how you answer this item. Recall = stacked cards, dashed, second ink (it echoes
+   the dashed hidden-answer panel); choice = an option list, solid, first ink. Icon and word, never color alone. */
+.sq-mode {
+  --tone: var(--sq-accent);
+  flex: none; display: inline-flex; align-items: center; gap: .4em; padding: .28em .6em .28em .45em;
+  font: 700 .62rem/1 var(--sq-font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--tone);
+  background: var(--sq-well); border: 1px solid color-mix(in srgb, var(--tone) 50%, var(--sq-border)); border-radius: var(--sq-radius-s);
+  box-shadow: inset 0 1px 2px var(--sq-lo);
+}
+.sq-mode svg { flex: none; width: 1.5em; height: 1.5em; }
+.sq-mode[data-mode="recall"] { --tone: var(--sq-accent-2); border-style: dashed; }
 .sq-tag {
   flex: none; font: 700 .62rem/1 var(--sq-font-mono); letter-spacing: .1em; padding: .42em .6em;
   border: 1px solid currentColor; border-radius: var(--sq-radius-s);
@@ -259,7 +289,12 @@
 .sq-pill b { color: var(--sq-text); font-weight: 700; }
 .sq-pill[data-tone="ok"] { color: var(--sq-ok); border-color: color-mix(in srgb, var(--sq-ok) 45%, var(--sq-border)); }
 .sq-pill[data-tone="warn"] { color: var(--sq-warn); border-color: color-mix(in srgb, var(--sq-warn) 45%, var(--sq-border)); }
-@container sq-card (max-width: 27rem) { .sq-pill[data-priority="2"] { display: none; } .sq-framehead { gap: .45rem; min-height: 2.35rem; padding: .35rem .55rem; } }
+/* a narrow card keeps the icons and the numbers and drops the words the mode badge already says */
+@container sq-card (max-width: 27rem) {
+  .sq-pill[data-priority="2"], .sq-mode > span, .sq-pillword, .sq-anchor > [data-priority="2"] { display: none; }
+  .sq-mode { padding: .28em .4em; }
+  .sq-framehead { gap: .45rem; min-height: 2.35rem; padding: .35rem .55rem; }
+}
 
 /* ---------- fit: the body of the card always fits (see study/fit.ts for the ladder) ---------- */
 .sq-fit {
@@ -271,7 +306,7 @@
 /* One composition for a flashcard's front and for a question: the body fills the card, the PROMPT is centered in
    whatever space is free above, and the ANSWER area (the hidden-answer panel, the options) sits at the bottom edge,
    nearest the dock and the thumb. A tall phone card then has no dead band above and below its content. */
-.sq-fit[data-side="front"], .sq-fit[data-side="quiz"] { align-content: stretch; }
+.sq-fit[data-side="front"], .sq-fit[data-side="back"], .sq-fit[data-side="quiz"] { align-content: stretch; }
 /* dense, on a wide card: answer options sit in two columns instead of shrinking further */
 @container sq-card (min-width: 44rem) {
   .sq-fit[data-density="2"] .sq-opts, .sq-fit[data-density="3"] .sq-opts { grid-template-columns: 1fr 1fr; }
@@ -285,8 +320,13 @@
 .sq-fit[data-density="2"] .sq-opts, .sq-fit[data-density="3"] .sq-opts { gap: .38em; }
 .sq-fit[data-density="2"] .sq-opt, .sq-fit[data-density="3"] .sq-opt { min-height: 0; padding: .36em .6em .36em .5em; }
 .sq-fit[data-density="2"] .sq-answer, .sq-fit[data-density="3"] .sq-answer { padding: .6em .8em .65em .95em; }
+/* dense hides the anchor strip (.sq-secondary), so a recall card goes back to prompt + answer rows */
+.sq-fit[data-density="2"] .sq-ask[data-face="front"], .sq-fit[data-density="3"] .sq-ask[data-face="front"] { grid-template-rows: 1fr auto; }
+.sq-fit[data-density="2"] .sq-ask[data-face="back"], .sq-fit[data-density="3"] .sq-ask[data-face="back"] { grid-template-rows: 1fr; }
 .sq-fit[data-density="3"] { overflow-y: auto; align-content: start; scrollbar-width: thin; }   /* last resort */
-.sq-fit > * { animation: sq-rise var(--sq-dur-2) var(--sq-ease-out) both; }
+/* New content rises into a card that is already there. Once a card enters as a whole (data-enter: flip, slide),
+   its content does not move a second time inside it. */
+.sq-frame:not([data-enter]) > .sq-fit > * { animation: sq-rise var(--sq-dur-2) var(--sq-ease-out) backwards; }
 
 /* zones inside the body: a labelled prompt zone, then the answer */
 .sq-zone { display: grid; gap: .55em; min-width: 0; }
@@ -300,6 +340,23 @@
 .sq-ask { display: grid; grid-template-rows: 1fr auto; gap: .9em; min-width: 0; }
 .sq-ask > .sq-zone { align-self: center; }
 .sq-flip { cursor: pointer; }
+/* A recall card has a third part, the ANCHOR STRIP, pinned to the top edge of the body on both faces. A short prompt
+   then sits between two fixed things (strip above, answer area below) instead of alone in an empty card.
+     front: strip = where the card belongs (domain, track and level, topic); prompt centered; hidden answer at the bottom
+     back:  strip = the prompt, kept to two lines; the answer centered in the rest. The prompt is never repeated large. */
+.sq-ask[data-face="front"] { grid-template-rows: auto 1fr auto; }
+.sq-ask[data-face="back"] { grid-template-rows: auto 1fr; }
+.sq-ask[data-face="back"] > .sq-answer { align-self: center; }
+.sq-anchor {
+  display: flex; align-items: stretch; min-width: 0; font-size: .72em; text-align: left;
+  background: var(--sq-well); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: inset 0 1px 2px var(--sq-lo);
+}
+.sq-anchor > span { flex: 1 1 0; min-width: 0; display: grid; align-content: center; gap: .3em; padding: .5em .8em .55em; }
+.sq-anchor > span + span { border-left: 1px solid var(--sq-border); }
+.sq-anchor b, .sq-anchor > span > .sq-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* one line each, always: the strip never grows */
+.sq-anchor b { font: 600 1em/1.25 var(--sq-font-mono); color: var(--sq-text-muted); }
+.sq-anchor[data-kind="prompt"] { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: .8em; padding: .55em .8em .6em; }
+.sq-anchor-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 1.12em; line-height: 1.35; color: var(--sq-text-muted); }
 
 /* the answer panel: a raised surface with a ruled left edge. Hidden (card not flipped yet) = dashed and empty. */
 .sq-answer {
@@ -324,11 +381,12 @@
 }
 .sq-opt:hover:not(:disabled) { border-color: var(--sq-accent); transform: translateY(-1px); box-shadow: var(--sq-elev-2); }
 .sq-opt:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 4px var(--sq-lo); }
+.sq-opt:active:not(:disabled) .sq-key { transform: scale(var(--sq-press-key)); }   /* a wide row only drops 1px; its keycap is what gets pressed */
 /* the keycap: which key picks this option */
 .sq-key {
   width: 1.8em; height: 1.8em; display: grid; place-items: center; font: 700 .78em/1 var(--sq-font-mono); color: var(--sq-text-muted);
   background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-bottom-width: 3px; border-radius: var(--sq-radius-s);
-  transition: color var(--sq-dur-1), background-color var(--sq-dur-1), border-color var(--sq-dur-1);
+  transition: color var(--sq-dur-1), background-color var(--sq-dur-1), border-color var(--sq-dur-1), transform var(--sq-dur-1) var(--sq-ease-out);
 }
 /* the status mark: an empty ring until there is something to say */
 .sq-mark {
@@ -339,7 +397,8 @@
 .sq-opt[data-state="picked"] { border-color: var(--sq-accent); background: var(--sq-accent-soft); box-shadow: inset 3px 0 0 var(--sq-accent), var(--sq-elev-2); }
 .sq-opt[data-state="picked"] .sq-key { color: var(--sq-on-accent); background: var(--sq-accent); border-color: var(--sq-accent); border-bottom-color: color-mix(in srgb, var(--sq-accent) 60%, var(--sq-inset)); }
 .sq-opt[data-state="picked"] .sq-mark { color: var(--sq-on-accent); background: var(--sq-accent); border-color: var(--sq-accent); }
-.sq-opt[data-state="right"] { border-color: var(--sq-ok); background: var(--sq-ok-soft); box-shadow: inset 3px 0 0 var(--sq-ok), var(--sq-elev-1); animation: sq-settle var(--sq-dur-3) var(--sq-ease-spring) both; }
+/* what right and wrong DO (settle and pulse, shake) is in motion.css */
+.sq-opt[data-state="right"] { border-color: var(--sq-ok); background: var(--sq-ok-soft); box-shadow: inset 3px 0 0 var(--sq-ok), var(--sq-elev-1); }
 .sq-opt[data-state="right"] .sq-key { color: var(--sq-ok); border-color: var(--sq-ok); }
 .sq-opt[data-state="right"] .sq-mark { color: var(--sq-inset); background: var(--sq-ok); border-color: var(--sq-ok); }
 .sq-opt[data-state="wrong"] { border-color: var(--sq-bad); background: var(--sq-bad-soft); box-shadow: inset 3px 0 0 var(--sq-bad), var(--sq-elev-1); }
@@ -407,7 +466,7 @@
 .sq-sky { display: var(--sq-sky-display); position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .sq-sky i { position: absolute; display: block; }
 .sq-orbs {
-  inset: -20%; filter: blur(20px); animation: sq-drift 70s ease-in-out infinite alternate;
+  inset: -20%; filter: blur(20px); animation: sq-drift var(--sq-dur-drift) ease-in-out infinite alternate paused;   /* runs only while awake (motion.css) */
   background: radial-gradient(38% 42% at 78% 12%, var(--sq-orb1), transparent 70%),
     radial-gradient(34% 40% at 12% 30%, var(--sq-orb2), transparent 70%),
     radial-gradient(40% 40% at 55% 95%, var(--sq-orb3), transparent 70%);
@@ -422,9 +481,5 @@
   right: calc(-12vmin - var(--sq-pl-size) * .45); bottom: calc(-16vmin + var(--sq-pl-size) * .29);
   border: 2px solid var(--sq-pl-ring); transform: rotate(-14deg);
 }
-
-@keyframes sq-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes sq-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes sq-settle { 0% { transform: scale(.985); } 60% { transform: scale(1.012); } 100% { transform: none; } }
-@keyframes sq-drift { from { transform: translate3d(0, 0, 0) rotate(0); } to { transform: translate3d(-4%, 3%, 0) rotate(8deg); } }
+/* every @keyframes lives in motion.css */
 }

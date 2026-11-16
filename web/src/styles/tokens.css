@@ -51,6 +51,10 @@
   --sq-stage-texture: radial-gradient(circle, color-mix(in srgb, var(--sq-text) 11%, transparent) 1px, transparent 1.6px) 50% 50% / 22px 22px;
   --sq-stage-glow: radial-gradient(ellipse 58% 52% at 50% 44%, color-mix(in srgb, var(--sq-accent) 7%, transparent), transparent 72%);
   --sq-stage-vignette: radial-gradient(ellipse 92% 88% at 50% 50%, transparent 52%, color-mix(in srgb, var(--sq-bg) 78%, transparent) 100%);
+  /* ambient: a faint scan line that crosses the well for a few seconds after you act, then stops (matte family only) */
+  --sq-scan-display: none;
+  --sq-scan: color-mix(in srgb, var(--sq-text) 4%, transparent);
+  --sq-scan-edge: color-mix(in srgb, var(--sq-text) 11%, transparent);
 
   /* soft fills behind a state */
   --sq-accent-soft: color-mix(in srgb, var(--sq-accent) 13%, transparent);
@@ -81,13 +85,46 @@
   --sq-font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
   --sq-ts: 1;                 /* text size: 1, 1.15 or 1.3 (scales every rem) */
   --sq-hairline: 1px;
-  --sq-dur-1: 120ms; --sq-dur-2: 200ms; --sq-dur-3: 280ms;
+
+  /* MOTION (DESIGN_AND_BUILD_SPEC.md, section 14). Every duration, stagger, distance and curve is declared here.
+     No other file writes a millisecond value or a cubic-bezier: motion.css, shell.css and motion/motion.ts read these. */
+  --sq-dur-1: 120ms;            /* hover, press */
+  --sq-dur-2: 200ms;            /* content rise, color */
+  --sq-dur-3: 280ms;            /* slide, glide, settle, shake, drawers */
+  --sq-dur-4: 420ms;            /* card flip, status lock-in */
+  --sq-dur-5: 900ms;            /* confirmation pulse, path draw, ring sweep */
+  --sq-dur-cool: 1800ms;        /* one breath of the decay cooling pulse (it breathes three times, then stops) */
+  --sq-dur-scan: 9s;            /* ambient: one pass of the Watchfloor scan line */
+  --sq-dur-drift: 70s;          /* ambient: the sky's drift */
+  --sq-stagger: 35ms;           /* between answer options, rows, tiles */
+  --sq-stagger-line: 20ms;      /* between terminal lines */
   --sq-ease-out: cubic-bezier(.2, .8, .2, 1);
   --sq-ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+  --sq-ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --sq-ease-shake: cubic-bezier(.36, .07, .19, .97);
+  --sq-press: .97;              /* a pressed button */
+  --sq-press-key: .88;          /* a pressed keycap (small, so it needs more to be seen) */
+  --sq-slide: 1.75rem;          /* how far a card travels in when it advances */
+  --sq-shake: 4px;              /* a wrong answer: this far each way, no further */
+  --sq-tilt: 75rem;             /* perspective of the card flip */
 }
 
-/* Calm: no animation, no transitions. Set by the Motion switch, and automatically when the OS asks for reduced motion. */
+/* Calm: no animation, no transitions. Set by the Motion switch, and automatically when the OS asks for reduced motion.
+   Two layers on purpose. The durations go to zero, so anything that reads a token (CSS or motion/motion.ts) is instant;
+   and animation and transition are switched off outright, so nothing that forgot to use a token can move either. */
+[data-motion="calm"] {
+  --sq-dur-1: 0ms; --sq-dur-2: 0ms; --sq-dur-3: 0ms; --sq-dur-4: 0ms; --sq-dur-5: 0ms; --sq-dur-cool: 0ms;
+  --sq-stagger: 0ms; --sq-stagger-line: 0ms;
+}
 [data-motion="calm"] *, [data-motion="calm"] *::before, [data-motion="calm"] *::after {
   animation: none !important;
   transition: none !important;
+}
+/* The same, straight from the OS setting, for the moment before the theme engine has set data-motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sq-dur-1: 0ms; --sq-dur-2: 0ms; --sq-dur-3: 0ms; --sq-dur-4: 0ms; --sq-dur-5: 0ms; --sq-dur-cool: 0ms;
+    --sq-stagger: 0ms; --sq-stagger-line: 0ms;
+  }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

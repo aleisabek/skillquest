@@ -1,12 +1,16 @@
-import type { Html, StudyItem } from '../data/model';
+import { useRef } from 'react';
+import type { DomainTag, Flashcard, Html, StudyItem } from '../data/model';
 import { plain } from '../data/model';
+import { useEnter, useFlip } from '../motion/hooks';
+import { Icon } from '../shell/AppShell';
 import { useTheme } from '../theme/ThemeProvider';
+import type { EvidenceMode } from './evidenceMode';
 import { useFit } from './fit';
 import type { Session } from './useSession';
 
 /** The ONLY place content HTML is rendered. It accepts the branded Html type, never a plain string. */
-export function Rich({ html, className = '' }: { html: Html; className?: string }) {
-  return <div className={`sq-rich ${className}`} dangerouslySetInnerHTML={{ __html: html }} />;
+export function Rich({ html, className = '', title }: { html: Html; className?: string; title?: string }) {
+  return <div className={`sq-rich ${className}`} title={title} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 /** The first few words of an answer, for the flashcard hint. */
@@ -20,16 +24,38 @@ function optionState(s: Session['state'], n: number, right: boolean): string {
 const MARK: Record<string, string> = { picked: '●', right: '✓', wrong: '✕', out: '–' };
 const SPOKEN: Record<string, string> = { right: 'Right answer.', wrong: 'Your pick. Wrong.', out: 'Ruled out by the hint.' };
 
-/* THE BODY OF THE CARD. Every kind of item has the same two parts: a labelled prompt zone, then the answer
-   (a raised panel for a flashcard, tactile option cards for a question). */
+/* HOW YOU ANSWER THIS ITEM, said by the first badge in the header bar: an icon and a word, so the eye knows whether
+   to recall or to choose before it has read anything. (Icons are path data for the shell's 24px stroke set.) */
+const MODES = {
+  card: { mode: 'recall', label: 'Recall', says: 'Recall card: say the answer, then flip', d: 'M8 4h12v12H8zM16 16v4H4V8h4' },
+  quiz: { mode: 'choice', label: 'Choice', says: 'Multiple choice: pick one option', d: 'M10 6h10M10 12h10M10 18h10M5 6h.01M5 18h.01M3.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0' },
+} as const;
+const DOMAIN: Record<DomainTag, string> = { RT: 'Red team', CL: 'Cloud security', CERT: 'Certification', OPS: 'Operations' };
+
+/* THE ANCHOR STRIP of a recall card's front: where the card belongs (domain, track and level, topic), as a small inset plate along the top of the body.
+   With it a two-word prompt sits between two fixed things instead of alone in an empty card. It is .sq-secondary:
+   when space is short the fit ladder drops it before it shrinks anything that matters. */
+function Anchor({ item }: { item: Flashcard }) {
+  return (
+    <div className="sq-anchor sq-secondary">
+      <span data-priority="2"><span className="sq-label">Domain</span><b>{DOMAIN[item.track.tag]}</b></span>
+      <span><span className="sq-label">Track</span><b>{item.track.name} · L{item.level}</b></span>
+      {item.topic && <span><span className="sq-label">Topic</span><b>{item.topic}</b></span>}
+    </div>
+  );
+}
+
+/* THE BODY OF THE CARD. A question is a prompt zone, then tactile option cards. A recall card is an anchor strip, the
+   prompt, then the answer panel; on its back the strip carries the prompt (two lines at most) and the answer has the rest. */
 function Body({ item, session }: { item: StudyItem; session: Session }) {
   const { state: s, dispatch } = session;
+  const at = `${item.id}:${s.i}`;   // in the keys below: every item mounts fresh, so its entrance plays
   if (item.kind === 'card') {
     return s.revealed ? (
-      <div key="back" className="grid gap-[.8em]">
-        <div className="sq-zone sq-secondary">
-          <span className="sq-label sq-kicker">Prompt</span>
-          <Rich html={item.front} className="text-muted text-[.82em]" />
+      <div key={at + ':back'} className="sq-ask" data-face="back">
+        <div className="sq-anchor sq-secondary" data-kind="prompt">
+          <span className="sq-label">Prompt</span>
+          <Rich html={item.front} className="sq-anchor-text" title={plain(item.front)} />
         </div>
         <div className="sq-answer" data-state="shown">
           <span className="sq-label">Answer</span>
@@ -37,11 +63,12 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
         </div>
       </div>
     ) : (
-      <div key="front" className="sq-ask sq-flip" onClick={() => dispatch({ type: 'flip' })}>
+      <div key={at + ':front'} className="sq-ask sq-flip" data-face="front" onClick={() => dispatch({ type: 'flip' })}>
+        <Anchor item={item} />
         <div className="sq-zone" data-align="center">
           <span className="sq-label sq-kicker">Recall</span>
           <Rich html={item.front} className="sq-front" />
-          {s.hinted && <p className="m-0 text-[.8em] text-warn">◐ Hint: {item.topic ? item.topic + '. ' : ''}It starts “{opening(item.back)}”</p>}
+          {s.hinted && <p className="sq-m-rise m-0 text-[.8em] text-warn">◐ Hint: {item.topic ? item.topic + '. ' : ''}It starts “{opening(item.back)}”</p>}
         </div>
         <div className="sq-answer sq-secondary" data-state="hidden">
           <span className="sq-label">Answer hidden</span>
@@ -51,16 +78,16 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
     );
   }
   return (
-    <div key="quiz" className="sq-ask">
+    <div key={at + ':quiz'} className="sq-ask">
       <div className="sq-zone">
         <span className="sq-label sq-kicker">Question</span>
         <Rich html={item.prompt} className="sq-question" />
       </div>
-      <div className="sq-opts" role="radiogroup" aria-label="Answer options">
+      <div className="sq-opts sq-m-stagger" role="radiogroup" aria-label="Answer options">
         {item.options.map((o, n) => {
           const st = optionState(s, n, o.right);
           return (
-            <button key={n} className="sq-opt" role="radio" aria-checked={s.picked === n} data-state={st}
+            <button key={n} className="sq-opt" role="radio" aria-checked={s.picked === n} data-state={st} data-key={n + 1}
               disabled={s.revealed || st === 'out'} onClick={() => dispatch({ type: 'pick', n })}>
               <span className="sq-key" aria-hidden="true">{n + 1}</span>
               <Rich html={o.html} />
@@ -81,7 +108,7 @@ function Summary({ session }: { session: Session }) {
         <span className="sq-label sq-kicker">Debrief</span>
         <p className="sq-front m-0">Session done</p>
       </div>
-      <div className="sq-tally">
+      <div className="sq-tally sq-m-stagger">
         <div data-tone="ok"><b>{session.right}</b><span className="sq-label">✓ right</span></div>
         <div data-tone="warn"><b>{session.assisted}</b><span className="sq-label">◐ with a hint</span></div>
         <div data-tone="bad"><b>{session.wrong}</b><span className="sq-label">✕ missed</span></div>
@@ -91,7 +118,7 @@ function Summary({ session }: { session: Session }) {
   );
 }
 
-/* THE HEADER BAR OF THE CARD: domain badge, breadcrumb (track › level › topic), then pills.
+/* THE HEADER BAR OF THE CARD: mode badge, domain badge, breadcrumb (track › level › topic), then pills.
    The run pill is this session's own count. Saved mastery and decay are not connected in this preview, so no pill
    claims them; the engine adapter adds that pill (DecayBadge) in the same place. */
 function Head({ session }: { session: Session }) {
@@ -106,8 +133,10 @@ function Head({ session }: { session: Session }) {
   }
   const retry = s.i >= s.first;
   const topic = item.kind === 'card' ? item.topic : undefined;
+  const mode = MODES[item.kind];
   return (
     <header className="sq-framehead">
+      <span className="sq-mode" data-mode={mode.mode} role="img" aria-label={mode.says} title={mode.says}><Icon d={mode.d} /><span>{mode.label}</span></span>
       <span className="sq-tag" data-tag={item.track.tag}>{item.track.tag}</span>
       <span className="sq-crumbs sq-label">
         <span>{item.track.name}</span><i aria-hidden="true">›</i><span>L{item.level}</span>
@@ -116,23 +145,34 @@ function Head({ session }: { session: Session }) {
       <span className="sq-pill" data-priority="2" data-tone={session.run >= 2 ? 'ok' : undefined} title="Right answers in a row in this session, without a hint. Not recorded.">
         ▲ run <b>{session.run}</b>
       </span>
+      {/* the word is dropped on a narrow card (the mode badge already says it); the ↺ of a second try never is */}
       <span className="sq-pill" data-tone={retry ? 'warn' : undefined}>
-        {retry ? '↺ 2nd try' : item.kind === 'card' ? 'card' : 'question'} <b>{s.i + 1}/{s.items.length}</b>
+        {retry && '↺'}<span className="sq-pillword">{retry ? '2nd try' : item.kind === 'card' ? 'card' : 'question'}</span><b>{s.i + 1}/{s.items.length}</b>
       </span>
     </header>
   );
 }
 
 /** The stage: one focal card that always fits the well. The action buttons are NOT here; they live in the dock. */
-export function StudyStage({ session }: { session: Session }) {
+export function StudyStage({ session, evidence }: { session: Session; evidence: EvidenceMode }) {
   const { prefs } = useTheme();
   const { state: s, item, done } = session;
+  const frame = useRef<HTMLElement>(null);
   const { ref, density } = useFit<HTMLDivElement>(`${item?.id ?? 'done'}:${s.i}:${s.revealed}:${s.hinted}:${prefs.textSize}`);
   const side = done || !item ? 'summary' : item.kind === 'quiz' ? 'quiz' : s.revealed ? 'back' : 'front';
+
+  /* MOTION, all on the outer card, which the stage well clips (spec section 14).
+     1. When the evidence drawer opens or closes around the same item, the card glides to its new place.
+     2. The card enters as a whole: turned over to its back, slid in for the next item, risen for a new session or the
+        summary. Answering a question is not an entrance: the card stays and its options react.
+     The order matters: the glide measures the card before an entrance starts to turn it. */
+  useFlip(frame, evidence, s.i);
+  useEnter(frame, `${item?.id ?? 'done'}:${s.i}:${side}`, side === 'back' ? 'flip' : side === 'summary' || s.i === 0 ? 'rise' : 'next');
+
   return (
-    <section className="sq-frame sq-panel" aria-label="Study card">
+    <section ref={frame} className="sq-frame sq-panel" aria-label="Study card">
       <Head session={session} />
-      <div ref={ref} className="sq-fit" data-density={density} data-side={side} aria-live="polite">
+      <div ref={ref} className="sq-fit" data-density={density} data-side={side} data-hinted={s.hinted || undefined} aria-live="polite">
         {done || !item ? <Summary session={session} /> : <Body item={item} session={session} />}
       </div>
     </section>

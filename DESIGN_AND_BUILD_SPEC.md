@@ -2,6 +2,8 @@
 
 Written 2026-11-16 on branch `redesign-fable-5-2`. Audience: the model (or person) that builds the remaining screens.
 Revised the same day: composition, depth and card framing (section 5, all of it), and the engine cut (section 9).
+Revised again the same day: the motion system (section 14, new), when the evidence drawer shows (section 5), and the
+recall card's mode badge and anchor strip (section 5.3). **Phase 2 copies motion from section 14; it does not invent any.**
 The working reference is the vertical slice in `web/`. **When this document and the slice disagree, the slice wins;
 fix the document.**
 
@@ -69,8 +71,10 @@ skillquest/
       data/model.ts           typed model + adapters (Html brand, Track, Flashcard, Question, buildQueue)
       theme/                  themes.ts (registry), ThemeProvider.tsx (engine), ThemeSwitcher.tsx (picker)
       shell/AppShell.tsx      five regions, nav (rail or drawer + scrim), telemetry, sky, icons
-      study/                  StudyStage.tsx, Dock.tsx, Evidence.tsx, useSession.ts, fit.ts
-      styles/                 index.css (Tailwind + token mapping), tokens.css, themes.css, shell.css
+      study/                  StudyStage.tsx, Dock.tsx, Evidence.tsx, evidenceMode.ts, useSession.ts, fit.ts
+      motion/                 motion.ts (press, flip, ambient), hooks.ts (useEnter, useFlip, useGlide, useAmbient),
+                              primitives.tsx (TermLines, VerifyBadge, Dial, FlowLink), MotionSamples.tsx (section 14)
+      styles/                 index.css (Tailwind + token mapping), tokens.css, themes.css, shell.css, motion.css
 ```
 
 Add new screens as folders beside `study/` (`today/`, `handson/`, `review/`, `jobprep/`, `guide/`), shared pieces in
@@ -79,8 +83,8 @@ Add new screens as folders beside `study/` (`today/`, `handson/`, `review/`, `jo
 | Command (run in `web/`) | What it does |
 |---|---|
 | `npm run dev` | Dev server |
-| `npm run build` | `tsc --noEmit`, then `check-tokens`, then Vite. Output: `web/dist/index.html` (one file, about 805 KB) |
-| `npm run check:layout` | Opens the built file in headless Chrome or Edge and walks whole sessions: 7 looks x 2 layouts x 2 text sizes x 5 screen sizes (about 5,200 steps, about 4 minutes). It also opens the nav in every combination. |
+| `npm run build` | `tsc --noEmit`, then `check-tokens`, then Vite. Output: `web/dist/index.html` (one file, about 827 KB) |
+| `npm run check:layout` | Opens the built file in headless Chrome or Edge and walks whole sessions: 7 looks x 2 layouts x 2 text sizes x 5 screen sizes (about 5,200 study steps, about 4 minutes). It also opens the nav in every combination, and each not-built screen with its motion sample (700 more steps). Every step is measured at rest; section 14.7 lists the motion rules it holds. It reports study steps and sample steps apart, so the last-resort percentage stays comparable (1.7% at 360x640, unchanged by the anchor strip). |
 | `node scripts/check-layout.mjs 360` | The same for one size only (any part of the size's name), for quick runs while working |
 
 The root `npm test` and `npm run build` are untouched and must keep passing.
@@ -126,8 +130,9 @@ Family values (glass defaults in `tokens.css`; Watchfloor overrides them): `--sq
 `--sq-blur`, `--sq-saturate`, `--sq-edge-mix`, `--sq-radius-s/m/l`, `--sq-shadow`, `--sq-bracket-on`,
 `--sq-label-tracking`, `--sq-sky-display`, `--sq-backdrop`, `--sq-font-display`.
 
-Global: `--sq-font-body` (Inter), `--sq-font-mono` (JetBrains Mono), `--sq-ts` (1, 1.15, 1.3),
-`--sq-dur-1/2/3` (120, 200, 280 ms), `--sq-ease-out`, `--sq-ease-spring`.
+Global: `--sq-font-body` (Inter), `--sq-font-mono` (JetBrains Mono), `--sq-ts` (1, 1.15, 1.3), and the motion
+tokens (durations, staggers, curves, distances), which are listed in section 14.2. Ambient: `--sq-scan-display`
+(`none`; `block` in Watchfloor), `--sq-scan`, `--sq-scan-edge`.
 
 ### 3.2 What the token check enforces
 
@@ -181,7 +186,8 @@ dimmer (planet at 34% opacity, orbs about a third weaker).
 `npm run build`. Nothing else.
 
 **Not yet ported from the vanilla sky** (optional, phase 6): the moon orbit, comet, warp-jump streaks between
-screens, the decoding title effect, the red tint during an offline PBQ station, idle pausing (`html.idle`), sound.
+screens, the decoding title effect, the red tint during an offline PBQ station, sound. Idle pausing is done, and
+done differently: the sky is paused unless something just happened (section 14.6).
 
 ## 5. Layouts, composition and the shell
 
@@ -226,10 +232,24 @@ CLASSIC (any width)                      WATCHFLOOR, 900px and wider
   counts and the label "preview · not recorded".
 - **Stage:** a recessed, textured well (5.2) holding one focal card (5.3).
 - **Evidence drawer:** the verdict, the right answer in words, why the pick was wrong, the explanation, then the
-  item's history and decay. `data-evidence` on the shell is `auto`, `open` or `closed`. `auto` means "shown as a
-  column, hidden as a sheet". It opens itself when a question is answered and returns to `auto` on the next item. It
-  is the one region that may scroll inside itself. As a sheet it is as wide as the focal card and the card moves to
-  the top of the well, so the sheet reads as attached to the card.
+  item's history and decay. It is the one region that may scroll inside itself. As a sheet it is as wide as the
+  focal card and the card moves to the top of the well, so the sheet reads as attached to the card.
+
+  **It is closed until there is something to show.** An untouched item has the whole stage and its card sits in
+  the middle of it. `data-evidence` on the shell is `closed`, `auto` or `open`, and one pure function decides which,
+  `evidenceMode()` in `study/evidenceMode.ts`:
+
+  | The learner has... | Mode | Wide Watchfloor (column) | Everywhere else (sheet) |
+  |---|---|---|---|
+  | done nothing yet; or the session summary is showing | `closed` | hidden | hidden |
+  | pressed Hint, or flipped a recall card | `auto` | **shown** | hidden (a sheet would cover the card) |
+  | answered a question | `open` | shown | shown |
+  | pressed Why (`E`) or the drawer's ✕ | their choice | as chosen | as chosen |
+
+  Why and ✕ are a "pin". A pin lasts for the item and state it was made in: the next item starts closed again, and
+  a new verdict always opens the drawer even if it was closed a moment before. When the column appears or goes, the
+  card glides to its new place (`useFlip`, section 14) and the dock does not move. A new screen with a detail panel
+  (Labs, the journal) calls the same function with its own facts; it does not write a second rule.
 - **Dock:** progress, then three slots (5.5). Slots keep their width; an unavailable action is shown disabled, not
   removed.
 - **Domain tags** on the card header: `RT` (offsec), `CL` (cloud), `CERT` (sec, net), `OPS` (the rest).
@@ -307,13 +327,19 @@ Anatomy, top to bottom:
 
 1. **Header bar** (`.sq-framehead`): one line, never wraps, 2.7rem tall, a faint top-lit gradient over a tinted
    surface, a hairline and a 1px dark line under it. Left to right:
+   - the **mode badge** (`.sq-mode`, an inset well), on any card you answer: how you answer it, as an icon and a
+     word. `data-mode="recall"` = stacked cards, dashed outline, second accent (it echoes the dashed hidden-answer
+     panel). `data-mode="choice"` = an option list, solid outline, first accent. On a narrow card (27rem and under)
+     the word goes and the icon stays; `role="img"` and an `aria-label` say it in full. Add a mode (typed answer,
+     self-rating) as one more entry in `MODES` in `StudyStage.tsx`: a new icon and word, never a new color alone;
    - the **domain badge** (`.sq-tag`, filled at 13% of its own color);
    - the **breadcrumb** (`.sq-crumbs.sq-label`): `Track › L2 › Topic`. Only the last crumb is brighter, and only
      the last crumb shortens with an ellipsis;
    - **pills** (`.sq-pill`, inset wells) on the right. A pill is `label <b>value</b>`; `data-tone="ok|warn"` colors
      it and a glyph says the same thing; `data-priority="2"` pills drop out on a narrow card. In Study: the session
      run (`▲ run 3`, unaided right answers in a row; green from 2) and the position (`card 3/12`, or
-     `↺ 2nd try 13/14` in the warning color).
+     `↺ 2nd try 13/14` in the warning color). On a narrow card the position pill keeps the number and the `↺` and
+     drops the word (`.sq-pillword`), because the mode badge already says it.
    - **Honest labels (rule 7):** no pill shows mastery, a streak or decay that isn't real. Until the engine is
      connected the run pill is the session's own count and its tooltip says "Not recorded". Phase 2 adds the saved
      state as one more pill in the same place (`DecayBadge`: `box 3 · due in 4d`, `fading`, `new`).
@@ -329,8 +355,21 @@ Anatomy, top to bottom:
      what to do.
 3. **Composition rule** (`.sq-ask`): when the body is taller than its content, **the prompt is centered in the free
    space above and the answer area sits at the bottom edge**, nearest the dock and the thumb. Content is never left
-   floating in the middle of a tall card with dead bands above and below. (A flashcard's back, where the answer is
-   the content, is centered as a block.)
+   floating in the middle of a tall card with dead bands above and below.
+
+   **A recall card has a third part, the anchor strip** (`.sq-anchor`, an inset well pinned to the top edge of the
+   body, on both faces), so a two-word prompt sits between two fixed things instead of alone in an empty card:
+
+   | Face | `.sq-ask` | Anchor strip | Middle | Bottom |
+   |---|---|---|---|---|
+   | front | `data-face="front"`, rows `auto 1fr auto` | Where the card belongs, as labelled cells: `Domain` (the tag in words: Certification, Cloud security, Red team, Operations; `data-priority="2"`, dropped on a narrow card), `Track` (`Security · L1`), `Topic` (when the card has one). One line per cell, ellipsis, never wraps. | The prompt, centered in the free space | The hidden-answer panel |
+   | back | `data-face="back"`, rows `auto 1fr` | `data-kind="prompt"`: the label `PROMPT` and the prompt itself, small and muted, **two lines at most** (the full text is in its `title`) | The answer panel, centered in the rest | |
+
+   **The prompt is never repeated large above the answer.** The strip holds it in the same place the anchor was, so
+   nothing above the answer moves when the card turns. The strip is `.sq-secondary`: the dense steps of the fit
+   ladder hide it (and put the rows back to prompt + answer) before they shrink anything that matters. Its labels
+   say only what the data is: a card's `topic` is labelled Topic, not Objective, until `exam.js` `OBJECTIVES` is
+   loaded and a card can really be tied to one (rule 7).
 4. Corner brackets (`::before`, `::after`) show in the matte family only (`--sq-bracket-on`).
 
 Type in the body follows the card's width and the well's height:
@@ -345,10 +384,10 @@ questions). Three columns: keycap, text, status mark. Minimum height 2.9em.
 |---|---|---|---|---|---|---|
 | idle | `line-strong` | `surface-2` | none | the number, on a well, 3px bottom edge like a key | empty ring | `elev-1` |
 | hover | accent | | | | | lifts 1px, `elev-2` |
-| pressed | | | | | | drops 1px, inset shadow |
+| pressed | | | | pressed in (`--sq-press-key`) | | drops 1px, inset shadow. A wide row is never scaled; its keycap is. |
 | picked | accent | `accent-soft` | 3px accent | filled accent | `●` on accent | `elev-2` |
-| right | ok | `ok-soft` | 3px ok | ok outline | `✓` on an ok disc | one spring settle |
-| wrong | bad | `bad-soft` | 3px bad | bad outline | `✕` on a bad disc | |
+| right | ok | `ok-soft` | 3px ok | ok outline | `✓` on an ok disc | one spring settle, and one confirmation pulse (an outline 4px outside the card that fades; 900 ms) |
+| wrong | bad | `bad-soft` | 3px bad | bad outline | `✕` on a bad disc | one tight shake: 4px each way, 280 ms, no more |
 | ruled out by a hint | dashed | | | | `–` in a dashed ring | 50% opacity, text struck through |
 | the rest, after answering | | | | | empty ring | 50% opacity, no shadow |
 
@@ -364,7 +403,10 @@ disc is the inset color; `check-tokens` holds it to 7:1 on ok and warn, 5:1 on b
 | plain | `surface-2`, strong outline, `elev-1` | The alternative (Hint, Again, Back) |
 | quiet (`data-kind="quiet"`) | No fill or outline until hovered; `accent-soft` while pressed-in (`aria-pressed`) | Look things up, close, toggle |
 
-`<kbd>` is drawn as a small keycap inside the button.
+`<kbd>` is drawn as a small keycap inside the button. **Pressed**, a button gives by 3% (`--sq-press`) and its
+keycap goes down further (`--sq-press-key`), whether it was clicked or its shortcut was used. A button that has a
+shortcut names it in `data-key` (`"h"`, `"1"`, `"enter"`, `"space enter"`); the key handler calls `pressKey(key)`
+before it acts (section 14.4). Options do the same with their number.
 
 ### 5.5 The dock
 
@@ -380,6 +422,9 @@ disc is the inset color; `check-tokens` holds it to 7:1 on ok and warn, 5:1 on b
   | right | full height, solid | ok |
   | right with a hint | full height, bottom half filled | warn |
   | missed | under half height, solid | bad |
+
+  Every segment is a full-height box scaled from its bottom edge (`transform: scaleY()`), so a change of state is
+  a small spring the compositor runs. Do not go back to animating `height`: that lays the dock out on every frame.
 
 - **Actions** (`.sq-actions`): Why (quiet) sits apart from the two slots behind a hairline: it looks something up,
   the slots act on the card. Widths when the dock is 40rem or wider: `auto | 9.5rem | 12.5rem`; under that the main
@@ -405,7 +450,7 @@ doesn't: pick from 5.1 and 5.4.
 
 | Content | Rule |
 |---|---|
-| Flashcard, question | The fit ladder (`study/fit.ts`): comfortable, compact (87%), dense (76%, tighter padding, `.sq-secondary` parts and zone kickers hidden, no minimum option height, options in two columns on wide cards), then internal scroll of the body as the last resort. A focal card first grows to the height of the well; the ladder only starts when it still doesn't fit. Measured: internal scroll is needed on 0% of steps at 390x844, 768x800, 1366x768 and 1280x600, and 1.7% at 360x640 (all with the largest text). |
+| Flashcard, question | The fit ladder (`study/fit.ts`): comfortable, compact (87%), dense (76%, tighter padding, `.sq-secondary` parts (the recall card's anchor strip, the hidden-answer panel) and zone kickers hidden, no minimum option height, options in two columns on wide cards), then internal scroll of the body as the last resort. A focal card first grows to the height of the well; the ladder only starts when it still doesn't fit. Measured: internal scroll is needed on 0% of steps at 390x844, 768x800, 1366x768 and 1280x600, and 1.7% at 360x640 (all with the largest text). |
 | Lesson | Paged, never scrolled: one section per page (why, idea, seen, watch it, example, mistakes, spot, say, prevent, detect). Next / Back are the dock's primary / secondary. The frame header shows the section stepper. |
 | Animated scene | Sits in the stage body at the frame's size (SVG scales). Back / Play / Next map to the dock. The caption is a fixed-height strip under the picture. |
 | Terminal, SQL console | The frame body is a two-row grid: output (scrolls inside itself, pinned to the bottom) and the input line (fixed). The task text is in the frame header area above, max three lines, the rest in the evidence drawer. |
@@ -436,11 +481,18 @@ Built in the slice (copy their patterns):
 | `Evidence` | `study/Evidence.tsx` | Verdict banner, then ruled notes: right answer, why-wrong, explanation; item facts. |
 | `useSession` | `study/useSession.ts` | Reducer for one session. In memory only. |
 | `useFit` | `study/fit.ts` | The fit ladder. |
+| `evidenceMode` | `study/evidenceMode.ts` | When the evidence drawer shows (section 5). One pure function. |
+| `useEnter`, `useFlip`, `useGlide`, `useAmbient` | `motion/hooks.ts` | Whole-card entrances, the card's glide, the nav's shared pill, waking the ambient layers (section 14.4). |
+| `press`, `pressKey`, `flip`, `wakeAmbient`, `motionOn` | `motion/motion.ts` | The DOM side of the same. No React. |
+| `TermLines`, `VerifyBadge`, `Dial`, `FlowLink` | `motion/primitives.tsx` | Motion primitives for the screens to come (section 14.5). |
+| `MotionSample` | `motion/MotionSamples.tsx` | The live samples on the not-built screens. Temporary. |
 
-Classes to reuse as they are (all in `styles/shell.css`): `.sq-stage`, `.sq-frame` (+ `data-size="wide"`),
-`.sq-framehead`, `.sq-tag`, `.sq-crumbs`, `.sq-pill`, `.sq-fit`, `.sq-zone`, `.sq-kicker`, `.sq-ask`, `.sq-front`,
-`.sq-question`, `.sq-answer`, `.sq-opts`, `.sq-opt`, `.sq-key`, `.sq-mark`, `.sq-tally`, `.sq-progress`, `.sq-segs`,
-`.sq-verdict`, `.sq-note`, `.sq-facts`, `.sq-btn`, `.sq-seg`, `.sq-term`, `.sq-label`.
+Classes to reuse as they are (in `styles/shell.css`): `.sq-stage`, `.sq-frame` (+ `data-size="wide"`),
+`.sq-framehead`, `.sq-mode`, `.sq-tag`, `.sq-crumbs`, `.sq-pill`, `.sq-pillword`, `.sq-fit`, `.sq-zone`, `.sq-kicker`,
+`.sq-ask` (+ `data-face`), `.sq-anchor` (+ `data-kind="prompt"`), `.sq-anchor-text`, `.sq-front`, `.sq-question`,
+`.sq-answer`, `.sq-opts`, `.sq-opt`, `.sq-key`, `.sq-mark`, `.sq-tally`, `.sq-progress`, `.sq-segs`, `.sq-verdict`,
+`.sq-note`, `.sq-facts`, `.sq-btn`, `.sq-seg`, `.sq-term`, `.sq-label`, `.sq-navpill`. The motion classes are in
+`styles/motion.css` and listed in section 14.3.
 
 To build (generalize the slice's pieces into `ui/` first: `Frame`, `FrameHead`, `Pill`, `Zone`, `AnswerPanel`,
 `OptionCard` / `Row`, `Tile`, `DockSlots`, `Progress`, `Seg`, `Stat`):
@@ -464,11 +516,12 @@ To build (generalize the slice's pieces into `ui/` first: `Frame`, `FrameHead`, 
 | `BackupPanel` | Download, restore, merge, undo last, sync file |
 | `Toast`, `Confirm` | Status region and a `<dialog>` |
 
-Micro-interactions (all off in Calm): hover on an option, row or tile = 1px up and the next elevation, 120 ms; press = 1px down
-and an inset shadow, 120 ms; content change = 6px rise, 200 ms; a right answer or the current progress segment = one
-small spring settle, 280 ms; the nav rail widening = the grid column animates, 280 ms; the drawer = slides in,
-280 ms, scrim fades, 200 ms; look change = 200 ms color cross-fade.
-Nothing loops except the sky's slow drift.
+Micro-interactions and every other movement are specified in **section 14** (all off in Calm). In short: hover on
+an option, row or tile = 1px up and the next elevation; press = a button gives by 3%, a row drops 1px, the keycap
+goes in; a new item slides in; a recall card turns over; options arrive 35 ms apart; right = settle and pulse,
+wrong = a 4px shake; a progress segment springs to its new shape; the nav's active pill glides; the nav rail
+widening = the grid column animates; the drawer slides in over a fading scrim; a look change = a 200 ms color
+cross-fade. Nothing loops except the two ambient layers, and those sleep unless something just happened.
 
 ## 8. Workflows to build
 
@@ -575,15 +628,23 @@ A screen is done when:
   middle of dead space.
 - Every state has a glyph as well as a color, every control is reachable by keyboard, focus is visible.
 - No hex colors or layout branches were added to components.
+- Its motion comes from section 14: no new `@keyframes` outside `styles/motion.css`, no millisecond value or
+  `cubic-bezier` outside `styles/tokens.css`, no `animation-fill-mode` of `forwards` or `both`, and it was tried
+  once with Motion set to Calm (everything must still be there, just not moving).
 
 ## 11. Build checklist for the execution model
 
 Work top to bottom. One phase per pull request. Do not start a phase whose prerequisite needs Alei's approval.
 
+**Done before Phase 1: the motion system (section 14).** Tokens, `styles/motion.css`, `motion/`, live in Study and
+in the nav, with a sample of each remaining primitive on the not-built screens. Each phase below **uses** it
+(section 14.5 says which piece goes on which screen) and deletes that screen's sample when the real screen lands.
+
 **Phase 1: shared pieces (no approval needed)**
 - [ ] Extract `Frame` (sizes `focal` and `wide`), `FrameHead`, `Pill`, `Zone`, `AnswerPanel`, `OptionCard` / `Row`,
       `Tile`, `DockSlots`, `Progress`, `Seg`, `Stat` from the slice into `web/src/ui/`; the Study screen must look
-      and behave exactly the same after (run `check:layout`, compare screenshots).
+      and behave exactly the same after (run `check:layout`, compare screenshots). `Frame` takes over the two
+      motion hooks from `StudyStage` (`useFlip`, then `useEnter`, in that order) so every screen's card gets them.
 - [ ] Add a tiny router: screen id + sub-screen id in React state and in `location.hash`; a top tab returns to the
       sub-tab last used (vanilla behavior).
 - [ ] Add `Toast` and `Confirm`.
@@ -649,6 +710,25 @@ Work top to bottom. One phase per pull request. Do not start a phase whose prere
     and compare the percentage.
 11. **`background: currentColor` uses the element's own `color`.** A status disc that set its glyph color and asked
     for a `currentColor` fill became invisible. Tones are passed down as a custom property (`--tone`).
+12. **A new class took a name that was in use.** The first dial was `.sq-ring`, which is the planet's ring in the
+    sky: the dial came out at 30% opacity, tilted 14 degrees. Types, tokens and `check:layout` all passed; a
+    screenshot found it. Search `styles/` for a class name before you add it.
+13. **`animation-fill-mode: both` with a written-out end frame switches hover off.** The held last frame
+    (`transform: none`) outranks `:hover { transform }` for as long as the element lives. The slice had three of
+    these. Keyframes now name only where an element comes from, with `backwards` or no fill (section 14.1), and
+    `check:layout` fails if a card, option or dock button still has a transform at rest.
+14. **The layout check was measuring half-way through animations.** It looks two frames after each click. A card
+    sliding in is outside the well for a moment, which is not a layout problem. The check now jumps every finite
+    animation to its end first. (It does not wait for them: about 5,900 steps times 300 ms is half an hour.)
+15. **A ring that grows can push a card body into overflow.** Transforms count toward an element's scrollable
+    area. A confirmation ring that scaled outward from the last option made the body "too tall", and the fit ladder
+    shrank the text of a card that fitted. The pulse is a fixed 4px outside its host and only fades.
+16. **A card that is replaced is not read out.** Giving the study card a new `key` per item would replay a CSS
+    entrance for free, but the card holds the `aria-live` region, and a region that is swapped instead of updated
+    is silent. The card stays mounted and `useEnter` restarts the entrance on it.
+17. **Two things written on `transform` fight.** A glide and an entrance on the same card, or a press and a hover
+    lift on the same button: the later one replaces the earlier. Everything JavaScript animates is on the separate
+    `translate` and `scale` properties; CSS entrances and hover keep `transform`.
 
 ## 13. Open questions for Alei
 
@@ -657,3 +737,219 @@ Work top to bottom. One phase per pull request. Do not start a phase whose prere
 3. ~~Which look should open first on a fresh device?~~ Watchfloor (decision 12).
 4. The evidence sheet in the classic layout still covers the lower options of an answered question (the right answer
    is restated in the sheet for that reason). Keep, or give classic a side column on wide screens?
+5. `evidenceMode()` in `web/src/study/evidenceMode.ts`: every item starts with the drawer closed, which costs one
+   card shift per item on a wide Watchfloor screen once you hint, flip or answer. Keep, or let the column stay
+   once it has been opened? The comment in the file says what to change.
+6. The motion samples use the label "Topic" for a card's topic and the dial is captioned "demo". When the engine is
+   connected: what feeds the dial on Today (the practice score, or the share of today's loop that is done)?
+
+## 14. Motion system
+
+The whole of it is three places: **tokens** in `styles/tokens.css`, **keyframes and classes** in
+`styles/motion.css`, and a **thin JavaScript layer** in `web/src/motion/` for the three things CSS cannot do by
+itself. It is wired to the Motion setting (`data-motion` on `<html>`: `full` or `calm`; Calm is forced when the OS
+asks for reduced motion). Study and the nav use it live. The screens still to build copy from 14.5.
+
+### 14.1 Rules
+
+1. **Entrance-only.** A `@keyframes` names where an element comes *from* (or passes through). Where it ends is the
+   element's own resting style. So Calm, which switches animation off, simply shows the finished state.
+2. **Fill mode is `backwards` or nothing. Never `forwards`, never `both`.** A held last frame keeps overriding
+   `transform`, and the hover lift and the press on that element stop working (section 12, item 13).
+   `sq-flip-in` is the one keyframe set with a written-out end frame (so the perspective is constant); it draws
+   exactly like `transform: none` and is not held.
+3. **Only `transform` and `opacity` move.** Those are the two properties the compositor animates without layout or
+   paint. Never animate `height`, `width`, `top`, `left`, `margin`, `box-shadow` or `filter`. The exceptions are
+   the three SVG strokes (draw, march, sweep): they repaint one small picture, run a fixed number of times, stop.
+4. **A whole-card entrance goes on the outer card (`.sq-frame`)**, which the stage well clips (`overflow: hidden`).
+   Never on `.sq-fit`. Things inside the card may rise or stagger (`.sq-m-rise`, `.sq-m-stagger`), but once the
+   card itself has entered, its content does not move a second time inside it.
+5. **JavaScript animates `translate` and `scale`, never `transform`** (section 12, item 17), and always through
+   `motion/motion.ts`, which checks `motionOn()`. The Web Animations API is not stopped by `animation: none`.
+6. **Every number is a token.** No millisecond value and no `cubic-bezier` outside `styles/tokens.css`.
+7. **Nothing loops**, except the two ambient layers, which are paused unless `<html data-ambient="awake">` (14.6).
+   A pulse that repeats says how many times (`.sq-m-cool`: three).
+8. **Nothing that moves may make the card body taller or wider.** An overlay stays within 4px of its host and is
+   never scaled outward (section 12, item 15). After adding motion to a card, run `node scripts/check-layout.mjs 360`
+   and compare the last-resort percentage.
+9. **To replay an entrance, re-mount a leaf (change its `key`) or use `useEnter` on a container.** Never re-mount a
+   container that holds an `aria-live` region (section 12, item 16).
+10. **Motion answers an action.** Nothing plays by itself. Scenes keep their own rule: never autoplay, prediction
+    pauses.
+11. Decision 6 still holds: no glow, no bright flash. The confirmation pulse is a 2px outline and a 12% fill.
+
+### 14.2 Tokens (`styles/tokens.css`, on `:root`)
+
+| Token | Value | Used for |
+|---|---|---|
+| `--sq-dur-1` | 120 ms | Hover, press |
+| `--sq-dur-2` | 200 ms | Content rise, fades, color |
+| `--sq-dur-3` | 280 ms | Slide, glide, settle, shake, drawers, progress segments |
+| `--sq-dur-4` | 420 ms | Card flip, status lock-in |
+| `--sq-dur-5` | 900 ms | Confirmation pulse, path draw, dash march, dial sweep |
+| `--sq-dur-cool` | 1800 ms | One breath of the decay cooling pulse |
+| `--sq-dur-scan`, `--sq-dur-drift` | 9 s, 70 s | Ambient only: the scan line, the sky |
+| `--sq-stagger` | 35 ms | Between options, rows, tiles |
+| `--sq-stagger-line` | 20 ms | Between terminal lines |
+| `--sq-ease-out` | `cubic-bezier(.2, .8, .2, 1)` | The default: anything arriving |
+| `--sq-ease-spring` | `cubic-bezier(.34, 1.4, .64, 1)` | Settle, press release, lock-in, progress segments |
+| `--sq-ease-in-out` | `cubic-bezier(.65, 0, .35, 1)` | Path draw, breathing, the scan line's fade |
+| `--sq-ease-shake` | `cubic-bezier(.36, .07, .19, .97)` | The wrong-answer shake |
+| `--sq-press`, `--sq-press-key` | .97, .88 | Scale of a pressed button; of a pressed keycap |
+| `--sq-slide` | 1.75rem | How far a card travels in |
+| `--sq-shake` | 4px | The shake, each way |
+| `--sq-tilt` | 75rem | Perspective of the flip |
+
+**Calm** (`[data-motion="calm"]`, and `@media (prefers-reduced-motion: reduce)` for the moment before the theme
+engine runs): `--sq-dur-1` to `-5`, `--sq-dur-cool` and both staggers become `0ms`, **and** `animation` and
+`transition` are set to `none` on everything. Two layers on purpose: what reads a token is instant, and what forgot
+to cannot move either.
+
+### 14.3 Class reference (`styles/motion.css`)
+
+| Class or attribute | What it does | Notes |
+|---|---|---|
+| `[data-enter="rise"]` | 6px up and fade in, 200 ms | Set by `useEnter`, not by hand. Something new in the same place: a new session, the summary. |
+| `[data-enter="fade"]` | Fade in, 200 ms | The quietest entrance. |
+| `[data-enter="next"]` / `"prev"` | Slides in from the right / left by `--sq-slide` and fades in, 280 ms | The queue or a pager moved on / back. |
+| `[data-enter="flip"]` | Arrives edge-on and swings flat (`rotateY`, perspective `--sq-tilt`), 420 ms | A recall card turned over. The content is swapped at the same moment, so only the arriving half is animated. |
+| `.sq-m-rise` | The same rise, on a leaf that has just been mounted | The hint line. |
+| `.sq-m-stagger` | Its children rise one after another, `--sq-stagger` apart | Twelve children are numbered in CSS; a longer list sets `style={{ '--i': n }}` on each. On `.sq-opts` and `.sq-tally` now. |
+| `.sq-m-lines` | Its children become block lines that arrive `--sq-stagger-line` apart | Each line sets `--i` inline. Use `TermLines`. |
+| `.sq-m-glide` | Marks a shared element moved by `useGlide` (absolute, origin top left) | The nav pill is `.sq-navpill.sq-m-glide`. |
+| `.sq-opt[data-state="right"]` | Spring settle, and the confirmation pulse on `::after` | Built into the option card; rows made from the same recipe get it. |
+| `.sq-opt[data-state="wrong"]` | The 4px shake | Same. |
+| `.sq-verify` + `data-state="unverified"` / `"verified"` | A status badge: dashed and hollow, then solid with a tick. Changing to `verified` plays one spring (`sq-lock`) and one pulse | Use `VerifyBadge`. |
+| `.sq-m-cool` | A 1px outline 3px outside the element breathes three times, then is still | On a pill. Color: `--tone`, default the warning color. For a fading item. |
+| `.sq-flow`, `.sq-flow-node` (+ `data-on`), `.sq-flow-link` | The diagram's own look: svg, a node (`<g>` with a `<rect>` and a `<text>`), a link | `data-on` = accent outline at 2px and an accent fill, so the lit node differs in shape as well as color. |
+| `.sq-m-draw` | An SVG path draws itself once, 900 ms | **The path needs `pathLength="1"`.** |
+| `.sq-m-march` | Dashes travel along a path three times, then rest as a dashed line | `--sq-m-delay` holds it back; directly after a `.sq-m-draw` path it waits for the line by itself. Use `FlowLink` for the pair. |
+| `.sq-m-spot` + `data-spot`, children with `data-on` | The child being explained stays; the others drop to 40% | Layers of a stack, hops of a route. |
+| `.sq-dial`, `.sq-dial-track`, `.sq-dial-arc` | A ring with one arc, `--pct` from 0 to 100 | **The arc needs `pathLength="100"`.** Tone: `data-tone="ok"` or `"warn"`. Use `Dial`. Not `.sq-ring` (that is the sky). |
+| `.sq-m-sweep` | The dial's arc sweeps from empty to its value, 900 ms | On `.sq-dial-arc`. |
+| `.sq-sample`, `.sq-samplehead`, `.sq-samplerow` | The labelled sample tile | For `MotionSamples.tsx` only. Goes when the samples go. |
+
+Keyframes (all in `motion.css`; do not add one anywhere else): `sq-rise`, `sq-fade`, `sq-settle`, `sq-slide-next`,
+`sq-slide-prev`, `sq-flip-in`, `sq-shake`, `sq-pulse`, `sq-lock`, `sq-breathe`, `sq-line`, `sq-draw`, `sq-march`,
+`sq-sweep`, and the two ambient loops `sq-scan` and `sq-drift`.
+
+In `shell.css`, using the same tokens: hover and press on `.sq-btn`, `.sq-opt`, `.sq-key`, `.sq-tile`; the
+progress segments; the evidence sheet (rise) and column (slides in from its own edge); the phone drawer and scrim;
+the nav rail widening.
+
+### 14.4 JavaScript (`web/src/motion/`)
+
+| Name | File | What it is for |
+|---|---|---|
+| `motionOn()` | `motion.ts` | False in Calm. Anything that animates from JavaScript asks first. |
+| `press(el)` | `motion.ts` | Plays the pressed look once: a button scales to `--sq-press`, an option row drops 1px, the `kbd` or `.sq-key` inside scales to `--sq-press-key`. |
+| `pressKey(key)` | `motion.ts` | `press()` on the enabled control whose `data-key` lists `key`. **Call it in a key handler before the dispatch.** |
+| `flip(el, first, size?)` | `motion.ts` | FLIP: the element is already in its new place; plays it there from the box it had. With `size` it also scales (the element then needs `transform-origin: 0 0`). |
+| `wakeAmbient()` | `motion.ts` | Marks `<html data-ambient="awake">` for 4 seconds from the latest call. |
+| `useEnter(ref, key, kind)` | `hooks.ts` | Sets `data-enter` on a container that stays mounted, each time `key` changes (not on the first render). `kind` null = no entrance for this change. |
+| `useFlip(ref, key, scope?)` | `hooks.ts` | Glides the element to wherever the layout moved it when `key` changed. A change of `scope` is not glided. **Call it before `useEnter` on the same element**: it has to measure the card before an entrance starts turning it. |
+| `useGlide(container, selector, key)` | `hooks.ts` | A shared element. Returns a ref for one `.sq-m-glide` marker inside `container` (which must be `position: relative`); the marker sits under the child matching `selector` and glides there when `key` changes. A resize re-places it without a glide. |
+| `useAmbient(...deps)` | `hooks.ts` | `wakeAmbient()` whenever one of the values changes. |
+
+What is wired now:
+
+| When | What moves | How |
+|---|---|---|
+| A recall card is flipped (`Space`, `Enter`, the Flip button, a tap on the card) | The whole card turns over | `useEnter(frame, key, 'flip')` in `StudyStage` |
+| The next item, or a second try | The card slides in from the right | `'next'` |
+| A new session, a new track, the summary | The card rises | `'rise'` |
+| A question appears | Its options arrive 35 ms apart | `.sq-opts.sq-m-stagger` |
+| A question is answered | Right: settle and pulse. Wrong: the 4px shake. The card itself does not move. | `.sq-opt[data-state]` |
+| The evidence drawer opens or closes around the same item | The card glides aside (column) or up (sheet); the column slides in from its edge, the sheet rises | `useFlip(frame, evidence, s.i)`; `.sq-evidence` |
+| `1`-`9`, `H`, `Space`, `Enter` | The control that owns the key is pressed, with its keycap | `pressKey()` in `App.tsx`, `data-key` in `Dock.tsx` and on `.sq-opt` |
+| A dock button is clicked | The same press | `.sq-btn:active` |
+| An item is rated or answered | Its progress segment springs to its new shape and color; the next one stands up | `.sq-segs i`, transform only |
+| A screen is chosen | The nav's active pill glides to it, in the row, the rail and the drawer | `useGlide` in `AppShell` |
+| Any of: screen, item, reveal, nav, look, layout | The ambient layers wake for 4 seconds | `useAmbient` in `App.tsx` |
+
+### 14.5 Primitives for the screens to come
+
+Each is live on a not-built screen (Guide: flow; Hands-on: terminal and badge; Today, Review, Job prep: dial and
+decay) inside a tile labelled "Sample · not your data". Copy the markup; the classes are in 14.3.
+
+**Diagram and packet flow** (lessons, `Scene`):
+
+```tsx
+<svg className="sq-flow" viewBox="0 0 300 52" role="img" aria-label="A packet at hop 2 of 3: Firewall">
+  {hop > 0 && <FlowLink d="M80 26h34" />}             {/* mount a link when its hop is reached: it draws, then dashes travel */}
+  <g className="sq-m-spot" data-spot>
+    <g className="sq-flow-node" data-on={hop === 0 || undefined}><rect x={4} y={8} width={76} height={36} rx={3} /><text x={42} y={29.5}>CLIENT</text></g>
+    ...
+  </g>
+</svg>
+```
+
+`d` runs in the direction of travel. `FlowLink` is two paths: `.sq-flow-link.sq-m-draw` (with `pathLength={1}`) and
+`.sq-flow-link.sq-m-march`. The step is always driven by the dock's Back / Next, never by a timer, and the caption
+under the picture is a fixed-height strip (section 6).
+
+**Terminal and lab verification** (`Console`, `LabCard`):
+
+```tsx
+<TermLines key={runId} lines={output} label="Terminal output" />    {/* a new key replays the reveal */}
+<VerifyBadge verified={lab.done} />
+```
+
+A line is a React node: spans with the syntax classes (`p c f s n m e`) for output the app wrote, a plain string
+for anything typed or pasted (rule 6). In the real console the output well scrolls inside itself and is pinned to
+the bottom; reveal only the lines of the latest command, not the whole log again. `VerifyBadge` locks in the moment
+`verified` turns true: turn it true when `pilot.js` has accepted the completion code, never before.
+
+**Mastery and telemetry** (`Today`, `Review`, `Job prep`):
+
+```tsx
+<Dial value={score / 100} tone={score >= 85 ? 'ok' : undefined} label={`Practice score ${score} of 100`}>{score}</Dial>
+<span className="sq-pill sq-m-cool" data-tone="warn">◐ fading <b>in 3d</b></span>
+```
+
+`Dial` sweeps when it is mounted; give it a `key` that changes when its value should be seen to change. **Honest
+labels (rule 7):** it shows a practice score or a count the engine gave you, captioned as that; never "mastery" or
+"readiness", and never a number from anywhere else (the sample says "demo" for that reason). `MasteryBar` stays the
+segmented bar from section 5.6; give its segments the progress bar's `scaleY` treatment. `.sq-m-cool` goes on the
+`DecayBadge` pill only while the item is fading, and it breathes when the row appears, not forever. The nav pill
+needs nothing: it already follows `aria-current`. A `.sq-seg` filter (Due, Fading, Open, Cleared) gets the same
+glide with one `useGlide(segRef, '[aria-pressed="true"]', value)` and a `.sq-m-glide` marker inside it.
+
+Which screen uses what:
+
+| Screen | Card entrance (`useEnter`) | Inside the card |
+|---|---|---|
+| Today | `rise` when opened | Tiles in a `.sq-m-stagger` grid; `Dial`; the loop's segments as in the dock |
+| Lessons (`LessonPager`) | `next` / `prev` per page | `.sq-flow`, `.sq-m-spot`; the "Spot it" answer is the hidden answer panel, and showing it is a `.sq-m-rise` |
+| Terminal, SQL | `rise` | `TermLines` for each command's output |
+| Labs | `rise`; rows in `.sq-m-stagger` (set `--i` past twelve) | `VerifyBadge`; detail in the evidence drawer through `evidenceMode()` |
+| Review, journal | `rise`; rows in `.sq-m-stagger` | `.sq-m-cool` on fading rows; a retry is a Study card and behaves like one |
+| Job prep | `next` per question; the model answer revealed = `flip` | Self-rating options `0`-`3` with `data-key`; `Dial` for the job-practice percentages |
+| Exams, PBQs, acronyms | `next` per question | Option cards as in Study |
+| Guide, backup | `next` / `prev` per page | `Confirm` fades its backdrop (`sq-fade`) |
+
+### 14.6 Ambient
+
+Two layers may loop: the sky's drift behind the glass looks (`.sq-orbs`) and Watchfloor's scan line, a faint
+vertical hairline with a short trail that crosses the stage well (`.sq-stage::before`, shown where
+`--sq-scan-display` is `block`). Both are declared `paused`. They run only under
+`[data-motion="full"][data-ambient="awake"]`, which lasts 4 seconds from the latest `wakeAmbient()`. Then they stop
+where they are, the scan line fades out over 900 ms, and the next wake fades it back in and carries on from the same
+place, so nothing ever jumps. Measured in the built file: 4.6 seconds after the last action, the only animation left
+is in the `paused` state. An untouched screen asks nothing of the GPU.
+
+A new looping layer must be declared `paused` and switched on by that same selector. Call `useAmbient` with a
+screen's own "something happened" values if `App.tsx` does not already cover them.
+
+### 14.7 How it is checked
+
+`npm run check:layout` (section 2), at every step of every walk:
+- jumps every finite animation and transition to its end, then measures: the layout rules apply to the screen at
+  rest;
+- fails if the card, an option, a dock button or the evidence drawer still has a `transform` (rules 1 and 2);
+- in Calm, fails if any animation or transition was started at all;
+- holds the evidence drawer to the table in section 5;
+- opens each not-built screen, plays its sample, and holds the card to the zero-scroll rules.
+
+It cannot see how motion *looks*. Before calling a screen done, watch each entrance once in Watchfloor and one glass
+look, then set Motion to Calm and do it again.

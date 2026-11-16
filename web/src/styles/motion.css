@@ -1,0 +1,141 @@
+/* THE MOTION SYSTEM (DESIGN_AND_BUILD_SPEC.md, section 14). Keyframes, the classes that play them, and the small
+   primitives the remaining screens copy. Durations, staggers, distances and curves all come from tokens.css.
+
+   THE ONE RULE: every animation here is ENTRANCE-ONLY.
+     - A keyframe set names where an element comes FROM (or passes through). Where it ends is the element's own
+       resting style, so Calm (animation: none) shows the finished state with nothing left to do.
+     - Fill mode is `backwards` or nothing. Never `forwards`, never `both`: a held last frame keeps overriding
+       `transform`, and a hover lift or a press on that element then silently stops working.
+     - Only `transform` and `opacity` move (the compositor's two properties). The exceptions are the SVG strokes
+       (draw, march, sweep): they repaint a small picture, run a fixed number of times and then stop.
+     - Nothing loops forever except the two ambient layers, and those are paused unless <html data-ambient="awake">
+       (motion/motion.ts wakes them for a few seconds after you act), so an idle screen costs no frames. */
+@layer components {
+
+/* ---------- keyframes ---------- */
+@keyframes sq-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes sq-fade { from { opacity: 0; } }
+@keyframes sq-settle { 0% { transform: scale(.985); } 60% { transform: scale(1.012); } }
+@keyframes sq-slide-next { from { opacity: 0; transform: translateX(var(--sq-slide)); } }
+@keyframes sq-slide-prev { from { opacity: 0; transform: translateX(calc(var(--sq-slide) * -1)); } }
+/* The card arrives edge-on and swings flat. The end frame is written out so the perspective is the same all the way
+   round; it draws exactly like `transform: none`, which is what the card goes back to when the animation is over. */
+@keyframes sq-flip-in {
+  from { transform: perspective(var(--sq-tilt)) rotateY(-90deg); }
+  to { transform: perspective(var(--sq-tilt)) rotateY(0deg); }
+}
+@keyframes sq-shake {
+  20% { transform: translateX(calc(var(--sq-shake) * -1)); }
+  40% { transform: translateX(var(--sq-shake)); }
+  60% { transform: translateX(calc(var(--sq-shake) * -.75)); }
+  80% { transform: translateX(calc(var(--sq-shake) * .5)); }
+}
+@keyframes sq-pulse { 0% { opacity: 0; transform: scale(.985); } 25% { opacity: .9; transform: none; } }   /* on an overlay that rests at opacity 0 */
+@keyframes sq-lock { 0% { transform: scale(.9); } 55% { transform: scale(1.06); } }
+@keyframes sq-breathe { 40% { opacity: .8; } }                                                              /* same: rests at 0 */
+@keyframes sq-line { from { opacity: 0; transform: translateX(-.35rem); } }
+@keyframes sq-draw { from { stroke-dashoffset: 1; } }
+@keyframes sq-march { from { stroke-dashoffset: 16px; } }
+@keyframes sq-sweep { from { stroke-dashoffset: 100px; } }
+/* ambient, the only loops */
+@keyframes sq-scan { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@keyframes sq-drift { from { transform: translate3d(0, 0, 0) rotate(0); } to { transform: translate3d(-4%, 3%, 0) rotate(8deg); } }
+
+/* ---------- entrances for a whole container: set by useEnter() in motion/hooks.ts ---------- */
+/* On the OUTER card (.sq-frame), which the stage well clips. `flip` = a flashcard turned over; `next` / `prev` = the
+   queue or a pager moved on or back; `rise` = something new in the same place; `fade` = the quietest. */
+[data-enter] { animation-duration: var(--sq-dur-3); animation-timing-function: var(--sq-ease-out); animation-fill-mode: backwards; }
+[data-enter="rise"] { animation-name: sq-rise; animation-duration: var(--sq-dur-2); }
+[data-enter="fade"] { animation-name: sq-fade; animation-duration: var(--sq-dur-2); }
+[data-enter="next"] { animation-name: sq-slide-next; }
+[data-enter="prev"] { animation-name: sq-slide-prev; }
+[data-enter="flip"] { animation-name: sq-flip-in; animation-duration: var(--sq-dur-4); }
+
+/* ---------- utilities ---------- */
+.sq-m-rise { animation: sq-rise var(--sq-dur-2) var(--sq-ease-out) backwards; }
+/* children arrive one after another, 35ms apart. The first twelve are numbered here; a longer list sets --i inline. */
+.sq-m-stagger > * { animation: sq-rise var(--sq-dur-2) var(--sq-ease-out) backwards; animation-delay: calc(var(--i, 0) * var(--sq-stagger)); }
+.sq-m-stagger > :nth-child(2) { --i: 1; } .sq-m-stagger > :nth-child(3) { --i: 2; } .sq-m-stagger > :nth-child(4) { --i: 3; }
+.sq-m-stagger > :nth-child(5) { --i: 4; } .sq-m-stagger > :nth-child(6) { --i: 5; } .sq-m-stagger > :nth-child(7) { --i: 6; }
+.sq-m-stagger > :nth-child(8) { --i: 7; } .sq-m-stagger > :nth-child(9) { --i: 8; } .sq-m-stagger > :nth-child(10) { --i: 9; }
+.sq-m-stagger > :nth-child(11) { --i: 10; } .sq-m-stagger > :nth-child(12) { --i: 11; }
+/* terminal output, a line at a time, 20ms apart. Each line sets --i inline (TermLines in motion/primitives.tsx does). */
+.sq-m-lines > * { display: block; animation: sq-line var(--sq-dur-2) var(--sq-ease-out) backwards; animation-delay: calc(var(--i, 0) * var(--sq-stagger-line)); }
+/* a shared element that glides between places (the nav's active pill): placed and moved by useGlide(), which needs this origin */
+.sq-m-glide { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; transform-origin: 0 0; }
+
+/* ---------- right and wrong, and a status that locks in ---------- */
+/* The confirmation pulse is an overlay that rests invisible, 4px outside its host. It never scales past that, so it
+   cannot push a card body into overflow (a scaled ring on the last option would look like "too tall" to the fit ladder). */
+.sq-opt::after, .sq-verify::after {
+  content: ""; position: absolute; inset: -4px; border-radius: inherit; pointer-events: none; opacity: 0;
+  border: 2px solid var(--sq-ok); background: var(--sq-ok-soft);
+}
+.sq-opt[data-state="right"]::after, .sq-verify[data-state="verified"]::after { animation: sq-pulse var(--sq-dur-5) var(--sq-ease-out); }
+.sq-opt[data-state="right"] { animation: sq-settle var(--sq-dur-3) var(--sq-ease-spring); }
+.sq-opt[data-state="wrong"] { animation: sq-shake var(--sq-dur-3) var(--sq-ease-shake); }
+
+/* lab status: UNVERIFIED (dashed, hollow mark) locks in as VERIFIED (solid, filled mark, one spring and one pulse) */
+.sq-verify {
+  position: relative; display: inline-flex; align-items: center; gap: .5em; padding: .3em .75em .3em .35em;
+  font: 700 .68rem/1 var(--sq-font-mono); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap;
+  color: var(--sq-text-muted); background: var(--sq-well); border: 1px dashed var(--sq-border-strong); border-radius: var(--sq-radius-pill);
+}
+.sq-verify .sq-mark { width: 1.6em; height: 1.6em; font-size: 1em; color: var(--sq-text-muted); }
+.sq-verify[data-state="verified"] {
+  color: var(--sq-ok); background: var(--sq-ok-soft); border: 1px solid var(--sq-ok);
+  animation: sq-lock var(--sq-dur-4) var(--sq-ease-spring);
+}
+.sq-verify[data-state="verified"] .sq-mark { color: var(--sq-inset); background: var(--sq-ok); border-color: var(--sq-ok); }
+
+/* decay: a fading item breathes three times when it appears, then is still. Put it on a pill; --tone picks the color. */
+.sq-m-cool { position: relative; }
+.sq-m-cool::after {
+  content: ""; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; opacity: 0;
+  border: 1px solid var(--tone, var(--sq-warn));
+  animation: sq-breathe var(--sq-dur-cool) var(--sq-ease-in-out) 3;
+}
+
+/* ---------- diagrams: a path that draws itself, dashes that travel along it, one layer in the light ---------- */
+.sq-flow { display: block; width: 100%; max-width: 30rem; height: auto; margin-inline: auto; overflow: visible; }
+.sq-flow text { fill: var(--sq-text-muted); font: 600 10px var(--sq-font-mono); letter-spacing: .08em; text-anchor: middle; }
+.sq-flow-node rect { fill: var(--sq-surface-2); stroke: var(--sq-border-strong); stroke-width: 1; }
+.sq-flow-node[data-on] rect { fill: var(--sq-accent-soft); stroke: var(--sq-accent); stroke-width: 2; }
+.sq-flow-node[data-on] text { fill: var(--sq-text); }
+.sq-flow-link { fill: none; stroke: var(--sq-border-strong); stroke-width: 1.5; stroke-linecap: round; }
+/* draw: the path needs pathLength="1" */
+.sq-m-draw { stroke-dasharray: 1; animation: sq-draw var(--sq-dur-5) var(--sq-ease-in-out) backwards; }
+/* march: dashes travel the way the path was drawn, three times, then rest as a dashed line. --sq-m-delay holds it back. */
+.sq-m-march {
+  stroke: var(--sq-accent-2); stroke-dasharray: 4 4;
+  animation: sq-fade var(--sq-dur-2) var(--sq-ease-out) var(--sq-m-delay, 0ms) backwards, sq-march var(--sq-dur-5) linear var(--sq-m-delay, 0ms) 3 backwards;
+}
+.sq-m-draw + .sq-m-march { --sq-m-delay: var(--sq-dur-5); }   /* straight after a draw path: wait for the line to be there */
+/* spotlight: set data-spot on the group and data-on on the layer being explained; the rest step back */
+.sq-m-spot > * { transition: opacity var(--sq-dur-2) var(--sq-ease-out); }
+.sq-m-spot[data-spot] > :not([data-on]) { opacity: .4; }
+
+/* ---------- the dial: one value as a ring whose arc sweeps to its place (--pct, 0 to 100) ---------- */
+/* (.sq-dial, not .sq-ring: that name is the planet's ring in the sky) */
+.sq-dial { --tone: var(--sq-accent); position: relative; flex: none; display: inline-grid; place-items: center; width: 4.6em; aspect-ratio: 1; }
+.sq-dial[data-tone="ok"] { --tone: var(--sq-ok); } .sq-dial[data-tone="warn"] { --tone: var(--sq-warn); }
+.sq-dial svg { grid-area: 1 / 1; width: 100%; height: 100%; transform: rotate(-90deg); }
+.sq-dial circle { fill: none; stroke-width: 3; }
+.sq-dial-track { stroke: var(--sq-border); }
+.sq-dial-arc { stroke: var(--tone); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc((100 - var(--pct, 0)) * 1px); }   /* needs pathLength="100" */
+.sq-m-sweep { animation: sq-sweep var(--sq-dur-5) var(--sq-ease-out) backwards; }
+.sq-dial > b { grid-area: 1 / 1; font: 700 .78em/1 var(--sq-font-mono); color: var(--sq-text); }
+
+/* ---------- a labelled sample tile (the not-yet-built screens show one each, so the primitives above are seen working) ---------- */
+.sq-sample {
+  display: grid; gap: .65em; min-width: 0; padding: .65em .8em .8em; text-align: left;
+  background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1);
+}
+.sq-samplehead { display: flex; align-items: center; justify-content: space-between; gap: .6em; min-width: 0; }
+.sq-samplehead > .sq-label { min-width: 0; line-height: 1.5; }   /* wraps, never cut short: "not your data" must always be readable */
+.sq-samplerow { display: flex; align-items: center; flex-wrap: wrap; gap: .6em 1.1em; min-width: 0; }
+
+/* ---------- ambient: asleep unless something just happened ---------- */
+[data-motion="full"][data-ambient="awake"] .sq-orbs { animation-play-state: running; }
+[data-motion="full"][data-ambient="awake"] .sq-stage::before { opacity: 1; animation-play-state: running; }
+}

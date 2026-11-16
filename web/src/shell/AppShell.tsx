@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ReactNode, type SVGProps } from 'react';
+import { useGlide } from '../motion/hooks';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
 
 /* ---------- icons: one 24px stroke set, colored by the text color ---------- */
-const Icon = ({ d, ...p }: { d: string } & SVGProps<SVGSVGElement>) => (
+export const Icon = ({ d, ...p }: { d: string } & SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}><path d={d} /></svg>
 );
 export const SCREENS = [
@@ -42,6 +43,9 @@ interface ShellProps {
    nav never sits on top of the card undimmed. */
 export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stage, evidencePanel, dock, navOpen, onNavOpen }: ShellProps) {
   const scrim = useRef<HTMLButtonElement>(null);
+  /* One active marker for the whole nav. It glides from the screen you were on to the one you chose. */
+  const navlist = useRef<HTMLDivElement>(null);
+  const pill = useGlide<HTMLSpanElement>(navlist, '[aria-current="page"]', screen);
   useEffect(() => {
     if (!navOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onNavOpen(false); };
@@ -61,7 +65,8 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
         <nav id="sq-nav" className="sq-nav sq-panel" aria-label="Main">
           <span className="sq-wordmark">SKILLQUEST</span>
           <span className="sq-monogram" aria-hidden="true">SQ</span>
-          <div className="sq-navlist">
+          <div className="sq-navlist" ref={navlist}>
+            <span ref={pill} className="sq-navpill sq-m-glide" aria-hidden="true" />
             {SCREENS.map(s => (
               <button key={s.id} className="sq-navitem" aria-current={screen === s.id ? 'page' : undefined} onClick={() => choose(s.id)}>
                 <Icon d={s.d} />{s.label}

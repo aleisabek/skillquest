@@ -2,6 +2,7 @@
 @import "./tokens.css";
 @import "./themes.css";
 @import "./shell.css";
+@import "./motion.css";
 
 /* Fonts come from the vanilla app's folder and are inlined by the build, so nothing is fetched at run time. */
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../../../src/fonts/inter.woff2) format("woff2"); }
@@ -58,6 +59,7 @@
   kbd {
     font: 600 .68rem/1 var(--sq-font-mono); padding: .18em .42em; border-radius: var(--sq-radius-s);
     border: 1px solid currentColor; border-bottom-width: 2px; opacity: .62;   /* a small keycap */
+    display: inline-block; transition: transform var(--sq-dur-1) var(--sq-ease-out);   /* inline-block: an inline box can't be pressed (no transform) */
   }
   /* a short cross-fade while the look changes (ThemeProvider adds the class for a moment) */
   html.sq-theming, html.sq-theming * {
