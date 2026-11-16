@@ -1339,7 +1339,7 @@ function sqlPct(lv){ const t = SQLT.filter(q=>q[0]===lv); return Math.round(t.fi
 function vSQL(){
   const n1 = SQLT.filter(q=>q[0]===1), n2 = SQLT.filter(q=>q[0]===2);
   const solved = l=>l.filter(q=>(S.sql||{})[q[3]]).length;
-  view.innerHTML = '<h1>🗄️ SQL console</h1><p class="sub">Write real SQL against a small help-desk database. Any normal spacing, capital letters and semicolons are fine.</p>'+
+  view.innerHTML = '<h1>🗄️ SQL console</h1><p class="sub">Write real SQL against a small help-desk database. Any correct query counts: it is graded by the rows it returns, not by how it is written.</p>'+
     '<div class="grid">'+
     '<div class="card mission"><h3>Level 1: Foundations</h3><p>SELECT, WHERE, ORDER BY, COUNT, GROUP BY, LIKE, NULL. Solved '+solved(n1)+' of '+n1.length+'.</p><div><button class="primary" data-l="1">Start</button></div></div>'+
     '<div class="card mission"><h3>Level 2: Job-ready</h3><p>JOIN, LEFT JOIN, HAVING, sorting counts, and a safe UPDATE. Solved '+solved(n2)+' of '+n2.length+'.</p><div><button class="primary" data-l="2">Start</button></div></div>'+
@@ -1384,7 +1384,10 @@ function sqlStep(s){
     if(solved()) return;
     const v = ta.value; if(!v.trim()) return;
     const q = sqlNorm(v);
-    if(t[2].some(re=>re.test(q))){
+    /* the model answer's own wording passes at once; anything else is graded by its result (sqleval.js): it must return
+       the same rows as the model answer here and on reshuffled copies of the data */
+    const rx = t[2].some(re=>re.test(q)), g = rx ? null : sqlGrade(v, t[3]);
+    if(rx || g.ok){
       if($('#run').disabled) return;
       /* A shown answer typed back in is practice only: no XP, not counted as solved. */
       const pts = s.shown ? 0 : s.hinted ? 8 : 15;
@@ -1394,7 +1397,8 @@ function sqlStep(s){
       if(pts) addXP(pts); else save();
       const r = t[5]();
       out.innerHTML = '<div class="explain">✅ <b>'+(s.shown ? 'Locked in (no XP, the answer was shown).' : 'Correct (+'+pts+' XP).')+'</b> Model answer: <code>'+esc(t[3])+'</code></div>'+
-        (r.msg ? '<p>'+esc(r.msg)+'</p>' : '<p class="small">Expected result (from the model answer, which your query matched): '+r.rows.length+' row'+(r.rows.length===1?'':'s')+'</p>'+tableHTML(r.cols, r.rows))+(s.mix ? mixReveal(s) : '')+
+        (r.msg ? '<p>'+esc(r.msg)+'</p>' : g ? '<p class="small">Your query is written differently from the model answer and returns the same result: '+g.mine.rows.length+' row'+(g.mine.rows.length===1?'':'s')+'. That counts.</p>'+tableHTML(g.mine.cols, g.mine.rows)
+          : '<p class="small">Expected result (from the model answer, which your query matched): '+r.rows.length+' row'+(r.rows.length===1?'':'s')+'</p>'+tableHTML(r.cols, r.rows))+(s.mix ? mixReveal(s) : '')+
         '<div class="row" style="margin-top:10px"><button class="primary" id="nx">Next challenge</button></div>';
       $('#run').disabled = true; $('#nx').onclick = next; $('#nx').focus();
     } else if(/^(update|delete)\b/.test(q) && !/ where /.test(q)){
@@ -1403,9 +1407,15 @@ function sqlStep(s){
     } else if(t[2].some(re=>new RegExp(re.source, 'i').test(q))){
       s.wrong = true;   /* right query, wrong capitals inside the quotes: = compares text exactly */
       out.innerHTML = '<div class="explain">❌ Almost: text in quotes must match the data exactly, capital letters included. <code>= \'it\'</code> finds nothing when the table says <code>IT</code>.</div>';
+    } else if(g.error){
+      s.wrong = true;
+      out.innerHTML = '<div class="explain">❌ The query can\'t run: '+esc(g.error)+'. Check the table and column names, the quotes around text, and the order of clauses (SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT).</div>';
     } else {
       s.wrong = true;
-      out.innerHTML = '<div class="explain">❌ Not quite. Check the table and column names, the quotes around text, and the order of clauses (SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT).</div>';
+      /* it ran: say what is off and show what it returned, so the learner can compare */
+      const m = g.mine, shown = m && m.kind === 'select' ? m.rows.slice(0, 12) : null;
+      out.innerHTML = '<div class="explain">❌ Your query runs, but '+esc(g.why.replace(/\.$/, ''))+'.</div>'+
+        (shown ? '<p class="small">Your result: '+m.rows.length+' row'+(m.rows.length===1?'':'s')+(m.rows.length > shown.length ? ' (first '+shown.length+' shown)' : '')+'</p>'+tableHTML(m.cols, shown) : '');
     }
   };
   $('#run').onclick = run;
