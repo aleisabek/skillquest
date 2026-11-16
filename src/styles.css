@@ -123,7 +123,8 @@ nav .subtabs button::before{content:"› "}
 nav button{border:1px solid transparent;background:transparent;padding:6px 10px;color:var(--muted);white-space:nowrap;text-transform:lowercase;font-size:.85rem}
 nav button::before{content:"./";opacity:.55}
 nav button.on{color:var(--accent);border-color:var(--accent);background:var(--accent-soft);box-shadow:var(--glow)}
-@media (max-width:600px){ nav .tabs,nav .subtabs{flex-wrap:wrap;overflow-x:visible} nav button{padding:5px 8px} }
+/* phone: the menu is one row you swipe (no wrapped rows), and the header scrolls away instead of covering a quarter of the screen */
+@media (max-width:600px){ header{position:static} nav .tabs,nav .subtabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} nav .tabs::-webkit-scrollbar,nav .subtabs::-webkit-scrollbar{display:none} nav button{padding:5px 8px} }
 h1{font-family:"VT323",monospace;font-weight:400;font-size:2.4rem;line-height:1.1;margin:26px 0 6px;color:var(--accent);text-shadow:var(--glow)}
 /* decoration only: the "/ ''" alt text keeps screen readers from announcing it before every heading */
 h1::before{content:"root@sq:~# ";content:"root@sq:~# " / "";color:var(--muted);text-shadow:none;font-size:.7em}
@@ -661,7 +662,9 @@ html.idle body::before,html.idle .glitch::before,html.idle .glitch::after,html.i
   -webkit-mask:radial-gradient(circle,transparent 15px,#000 16px);mask:radial-gradient(circle,transparent 15px,#000 16px)}
 .glass .sring.good{--rc:var(--good)} .glass .sring.mid{--rc:var(--warn)} .glass .sring.bad{--rc:var(--bad)} .glass .sring.none{--rc:var(--accent2)}
 /* lesson stepper: section chips above the lesson, the current one lit */
-.glass .lsteps{display:flex;flex-direction:row;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:0;max-width:none}
+.glass .lsteps{display:flex;flex-direction:row;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:0;max-width:none;
+  border:none;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (max-width:600px){ .glass .lsteps{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} .glass .lsteps::-webkit-scrollbar{display:none} .glass .lsteps button{flex:none} }
 /* the lesson stepper is a <nav>, so undo the header menu's look (column, lowercase, "./" prefix) */
 .glass .lsteps button{text-transform:none}
 .glass .lsteps button::before{content:none}
@@ -831,3 +834,12 @@ html.idle .orb,html.still .orb{animation-play-state:paused}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;vertical-align:middle}
 .orbits ul{list-style:none;padding-left:0}
 .orbits ul.clean li::before,.glass .orbits ul.clean li::before{content:none;display:none}
+/* a title's emoji keeps its own colors under the gradient title fill (splitTitleIcon in app.js) */
+h1 .ico{color:var(--text);-webkit-text-fill-color:currentColor;background:none}
+/* Today: "Next up" leads the loop card */
+.today .nextrow{margin:12px 0 6px}
+/* lesson section chips: a faint outline so they read as buttons (the header menu's buttons have none) */
+.glass .lsteps button:not(.primary){border:1px solid rgba(255,255,255,.12)}
+/* phone header: drop the tagline and the look's name (the ◐ button still cycles looks), tighten the rows */
+@media (max-width:600px){ .logo .ver,#themeName,#rank{display:none} .glass .logo{font-size:1.05rem;letter-spacing:.15em}
+  .glass header .top{gap:6px 8px;padding-bottom:4px} .glass header .stats,.glass header .status{flex-wrap:nowrap;gap:4px} .glass header .status .pill{white-space:nowrap} .glass nav{gap:2px;padding-bottom:8px} }

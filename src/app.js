@@ -690,19 +690,23 @@ function vToday(){
     (!saveBlocked && !hasProgress() ? '<div class="slim">👋 Studied SkillQuest in another browser, profile or on your phone? Merge that backup so your progress follows you. <button id="fixMerge">Merge a backup</button></div>' : '')+
     (backupDue() ? '<div class="slim">💾 '+(S.lastBackup ? 'Last backup '+esc(S.lastBackup)+'.' : 'No backup yet.')+' <button id="bk">'+(PHONE?'Copy backup':'Back up now')+'</button></div>' : '')+
     (journal().some(labDue) ? '<div class="slim">🧭 Permissions pilot: your delayed check is due. In Ubuntu: <code>sq-lab start '+esc(pilotEvidence().round.recheck)+'</code> <button id="pilotDue">Open the pilot</button></div>' : '')+
-    '<h1>Today\'s loop</h1>'+missionClock()+syncNote()+(examFirst ? '<div class="card exfirst">'+sessionCard(true)+'</div>' : '')+'<p class="sub">Path:'+PATH.name+', foundations first ('+solidN+' of '+solid.length+' foundation skills solid). Read today\'s lessons first, then practice them all in one mixed set.</p>'+
+    '<h1>Today\'s loop</h1>'+syncNote()+(examFirst ? '<div class="card exfirst">'+sessionCard(true)+'</div>' : '')+
     '<div class="bento"><div class="card today hero"><div class="row" style="justify-content:space-between"><span class="ring" style="--p:'+(doneN*25)+'" aria-hidden="true"><span>'+doneN+'/4</span></span><b>'+doneN+' of 4 done</b><span class="small">'+(isFullDay(S.days[dayStr()]) ? 'Full day ✓' : next ? '~'+Math.max(mins,1)+' min left' : '')+'</span></div>'+
+      /* the one thing to do now leads the card, so it is on screen without scrolling (phone included) */
+      '<div class="row nextrow">'+(next ? '<button class="primary" id="nextUp">Next up: '+next[0]+'</button>' : '<b class="donetoday">Orbit reached: done for today ✓</b> <span class="small">That\'s the daily loop. Stop here, or keep going below.</span> <button id="logGo">🎙 Captain\'s log (1 min)</button>')+'</div>'+
       '<div class="launch" style="--p:'+doneN+'"><span class="sr">Launch progress: '+doneN+' of 4 stages.</span>'+
       step(1, 'Learn', st.learn, '2-minute lessons (skipped when the skill is healthy)', '<div class="chips">'+st.lessons.map((l,i)=>chip('lesson', i, sk[i].icon+' '+esc(sk[i].sk)+(l.state==='read'?' ✓':l.state==='skip'?' · healthy':''), l.state==='read'?'done':'')).join('')+'</div>')+
-      step(2, 'Practice', st.practiced, 'one mixed set: '+PRACTICE_N+' exercises per lesson plus up to '+MIX_OLD+' from older skills, shuffled and unlabeled, so you have to work out what each one needs. A lesson counts as practiced with one right answer: that is practice done, not mastery','<div class="chips">'+st.practice.map((ok,i)=>chip('prac', i, esc(sk[i].sk)+(ok?' ✓':''), ok?'done':'')).join('')+'</div>')+
+      step(2, 'Practice', st.practiced, 'one shuffled set of today\'s skills plus a few older ones; one right answer each counts as practice, not mastery','<div class="chips">'+st.practice.map((ok,i)=>chip('prac', i, esc(sk[i].sk)+(ok?' ✓':''), ok?'done':'')).join('')+'</div>')+
       step(3, 'Apply', st.applied, 'one rep in today\'s main area', '<div class="chips"><button class="chip'+(st.applied?' on':'')+'" data-apply="1">'+repTitle+(st.applied?' ✓':'')+'</button></div>')+
       step(4, 'Reviews', st.reviewed, st.reviewed ? 'handled for today' : dueN+' due · '+(d.reviews||0)+' of '+REVIEW_CAP+' done (clear them, or do '+REVIEW_CAP+')', st.reviewed ? '' : '<div class="chips"><button class="chip" data-go="review">Open Review</button></div>')+'</div>'+
-      '<div class="row" style="margin-top:12px">'+(next ? '<button class="primary" id="nextUp">Next up: '+next[0]+'</button>' : '<b class="donetoday">Orbit reached: done for today ✓</b> <span class="small">That\'s the daily loop. Stop here, or keep going below.</span> <button id="logGo">🎙 Captain\'s log (1 min)</button>')+'</div>'+(next || examFirst ? '' : sessionCard())+'</div>'+
+      (next || examFirst ? '' : sessionCard())+'</div>'+
     stripHTML()+
     (lab ? '<div class="card"><b>🌐 Outside practice (free)</b> <span class="small">· for today\'s '+esc(lab.sk)+' lesson</span>'+
       '<p style="margin:8px 0"><a href="'+lab.url+'" target="_blank" rel="noopener">'+esc(lab.name)+' ↗</a> <span class="small">'+esc(lab.note)+'</span></p>'+
       '<div class="row"><button id="labUsed"'+(lab.usedToday?' disabled':'')+'>'+(lab.usedToday?'✓ Used today':'✓ Mark used today')+'</button><a href="#" id="moreLabs" class="small">More free resources →</a></div></div>' : '')+
-    (()=>{ const tip = STRATEGIES[dayNum() % STRATEGIES.length]; return '<details class="tipline"><summary>💡 Tip: <b>'+tip[0]+'</b></summary><p class="small">'+tip[1]+'</p></details>'; })()+'</div>';
+    (()=>{ const tip = STRATEGIES[dayNum() % STRATEGIES.length]; return '<details class="tipline"><summary>💡 Tip: <b>'+tip[0]+'</b></summary><p class="small">'+tip[1]+'</p></details>'; })()+'</div>'+
+    /* settings and context come after the day's work */
+    missionClock()+'<p class="sub">Path: '+PATH.name+', foundations first ('+solidN+' of '+solid.length+' foundation skills solid).</p>';
   const on = (sel, f)=>{ const b = $(sel); if(b) b.onclick = f; };
   view.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>vLesson(plan.ids[+b.dataset.lesson], 'p'+b.dataset.lesson));
   /* a Practice chip for a skill whose lesson is still unread opens that lesson instead */
@@ -1117,7 +1121,7 @@ function vTerminal(){
 function skillGrid(list, attr, note){
   return '<h2>∞ Endless practice by skill</h2><p class="sub">'+note+'</p><div class="grid">'+
     skillsOf(list).map(sk=>{ const lvs = [...new Set(list.filter(g=>g.sk===sk).map(g=>g.lv))].sort();
-      return '<div class="card mission"><h3>'+esc(sk)+'</h3><p>'+lvs.map(l=>'<span class="lv open">L'+l+'</span>').join(' ')+' '+list.filter(g=>g.sk===sk).length+' task types</p><div><button data-'+attr+'="'+esc(sk)+'">Drill</button></div></div>'; }).join('')+
+      return '<div class="card mission"><h3>'+esc(sk)+'</h3><p>'+lvs.map(l=>'<span class="lv open">L'+l+'</span>').join(' ')+' '+((n=>n+' task type'+(n === 1 ? '' : 's'))(list.filter(g=>g.sk===sk).length))+'</p><div><button data-'+attr+'="'+esc(sk)+'">Drill</button></div></div>'; }).join('')+
     '<div class="card mission"><h3>All skills</h3><p>Endless random mix of every skill above.</p><div><button class="primary" data-'+attr+'="*">Drill</button></div></div></div>';
 }
 /* Normal sets mix fixed tasks with about half freshly generated ones. sk = a skill name (or "*") gives only generated tasks. */
@@ -1994,10 +1998,22 @@ function decrypt(el){
   };
   tick();
 }
+/* A title's leading emoji goes into its own span: the warp titles fill their text with a gradient (background-clip:text,
+   color:transparent), which turns an emoji into a flat block of gradient. The span gets its own color, so the real
+   emoji paints over it, and the decode effect only scrambles the words. */
+const TITLE_ICON = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:️|‍|\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u;
+function splitTitleIcon(h){
+  const node = h.firstChild; if(!node || node.nodeType !== 3) return;
+  const m = node.textContent.match(TITLE_ICON); if(!m) return;
+  const ico = document.createElement('span'); ico.className = 'ico'; ico.setAttribute('aria-hidden', 'true'); ico.textContent = m[1];
+  node.textContent = node.textContent.slice(m[0].length);
+  h.insertBefore(document.createTextNode(' '), node); h.insertBefore(ico, h.firstChild);
+}
 let lastTitle = '';
 new MutationObserver(()=>{
   const h = view.querySelector('h1'); if(!h || h.dataset.dc) return;
   h.dataset.dc = 1;
+  splitTitleIcon(h);
   h.setAttribute('aria-label', h.textContent);   /* screen readers read the real title, not the scramble effect */
   if(h.textContent !== lastTitle){ lastTitle = h.textContent; decrypt(h); }
 }).observe(view, {childList:true});
