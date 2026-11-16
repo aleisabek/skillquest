@@ -705,7 +705,9 @@ function vToday(){
     (()=>{ const tip = STRATEGIES[dayNum() % STRATEGIES.length]; return '<details class="tipline"><summary>💡 Tip: <b>'+tip[0]+'</b></summary><p class="small">'+tip[1]+'</p></details>'; })()+'</div>';
   const on = (sel, f)=>{ const b = $(sel); if(b) b.onclick = f; };
   view.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>vLesson(plan.ids[+b.dataset.lesson], 'p'+b.dataset.lesson));
-  view.querySelectorAll('[data-prac]').forEach(b=>b.onclick=startMix);
+  /* a Practice chip for a skill whose lesson is still unread opens that lesson instead */
+  view.querySelectorAll('[data-prac]').forEach(b=>b.onclick=()=>{ const i = +b.dataset.prac;
+    if(st.lessons[i].state === 'todo') vLesson(plan.ids[i], 'p'+i); else startMix(); });
   view.querySelectorAll('[data-apply]').forEach(b=>b.onclick=repGo);
   view.querySelectorAll('[data-go="review"]').forEach(b=>b.onclick=()=>go('review'));
   if(next) on('#nextUp', next[1]);

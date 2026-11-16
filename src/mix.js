@@ -44,9 +44,13 @@ function mixItemsFor(s, n){
 }
 function startMix(){
   const st = todaySteps(), plan = st.plan, entries = [];
-  plan.ids.forEach((id, i)=>{ if(st.practice[i]) return; const s = skillById(id);
+  /* a skill's exercises join the set only once its lesson is read (or skipped as healthy): never before the lesson */
+  plan.ids.forEach((id, i)=>{ if(st.practice[i] || st.lessons[i].state === 'todo') return; const s = skillById(id);
     mixItemsFor(s, PRACTICE_N).forEach(item=>entries.push({key:id, s, slot:i, item})); });
-  if(!entries.length){ toast('Today\'s practice is already done.'); return go('today'); }
+  if(!entries.length){
+    const first = st.lessons.findIndex((l, i)=>l.state === 'todo' && !st.practice[i]);
+    if(first >= 0){ toast('Read its lesson first: the exercises follow it.'); return vLesson(plan.ids[first], 'p'+first); }
+    toast('Today\'s practice is already done.'); return go('today'); }
   mixOlder(plan.ids, MIX_OLD).forEach(s=>mixItemsFor(s, 1).forEach(item=>entries.push({key:s.id, s, slot:-1, item})));
   save();
   mixStep({queue:mixOrder(entries), at:0, day:dayStr(), got:{}});
