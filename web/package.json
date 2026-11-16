@@ -1,0 +1,28 @@
+{
+  "name": "skillquest-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "React rebuild of SkillQuest (vertical slice). Built alongside the vanilla app in ../src, which stays the daily driver until parity.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && node scripts/check-tokens.mjs && vite build",
+    "check:tokens": "node scripts/check-tokens.mjs",
+    "preview": "vite preview",
+    "check:layout": "node scripts/check-layout.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}

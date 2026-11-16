@@ -1,0 +1,93 @@
+/* THE TOKEN CONTRACT. Components read only these names (through the Tailwind names mapped in index.css).
+
+   Three tiers:
+     1. primitives  set per look in themes.css (--sq-bg, --sq-panel, --sq-accent, --sq-ok ...)
+     2. semantic    derived here from the primitives (--sq-surface-1, --sq-accent-soft, --sq-term-*, --sq-syn-* ...)
+     3. component   the .sq-* classes in shell.css, which use tier 2 only
+
+   Tier 2 and the family defaults are declared on EVERY [data-theme] element, not just :root. A var() is resolved on
+   the element that declares it, so this is what lets a subtree carry its own look: the look picker's tiles are live
+   previews because each tile has its own data-theme. themes.css is imported after this file, so a look's own values
+   win over the family defaults below (same specificity, later rule). */
+:root, [data-theme] {
+  /* family defaults: glass. The matte family (watchfloor) overrides these in its block. */
+  --sq-glass: 78%;            /* how solid a panel is; the rest shows the sky through it */
+  --sq-blur: 16px;
+  --sq-saturate: 140%;
+  --sq-edge-mix: 14%;         /* the light-catching top edge of a glass panel */
+  --sq-radius-s: 6px; --sq-radius-m: 12px; --sq-radius-l: 18px;
+  --sq-shadow: 0 20px 50px -28px rgb(0 0 0 / .9);
+  --sq-bracket-on: 0;         /* corner brackets on the stage frame (matte family) */
+  --sq-label-tracking: .1em;
+  --sq-sky-display: block;
+  --sq-backdrop: none;
+  --sq-font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+
+  /* surfaces */
+  --sq-surface-1: color-mix(in srgb, var(--sq-panel) var(--sq-glass), transparent);
+  --sq-surface-2: color-mix(in srgb, var(--sq-raised) var(--sq-glass), transparent);
+  --sq-well: var(--sq-inset);                 /* always solid: code, terminal, inputs */
+  --sq-edge: color-mix(in srgb, var(--sq-text) var(--sq-edge-mix), var(--sq-border));
+  --sq-focus: var(--sq-accent);
+
+  /* DEPTH. Four levels, the same in every look (DESIGN_AND_BUILD_SPEC.md, section 5.1):
+       0 page (bg + sky or grid)   1 chrome panels (surface-1)   the stage well (recessed, darker than the page)
+       2 the focal card (card, elev-3)   3 controls on a card (surface-2, elev-1; elev-2 when hovered or chosen)
+     Shadows are black at low alpha and highlights are the look's own text color, so no look gets brighter. */
+  --sq-hi: color-mix(in srgb, var(--sq-text) 7%, transparent);       /* the lit top edge inside a raised surface */
+  --sq-lo: rgb(0 0 0 / .5);                                          /* the shaded edge of a pressed or recessed one */
+  --sq-card: color-mix(in srgb, var(--sq-panel) 94%, transparent);   /* the focal card: nearly solid, so text contrast holds */
+  --sq-card-max: 50rem;                                              /* a focal card is never wider than this (800px at normal text) */
+  --sq-elev-1: inset 0 1px 0 var(--sq-hi), 0 1px 2px rgb(0 0 0 / .5);
+  --sq-elev-2: inset 0 1px 0 var(--sq-hi), 0 2px 4px rgb(0 0 0 / .45), 0 10px 20px -8px rgb(0 0 0 / .7);
+  --sq-elev-3: inset 0 1px 0 var(--sq-hi), 0 0 0 1px rgb(0 0 0 / .45), 0 3px 8px rgb(0 0 0 / .45), 0 28px 56px -22px rgb(0 0 0 / .9);
+  --sq-elev-main: inset 0 1px 0 rgb(255 255 255 / .24), inset 0 -2px 0 rgb(0 0 0 / .22), 0 1px 2px rgb(0 0 0 / .5),
+    0 8px 18px -8px color-mix(in srgb, var(--sq-accent) 30%, transparent);   /* the main button */
+  --sq-radius-pill: 999px;
+
+  /* the stage well: a recessed surface, a faint texture, a soft light behind the card, darker toward the edges */
+  --sq-stage: color-mix(in srgb, var(--sq-inset) 64%, transparent);
+  --sq-stage-shadow: inset 0 2px 12px rgb(0 0 0 / .55), inset 0 0 0 1px var(--sq-border);
+  --sq-stage-texture: radial-gradient(circle, color-mix(in srgb, var(--sq-text) 11%, transparent) 1px, transparent 1.6px) 50% 50% / 22px 22px;
+  --sq-stage-glow: radial-gradient(ellipse 58% 52% at 50% 44%, color-mix(in srgb, var(--sq-accent) 7%, transparent), transparent 72%);
+  --sq-stage-vignette: radial-gradient(ellipse 92% 88% at 50% 50%, transparent 52%, color-mix(in srgb, var(--sq-bg) 78%, transparent) 100%);
+
+  /* soft fills behind a state */
+  --sq-accent-soft: color-mix(in srgb, var(--sq-accent) 13%, transparent);
+  --sq-ok-soft: color-mix(in srgb, var(--sq-ok) 12%, transparent);
+  --sq-bad-soft: color-mix(in srgb, var(--sq-bad) 13%, transparent);
+  --sq-warn-soft: color-mix(in srgb, var(--sq-warn) 12%, transparent);
+
+  /* terminal and code: a solid surface and one syntax ramp per look, derived so every look gets it for free */
+  --sq-term-bg: var(--sq-inset);
+  --sq-term-text: var(--sq-text);
+  --sq-term-prompt: var(--sq-text-muted);
+  --sq-term-err: var(--sq-bad);
+  --sq-syn-cmd: var(--sq-accent);
+  --sq-syn-flag: var(--sq-accent-2);
+  --sq-syn-str: color-mix(in srgb, var(--sq-warn) 75%, var(--sq-text));
+  --sq-syn-num: color-mix(in srgb, var(--sq-bad) 50%, var(--sq-text));
+  --sq-syn-cmt: var(--sq-text-faint);
+
+  /* domain tags on a study item */
+  --sq-tag-rt: var(--sq-accent);
+  --sq-tag-cl: var(--sq-accent-2);
+  --sq-tag-cert: var(--sq-text-muted);
+}
+
+:root {
+  color-scheme: dark;
+  --sq-font-body: "Inter", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --sq-font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --sq-ts: 1;                 /* text size: 1, 1.15 or 1.3 (scales every rem) */
+  --sq-hairline: 1px;
+  --sq-dur-1: 120ms; --sq-dur-2: 200ms; --sq-dur-3: 280ms;
+  --sq-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --sq-ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+}
+
+/* Calm: no animation, no transitions. Set by the Motion switch, and automatically when the OS asks for reduced motion. */
+[data-motion="calm"] *, [data-motion="calm"] *::before, [data-motion="calm"] *::after {
+  animation: none !important;
+  transition: none !important;
+}

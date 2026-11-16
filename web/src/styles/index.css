@@ -1,0 +1,67 @@
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./themes.css";
+@import "./shell.css";
+
+/* Fonts come from the vanilla app's folder and are inlined by the build, so nothing is fetched at run time. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../../../src/fonts/inter.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url(../../../src/fonts/jetbrains-mono.woff2) format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 300 700; font-display: swap; src: url(../../../src/fonts/space-grotesk.woff2) format("woff2"); }
+
+/* Tailwind's own palette is removed on purpose: bg-blue-500 does not exist here. The only colors are the tokens. */
+@theme {
+  --color-*: initial;
+}
+@theme inline {
+  --color-bg: var(--sq-bg);
+  --color-surface-1: var(--sq-surface-1);
+  --color-surface-2: var(--sq-surface-2);
+  --color-well: var(--sq-well);
+  --color-line: var(--sq-border);
+  --color-line-strong: var(--sq-border-strong);
+  --color-text: var(--sq-text);
+  --color-muted: var(--sq-text-muted);
+  --color-faint: var(--sq-text-faint);
+  --color-accent: var(--sq-accent);
+  --color-accent-2: var(--sq-accent-2);
+  --color-accent-soft: var(--sq-accent-soft);
+  --color-on-accent: var(--sq-on-accent);
+  --color-ok: var(--sq-ok);
+  --color-ok-soft: var(--sq-ok-soft);
+  --color-bad: var(--sq-bad);
+  --color-bad-soft: var(--sq-bad-soft);
+  --color-warn: var(--sq-warn);
+  --color-warn-soft: var(--sq-warn-soft);
+  --color-xp: var(--sq-xp);
+  --font-display: var(--sq-font-display);
+  --font-body: var(--sq-font-body);
+  --font-mono: var(--sq-font-mono);
+  --radius-s: var(--sq-radius-s);
+  --radius-m: var(--sq-radius-m);
+  --radius-l: var(--sq-radius-l);
+  --tracking-label: var(--sq-label-tracking);
+}
+
+@layer base {
+  html { font-size: calc(100% * var(--sq-ts)); background: var(--sq-bg); }
+  body {
+    margin: 0; height: 100dvh; overflow: hidden;   /* the page itself never scrolls */
+    background: var(--sq-backdrop), var(--sq-bg);
+    color: var(--sq-text);
+    font: 400 .9375rem/1.55 var(--sq-font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, select { font: inherit; color: inherit; }
+  button:not(:disabled), select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--sq-focus); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--sq-accent) 40%, transparent); color: var(--sq-text); }
+  kbd {
+    font: 600 .68rem/1 var(--sq-font-mono); padding: .18em .42em; border-radius: var(--sq-radius-s);
+    border: 1px solid currentColor; border-bottom-width: 2px; opacity: .62;   /* a small keycap */
+  }
+  /* a short cross-fade while the look changes (ThemeProvider adds the class for a moment) */
+  html.sq-theming, html.sq-theming * {
+    transition: background-color var(--sq-dur-2) var(--sq-ease-out), color var(--sq-dur-2) var(--sq-ease-out),
+      border-color var(--sq-dur-2) var(--sq-ease-out) !important;
+  }
+}

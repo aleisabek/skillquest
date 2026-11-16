@@ -1,0 +1,99 @@
+/* One block per look. A look sets PRIMITIVES only (solid hex colors plus a few shape values); tokens.css derives the
+   rest. scripts/check-tokens.mjs reads this file on every build and fails it when a look breaks a contrast floor,
+   lets a status color collide with a brand color, or gets too bright.
+
+   Identity notes (what each evolved look keeps from the vanilla app, and what changed):
+   - "ok" and "bad" are no longer the same pastel brightness: ok is light, bad is a deeper, more saturated tone.
+   - "ok" never sits next to the look's own accent on the color wheel (jade and glacier use a lime ok for that reason).
+   - XP has its own color (the second accent) instead of reusing the accent.
+   - Every look is dark. There is no light variant. */
+
+/* WATCHFLOOR (new): matte graphite, bone text, two inks. No glass, no glow, no sky. */
+[data-theme="watchfloor"] {
+  --sq-bg:#0d0f12; --sq-panel:#14171c; --sq-raised:#1b1f26; --sq-inset:#08090b;
+  --sq-border:#2a2f37; --sq-border-strong:#667080;
+  --sq-text:#e6e1d3; --sq-text-muted:#a8a396; --sq-text-faint:#77736a;
+  --sq-accent:#f07a28; --sq-accent-2:#6ea8d6; --sq-on-accent:#170a02;
+  --sq-ok:#86cf9c; --sq-bad:#e8506a; --sq-warn:#e0b84a; --sq-xp:#6ea8d6;
+  /* family: matte */
+  --sq-glass:100%; --sq-blur:0px; --sq-saturate:100%; --sq-edge-mix:0%;
+  --sq-radius-s:2px; --sq-radius-m:3px; --sq-radius-l:4px; --sq-shadow:none;
+  --sq-bracket-on:1; --sq-label-tracking:.16em; --sq-sky-display:none;
+  --sq-font-display:var(--sq-font-mono);
+  /* depth, matte: a quieter highlight, square pills, a solid well with a fine tactical grid instead of dots */
+  --sq-hi:color-mix(in srgb, var(--sq-text) 5%, transparent); --sq-radius-pill:2px;
+  --sq-card:var(--sq-panel);
+  --sq-stage:color-mix(in srgb, var(--sq-inset) 72%, var(--sq-bg));
+  --sq-stage-texture:
+    linear-gradient(color-mix(in srgb, var(--sq-text) 7%, transparent) 1px, transparent 1px) 50% 50% / 24px 24px,
+    linear-gradient(90deg, color-mix(in srgb, var(--sq-text) 7%, transparent) 1px, transparent 1px) 50% 50% / 24px 24px;
+  --sq-backdrop:
+    linear-gradient(color-mix(in srgb, var(--sq-text) 3.5%, transparent) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, color-mix(in srgb, var(--sq-text) 3.5%, transparent) 1px, transparent 1px) 0 0 / 48px 48px;
+}
+
+/* WARP: cyan and violet over deep space, the ringed violet world. */
+[data-theme="warp"] {
+  --sq-bg:#05040d; --sq-panel:#0d0c1a; --sq-raised:#151428; --sq-inset:#020207;
+  --sq-border:#25233f; --sq-border-strong:#6661a3;
+  --sq-text:#e6ecfa; --sq-text-muted:#a3aecf; --sq-text-faint:#737ba0;
+  --sq-accent:#45d6ee; --sq-accent-2:#a884f5; --sq-on-accent:#021519;
+  --sq-ok:#8bea9f; --sq-bad:#ff5c85; --sq-warn:#f2c75c; --sq-xp:#a884f5;
+  --sq-orb1:rgb(62 232 255 / .14); --sq-orb2:rgb(183 123 255 / .17); --sq-orb3:rgb(255 90 170 / .08);
+  --sq-pl-light:#c9aef5; --sq-pl-mid:#6a45c0; --sq-pl-dark:#160a36; --sq-pl-ring:#45d6ee; --sq-pl-size:44vmin;
+}
+
+/* FUTURE: periwinkle and teal, the blue world. */
+[data-theme="future"] {
+  --sq-bg:#070a15; --sq-panel:#0e1222; --sq-raised:#161b31; --sq-inset:#03050c;
+  --sq-border:#252b47; --sq-border-strong:#6470a8;
+  --sq-text:#e7ebf8; --sq-text-muted:#aab3d0; --sq-text-faint:#737c9e;
+  --sq-accent:#93a8ff; --sq-accent-2:#58d6c6; --sq-on-accent:#0a0f24;
+  --sq-ok:#a4e07c; --sq-bad:#ff6685; --sq-warn:#f0c869; --sq-xp:#58d6c6;
+  --sq-orb1:rgb(110 130 255 / .20); --sq-orb2:rgb(60 220 200 / .13); --sq-orb3:rgb(170 110 255 / .10);
+  --sq-pl-light:#a9c8ee; --sq-pl-mid:#3a62c8; --sq-pl-dark:#081a4a; --sq-pl-ring:transparent; --sq-pl-size:38vmin;
+}
+
+/* AURORA: lilac and pink, the large ringed world. */
+[data-theme="aurora"] {
+  --sq-bg:#0b0817; --sq-panel:#130f24; --sq-raised:#1c1733; --sq-inset:#05030c;
+  --sq-border:#2c2547; --sq-border-strong:#7566a8;
+  --sq-text:#f0eafa; --sq-text-muted:#b9afd4; --sq-text-faint:#7f759e;
+  --sq-accent:#c0a0fa; --sq-accent-2:#f59ad0; --sq-on-accent:#1a0b2e;
+  --sq-ok:#6fe0b0; --sq-bad:#ff6b57; --sq-warn:#f0cd6e; --sq-xp:#f59ad0;
+  --sq-orb1:rgb(170 100 255 / .20); --sq-orb2:rgb(255 100 190 / .13); --sq-orb3:rgb(80 200 255 / .09);
+  --sq-pl-light:#f0bfe0; --sq-pl-mid:#9a45b3; --sq-pl-dark:#2a0838; --sq-pl-ring:#f59ad0; --sq-pl-size:50vmin;
+}
+
+/* SOLAR: orange and gold, the sun. Kept ember-dark: the sun is a dim disc, not a spotlight. */
+[data-theme="solar"] {
+  --sq-bg:#100a08; --sq-panel:#1a110d; --sq-raised:#251813; --sq-inset:#080403;
+  --sq-border:#3a2a22; --sq-border-strong:#94735f;
+  --sq-text:#f7ebe2; --sq-text-muted:#cdb6a8; --sq-text-faint:#927c6e;
+  --sq-accent:#f5a56c; --sq-accent-2:#e8c765; --sq-on-accent:#2a1206;
+  --sq-ok:#74d9a4; --sq-bad:#ff5c8a; --sq-warn:#f7e7a0; --sq-xp:#e8c765;
+  --sq-orb1:rgb(255 140 70 / .16); --sq-orb2:rgb(255 200 90 / .10); --sq-orb3:rgb(255 90 120 / .09);
+  --sq-pl-light:#f2dfae; --sq-pl-mid:#e0963c; --sq-pl-dark:#a8380b; --sq-pl-ring:transparent; --sq-pl-size:46vmin;
+}
+
+/* GLACIER: ice blue and mint, the pale world. */
+[data-theme="glacier"] {
+  --sq-bg:#050c12; --sq-panel:#0b161f; --sq-raised:#12202c; --sq-inset:#02060a;
+  --sq-border:#1f3140; --sq-border-strong:#587b94;
+  --sq-text:#e4f3fa; --sq-text-muted:#a8c0cd; --sq-text-faint:#6f8896;
+  --sq-accent:#7cccf2; --sq-accent-2:#a0e8d2; --sq-on-accent:#03202c;
+  --sq-ok:#b0e070; --sq-bad:#ff6b8b; --sq-warn:#f2cf74; --sq-xp:#a0e8d2;
+  --sq-orb1:rgb(80 190 255 / .17); --sq-orb2:rgb(140 255 220 / .10); --sq-orb3:rgb(120 140 255 / .09);
+  --sq-pl-light:#e3f1f7; --sq-pl-mid:#8cc3da; --sq-pl-dark:#16384d; --sq-pl-ring:transparent; --sq-pl-size:40vmin;
+}
+
+/* JADE: green and gold, the ringed green world. */
+[data-theme="jade"] {
+  --sq-bg:#06100c; --sq-panel:#0c1a14; --sq-raised:#13251d; --sq-inset:#030806;
+  --sq-border:#1f3a2d; --sq-border-strong:#578c72;
+  --sq-text:#e6f7ee; --sq-text-muted:#adc9bb; --sq-text-faint:#6f9080;
+  --sq-accent:#62dba6; --sq-accent-2:#e6c672; --sq-on-accent:#03200f;
+  --sq-ok:#b9ea6c; --sq-bad:#ff6b88; --sq-warn:#f0a860; --sq-xp:#e6c672;
+  --sq-orb1:rgb(60 220 150 / .15); --sq-orb2:rgb(240 200 110 / .09); --sq-orb3:rgb(60 170 220 / .09);
+  --sq-pl-light:#c4f0d8; --sq-pl-mid:#2b9a6c; --sq-pl-dark:#06291b; --sq-pl-ring:#e6c672; --sq-pl-size:44vmin;
+}

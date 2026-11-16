@@ -1,0 +1,430 @@
+/* Component classes (tier 3). Everything that depends on the LAYOUT lives in this file, under [data-layout].
+   React never branches on the layout: the same elements are placed differently by the grid below, which is why
+   switching layout or look is instant and keeps the study session exactly where it was.
+
+   Composition (DESIGN_AND_BUILD_SPEC.md, section 5): the stage is a recessed, textured WELL; content sits in it as a
+   centered, elevated FOCAL CARD that is never wider than --sq-card-max; controls on the card are raised one more step. */
+@layer components {
+
+/* ---------- the panel surface, shared by the chrome regions (nav, telemetry, dock, evidence) ---------- */
+.sq-panel {
+  background: var(--sq-surface-1);
+  border: var(--sq-hairline) solid var(--sq-border);
+  border-top-color: var(--sq-edge);
+  border-radius: var(--sq-radius-m);
+  box-shadow: var(--sq-shadow);
+  -webkit-backdrop-filter: blur(var(--sq-blur)) saturate(var(--sq-saturate));
+  backdrop-filter: blur(var(--sq-blur)) saturate(var(--sq-saturate));
+}
+.sq-label { font: 600 .66rem/1.2 var(--sq-font-mono); letter-spacing: var(--sq-label-tracking); text-transform: uppercase; color: var(--sq-text-faint); }
+
+/* ---------- shell: five regions on one grid, exactly one viewport tall ---------- */
+.sq-shell {
+  --sq-rail: 4.5rem;
+  position: relative; z-index: 1; height: 100dvh; overflow: hidden;
+  display: grid; gap: .5rem;
+  padding: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left));
+  grid-template: "nav" auto "telemetry" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr);
+}
+.sq-nav { grid-area: nav; min-width: 0; }
+.sq-telemetry { grid-area: telemetry; min-width: 0; }
+.sq-dock { grid-area: dock; min-width: 0; }
+.sq-scrim { display: none; }
+/* evidence: a sheet over the bottom of the stage by default (classic layout, and every narrow screen) */
+.sq-evidence {
+  grid-area: stage; align-self: end; justify-self: center; z-index: 5;
+  width: min(100% - 1rem, var(--sq-card-max)); margin-bottom: .5rem;
+  max-height: min(72%, 28rem); overflow: auto; scrollbar-width: thin;
+  background: var(--sq-card); box-shadow: var(--sq-elev-3);
+  animation: sq-rise var(--sq-dur-3) var(--sq-ease-out) both;
+}
+.sq-shell[data-evidence="auto"] .sq-evidence, .sq-shell[data-evidence="closed"] .sq-evidence { display: none; }
+/* while the sheet is up, the card and its content move to the top of the stage so the sheet covers as little as possible */
+[data-layout="classic"] .sq-shell[data-evidence="open"] .sq-frame { align-self: start; }
+[data-layout="classic"] .sq-shell[data-evidence="open"] .sq-fit { align-content: start; }
+
+/* classic: one centered column */
+[data-layout="classic"] .sq-shell { width: min(100%, 63rem); margin-inline: auto; }
+
+/* watchfloor, 640px and wider: the nav is a rail in its own grid column. The menu button widens it to show full labels,
+   and because the rail is a grid track the stage REFLOWS beside it. It can never sit on top of the card. */
+@media (min-width: 640px) {
+  [data-layout="watchfloor"] .sq-shell {
+    grid-template: "nav telemetry" auto "nav stage" minmax(0, 1fr) "nav dock" auto / var(--sq-rail) minmax(0, 1fr);
+    transition: grid-template-columns var(--sq-dur-3) var(--sq-ease-out);
+  }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] { --sq-rail: 12.5rem; }
+  [data-layout="watchfloor"] .sq-nav { flex-direction: column; padding: .7rem .3rem; overflow: hidden; }
+  [data-layout="watchfloor"] .sq-navlist { flex-direction: column; overflow: visible; width: 100%; }
+  [data-layout="watchfloor"] .sq-navitem {
+    flex-direction: column; gap: .25rem; width: 100%; padding: .55rem .1rem; border-radius: 0; border: 0;
+    font: 600 .56rem/1.1 var(--sq-font-mono); letter-spacing: .06em; text-transform: uppercase;
+  }
+  [data-layout="watchfloor"] .sq-navitem[aria-current="page"] { box-shadow: inset 2px 0 0 var(--sq-accent); }
+  [data-layout="watchfloor"] .sq-wordmark { display: none; }
+  [data-layout="watchfloor"] .sq-monogram { display: block; }
+  [data-layout="watchfloor"] .sq-lookbtn span { display: none; }
+  /* the rail, widened: icon and label side by side */
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-nav { align-items: stretch; padding: .7rem .5rem; }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-navitem {
+    flex-direction: row; gap: .7rem; padding: .6rem .7rem; font-size: .68rem; border-radius: var(--sq-radius-s);
+  }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-wordmark { display: block; padding: .2rem .7rem .6rem; }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-monogram { display: none; }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-lookbtn { justify-content: flex-start; }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-lookbtn span { display: inline; }
+}
+/* watchfloor, 900px and wider: the evidence is a column of its own beside the stage */
+@media (min-width: 900px) {
+  [data-layout="watchfloor"] .sq-shell {
+    grid-template: "nav telemetry evidence" auto "nav stage evidence" minmax(0, 1fr) "nav dock dock" auto / var(--sq-rail) minmax(0, 1fr) minmax(16rem, 22rem);
+  }
+  [data-layout="watchfloor"] .sq-shell[data-evidence="closed"] {
+    grid-template: "nav telemetry" auto "nav stage" minmax(0, 1fr) "nav dock" auto / var(--sq-rail) minmax(0, 1fr);
+  }
+  [data-layout="watchfloor"] .sq-evidence {
+    grid-area: evidence; align-self: stretch; justify-self: stretch; width: auto; max-height: none; margin: 0; animation: none;
+    background: var(--sq-surface-1); box-shadow: var(--sq-shadow);
+  }
+  [data-layout="watchfloor"] .sq-shell[data-evidence="auto"] .sq-evidence { display: block; }
+}
+@media (max-width: 899.98px) {
+  [data-layout="watchfloor"] .sq-shell[data-evidence="open"] .sq-frame { align-self: start; }
+  [data-layout="watchfloor"] .sq-shell[data-evidence="open"] .sq-fit { align-content: start; }
+}
+/* watchfloor on a phone: the nav is a drawer from the left edge. The rest of the app is dimmed behind a scrim while it
+   is open (tap the scrim, press Esc or choose a screen to close it), so it never looks like it collides with the card. */
+@media (max-width: 639.98px) {
+  [data-layout="watchfloor"] .sq-shell { grid-template: "telemetry" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+  [data-layout="watchfloor"] .sq-nav {
+    position: fixed; inset: 0 auto 0 0; z-index: 21; width: min(17rem, 84vw);
+    flex-direction: column; align-items: stretch; gap: .75rem;
+    padding: max(1rem, env(safe-area-inset-top)) .75rem max(1rem, env(safe-area-inset-bottom));
+    border-radius: 0 var(--sq-radius-l) var(--sq-radius-l) 0; background: var(--sq-panel); box-shadow: var(--sq-elev-3);
+    transform: translateX(-104%); visibility: hidden;
+    transition: transform var(--sq-dur-3) var(--sq-ease-out), visibility 0s var(--sq-dur-3);
+  }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-nav { transform: none; visibility: visible; transition-delay: 0s; }
+  [data-layout="watchfloor"] .sq-navlist { flex-direction: column; gap: .25rem; overflow: visible; }
+  [data-layout="watchfloor"] .sq-navitem { padding: .7rem .75rem; font-size: .92rem; }
+  [data-layout="watchfloor"] .sq-lookbtn { justify-content: flex-start; margin-top: auto; }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-scrim {
+    display: block; position: fixed; inset: 0; z-index: 20; border: 0; padding: 0;
+    background: color-mix(in srgb, var(--sq-bg) 74%, transparent);
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+    animation: sq-fade var(--sq-dur-2) var(--sq-ease-out) both;
+  }
+}
+[data-layout="watchfloor"] .sq-btn.sq-menubtn { display: inline-flex; }
+
+/* ---------- nav ---------- */
+.sq-nav { display: flex; align-items: center; gap: .5rem; padding: .35rem .6rem; }
+.sq-navlist { display: flex; gap: .15rem; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sq-navitem {
+  display: flex; align-items: center; gap: .4rem; padding: .4rem .65rem; white-space: nowrap;
+  background: none; border: 1px solid transparent; border-radius: var(--sq-radius-s);
+  color: var(--sq-text-muted); font-size: .82rem;
+  transition: color var(--sq-dur-1), background-color var(--sq-dur-1), border-color var(--sq-dur-1);
+}
+.sq-navitem:hover { color: var(--sq-text); background: color-mix(in srgb, var(--sq-text) 5%, transparent); }
+.sq-navitem[aria-current="page"] { color: var(--sq-text); background: var(--sq-accent-soft); border-color: color-mix(in srgb, var(--sq-accent) 40%, transparent); }
+.sq-navitem[aria-current="page"] svg { color: var(--sq-accent); }
+.sq-navitem svg { width: 1.15rem; height: 1.15rem; flex: none; }
+.sq-wordmark { font: 700 .92rem/1 var(--sq-font-display); letter-spacing: .28em; padding: 0 .4rem; white-space: nowrap; }
+.sq-monogram { display: none; font: 800 1rem/1 var(--sq-font-mono); color: var(--sq-accent); padding: .2rem 0 .5rem; }
+.sq-btn.sq-menubtn { display: none; }
+@media (max-width: 600px) { .sq-wordmark { letter-spacing: .14em; font-size: .8rem; } .sq-navitem { padding: .4rem .5rem; } }
+
+/* ---------- telemetry strip: one line, never wraps ---------- */
+/* What it drops when space is short depends on ITS OWN width (a container query), not the window's: the strip gets
+   narrower when the nav rail widens or the evidence column opens, with the window unchanged. */
+.sq-telemetry { display: flex; align-items: center; gap: .4rem 1.1rem; padding: .4rem .7rem; white-space: nowrap; overflow: hidden; container: sq-telemetry / inline-size; }
+.sq-stat { display: inline-flex; align-items: baseline; gap: .4rem; flex: none; }
+.sq-telemetry-end { margin-left: auto; min-width: 0; display: flex; align-items: center; gap: .5rem; }
+.sq-telemetry-end label, .sq-telemetry-end select { min-width: 0; max-width: 100%; }
+.sq-stat b { font: 600 .8rem/1 var(--sq-font-mono); color: var(--sq-text); }
+.sq-stat[data-tone="ok"] b { color: var(--sq-ok); } .sq-stat[data-tone="bad"] b { color: var(--sq-bad); }
+@container sq-telemetry (max-width: 50rem) { .sq-stat[data-priority="2"] { display: none; } }
+@media (max-width: 600px) { .sq-telemetry { gap: .4rem .8rem; } }
+
+/* ---------- buttons: three weights. main (filled, lit, the only one with color), plain (raised), quiet (flat) ---------- */
+.sq-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: 0 1rem;
+  background: var(--sq-surface-2); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s);
+  box-shadow: var(--sq-elev-1);
+  color: var(--sq-text); font-weight: 550; font-size: .9rem; white-space: nowrap;
+  transition: transform var(--sq-dur-1) var(--sq-ease-out), border-color var(--sq-dur-1), background-color var(--sq-dur-1), box-shadow var(--sq-dur-1), filter var(--sq-dur-1);
+}
+.sq-btn:hover:not(:disabled) { border-color: var(--sq-accent); }
+.sq-btn:active:not(:disabled) { transform: translateY(1px) scale(.985); box-shadow: inset 0 2px 4px var(--sq-lo); }
+.sq-btn:disabled { opacity: .38; box-shadow: none; }
+.sq-btn[data-kind="primary"] {
+  background: var(--sq-accent); border-color: var(--sq-accent); color: var(--sq-on-accent);
+  font-weight: 700; letter-spacing: .01em; box-shadow: var(--sq-elev-main);
+}
+.sq-btn[data-kind="primary"]:hover:not(:disabled) { filter: brightness(1.07); }
+.sq-btn[data-kind="primary"]:active:not(:disabled) { box-shadow: inset 0 2px 5px var(--sq-lo); }
+.sq-btn[data-kind="primary"]:disabled { box-shadow: none; }
+.sq-btn[data-kind="quiet"] { min-height: 2rem; padding: 0 .6rem; background: none; border-color: transparent; box-shadow: none; color: var(--sq-text-muted); font-size: .8rem; }
+.sq-btn[data-kind="quiet"]:hover:not(:disabled), .sq-btn[data-kind="quiet"][aria-pressed="true"] { color: var(--sq-text); border-color: var(--sq-border-strong); }
+.sq-btn[data-kind="quiet"][aria-pressed="true"] { background: var(--sq-accent-soft); }
+
+/* ---------- dock: progress on the left, then the action group. The three slots never move. ---------- */
+/* one row when the dock itself is wide enough, two rows (progress above the buttons) when it is not */
+.sq-dock { padding: .55rem .7rem; container: sq-dock / inline-size; }
+.sq-dockrow { display: grid; gap: .55rem; grid-template-columns: minmax(0, 1fr); }
+.sq-actions { display: grid; gap: .5rem; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.25fr); align-items: center; }
+/* a hairline separates "look something up" (Why) from "act on the card" (the two slots) */
+.sq-actions > .sq-btn[data-kind="quiet"] { position: relative; min-height: 2.75rem; margin-right: .55rem; }
+.sq-actions > .sq-btn[data-kind="quiet"]::after { content: ""; position: absolute; right: calc(-.55rem - 1px); top: 22%; bottom: 22%; width: 1px; background: var(--sq-border-strong); opacity: .6; }
+@container sq-dock (min-width: 40rem) {
+  .sq-dockrow { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.25rem; }
+  .sq-actions { grid-template-columns: auto 9.5rem 12.5rem; }
+}
+/* progress: a count and one segment per item. A segment's SHAPE carries its state as well as its color:
+   to do = a low line, now = a tall hollow box, right = tall and solid, with a hint = tall and half filled, missed = short and solid. */
+.sq-progress { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.sq-count { flex: none; font: 600 .78rem/1 var(--sq-font-mono); color: var(--sq-text-faint); letter-spacing: .04em; }
+.sq-count b { color: var(--sq-text); font-weight: 700; }
+.sq-segs { flex: 1; min-width: 0; height: 1rem; display: flex; align-items: flex-end; gap: 3px; overflow: hidden; }
+.sq-segs i {
+  flex: 1 1 0; min-width: 2px; height: 3px; border-radius: 1px;
+  background: color-mix(in srgb, var(--sq-border-strong) 60%, transparent);
+  transition: height var(--sq-dur-2) var(--sq-ease-out), background-color var(--sq-dur-2);
+}
+.sq-segs i[data-state="right"] { height: 100%; background: var(--sq-ok); }
+.sq-segs i[data-state="assisted"] { height: 100%; background: linear-gradient(to top, var(--sq-warn) 50%, transparent 50%); box-shadow: inset 0 0 0 1px var(--sq-warn); }
+.sq-segs i[data-state="wrong"] { height: 45%; background: var(--sq-bad); }
+.sq-segs i[data-state="now"] { height: 100%; background: var(--sq-accent-soft); box-shadow: inset 0 0 0 2px var(--sq-accent); animation: sq-settle var(--sq-dur-3) var(--sq-ease-spring) both; }
+
+/* ---------- the stage: a recessed, textured well. Whatever a screen shows sits IN it, never stretched across it. ---------- */
+/* container-type: size is safe here because the shell grid, not the content, decides how big the stage is. It gives the
+   card both units: cqb (the stage's height) here, and cqi from the card itself (see .sq-frame). */
+.sq-stage {
+  grid-area: stage; min-width: 0; min-height: 0; position: relative; overflow: hidden;
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
+  padding: clamp(.25rem, 1.4vw, 1.25rem);
+  container: sq-stage / size;
+  border-radius: var(--sq-radius-l);
+  background: var(--sq-stage-vignette), var(--sq-stage-glow), var(--sq-stage-texture), var(--sq-stage);
+  box-shadow: var(--sq-stage-shadow);
+}
+
+/* ---------- the focal card (the "frame"): header bar, then a body that always fits ---------- */
+/* Small stages (phones): the card fills the well. Roomy stages: it is centered, as wide as --sq-card-max at most, and
+   as tall as its content needs, between a comfortable minimum and the height of the well. */
+.sq-frame {
+  position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  width: 100%; height: 100%;
+  container: sq-card / inline-size;
+  background: var(--sq-card); border-radius: var(--sq-radius-l); box-shadow: var(--sq-elev-3);
+}
+@container sq-stage (min-width: 38rem) {
+  .sq-frame { width: min(100%, var(--sq-card-max)); height: auto; min-height: min(100%, 23rem); max-height: 100%; }
+  .sq-frame[data-size="wide"] { width: min(100%, 72rem); height: 100%; }   /* lists, consoles, dashboards */
+}
+.sq-frame::before, .sq-frame::after {   /* corner brackets: on in the matte family only */
+  content: ""; position: absolute; z-index: 1; width: .8rem; height: .8rem; pointer-events: none;
+  border: 2px solid var(--sq-accent); opacity: var(--sq-bracket-on);
+}
+.sq-frame::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+.sq-frame::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+
+/* header bar: domain badge, breadcrumb, then pills on the right. One line, never wraps. */
+.sq-framehead {
+  flex: none; display: flex; align-items: center; gap: .6rem; min-height: 2.7rem; padding: .45rem .7rem;
+  white-space: nowrap; overflow: hidden;
+  border-bottom: 1px solid var(--sq-border);
+  border-radius: calc(var(--sq-radius-l) - 1px) calc(var(--sq-radius-l) - 1px) 0 0;
+  background: linear-gradient(var(--sq-hi), transparent 85%), color-mix(in srgb, var(--sq-raised) 60%, transparent);
+  box-shadow: 0 1px 0 var(--sq-lo);
+}
+.sq-tag {
+  flex: none; font: 700 .62rem/1 var(--sq-font-mono); letter-spacing: .1em; padding: .42em .6em;
+  border: 1px solid currentColor; border-radius: var(--sq-radius-s);
+  background: color-mix(in srgb, currentColor 13%, transparent); box-shadow: inset 0 1px 0 var(--sq-hi);
+}
+.sq-tag[data-tag="RT"] { color: var(--sq-tag-rt); } .sq-tag[data-tag="CL"] { color: var(--sq-tag-cl); }
+.sq-tag[data-tag="CERT"], .sq-tag[data-tag="OPS"] { color: var(--sq-tag-cert); }
+.sq-crumbs { display: flex; align-items: center; gap: .5em; min-width: 0; margin-right: auto; overflow: hidden; }
+.sq-crumbs > * { flex: none; }
+.sq-crumbs > i { font-style: normal; color: var(--sq-border-strong); }
+.sq-crumbs > :last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--sq-text-muted); }
+.sq-pill {
+  flex: none; display: inline-flex; align-items: center; gap: .4em; padding: .36em .7em;
+  font: 600 .64rem/1 var(--sq-font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sq-text-muted);
+  background: var(--sq-well); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-pill);
+  box-shadow: inset 0 1px 2px var(--sq-lo);
+}
+.sq-pill b { color: var(--sq-text); font-weight: 700; }
+.sq-pill[data-tone="ok"] { color: var(--sq-ok); border-color: color-mix(in srgb, var(--sq-ok) 45%, var(--sq-border)); }
+.sq-pill[data-tone="warn"] { color: var(--sq-warn); border-color: color-mix(in srgb, var(--sq-warn) 45%, var(--sq-border)); }
+@container sq-card (max-width: 27rem) { .sq-pill[data-priority="2"] { display: none; } .sq-framehead { gap: .45rem; min-height: 2.35rem; padding: .35rem .55rem; } }
+
+/* ---------- fit: the body of the card always fits (see study/fit.ts for the ladder) ---------- */
+.sq-fit {
+  --fit: 1; flex: 1 1 auto; min-height: 0; overflow: hidden; padding: clamp(.85rem, 3.4cqi, 1.75rem);
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; gap: .9em;
+  /* type follows the card's width, but never outgrows a short stage (a wide, short laptop window) */
+  font-size: calc(clamp(1rem, min(.72rem + 1.3cqi, 5cqb), 1.3rem) * var(--fit));
+}
+/* One composition for a flashcard's front and for a question: the body fills the card, the PROMPT is centered in
+   whatever space is free above, and the ANSWER area (the hidden-answer panel, the options) sits at the bottom edge,
+   nearest the dock and the thumb. A tall phone card then has no dead band above and below its content. */
+.sq-fit[data-side="front"], .sq-fit[data-side="quiz"] { align-content: stretch; }
+/* dense, on a wide card: answer options sit in two columns instead of shrinking further */
+@container sq-card (min-width: 44rem) {
+  .sq-fit[data-density="2"] .sq-opts, .sq-fit[data-density="3"] .sq-opts { grid-template-columns: 1fr 1fr; }
+}
+.sq-fit[data-density="1"] { --fit: .87; }
+.sq-fit[data-density="2"], .sq-fit[data-density="3"] { --fit: .76; gap: .55em; padding: .7rem .8rem; }
+.sq-fit[data-density="2"] .sq-secondary, .sq-fit[data-density="3"] .sq-secondary { display: none; }
+/* dense also drops what is only framing: the zone labels, the options' minimum height, some of their padding */
+.sq-fit[data-density="2"] .sq-kicker, .sq-fit[data-density="3"] .sq-kicker { display: none; }
+.sq-fit[data-density="2"] .sq-ask, .sq-fit[data-density="3"] .sq-ask { gap: .55em; }
+.sq-fit[data-density="2"] .sq-opts, .sq-fit[data-density="3"] .sq-opts { gap: .38em; }
+.sq-fit[data-density="2"] .sq-opt, .sq-fit[data-density="3"] .sq-opt { min-height: 0; padding: .36em .6em .36em .5em; }
+.sq-fit[data-density="2"] .sq-answer, .sq-fit[data-density="3"] .sq-answer { padding: .6em .8em .65em .95em; }
+.sq-fit[data-density="3"] { overflow-y: auto; align-content: start; scrollbar-width: thin; }   /* last resort */
+.sq-fit > * { animation: sq-rise var(--sq-dur-2) var(--sq-ease-out) both; }
+
+/* zones inside the body: a labelled prompt zone, then the answer */
+.sq-zone { display: grid; gap: .55em; min-width: 0; }
+.sq-kicker { display: flex; align-items: center; gap: .7em; }
+.sq-kicker::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--sq-border), transparent); }
+.sq-zone[data-align="center"] { text-align: center; align-self: center; }
+.sq-zone[data-align="center"] .sq-kicker::before { content: ""; flex: 1; height: 1px; background: linear-gradient(270deg, var(--sq-border), transparent); }
+.sq-front { font-family: var(--sq-font-display); font-weight: 600; font-size: 1.35em; line-height: 1.25; text-wrap: balance; }
+.sq-question { font-family: var(--sq-font-display); font-weight: 600; font-size: 1.04em; line-height: 1.35; text-wrap: pretty; }
+/* 1fr, not minmax(0, 1fr): the prompt row must never shrink below its text, or the fit ladder could not see the overflow */
+.sq-ask { display: grid; grid-template-rows: 1fr auto; gap: .9em; min-width: 0; }
+.sq-ask > .sq-zone { align-self: center; }
+.sq-flip { cursor: pointer; }
+
+/* the answer panel: a raised surface with a ruled left edge. Hidden (card not flipped yet) = dashed and empty. */
+.sq-answer {
+  position: relative; display: grid; gap: .5em; min-width: 0; padding: .8em 1em .9em 1.15em; text-align: left; line-height: 1.5;
+  background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1);
+}
+.sq-answer::before { content: ""; position: absolute; left: -1px; top: .7em; bottom: .7em; width: 3px; border-radius: 0 2px 2px 0; background: var(--sq-accent-2); }
+.sq-answer[data-state="hidden"] {
+  padding: .7em 1em; text-align: center; font-size: .74em; color: var(--sq-text-muted);
+  background: color-mix(in srgb, var(--sq-well) 55%, transparent); border: 1px dashed var(--sq-border-strong); box-shadow: none;
+}
+.sq-answer[data-state="hidden"]::before { display: none; }
+
+/* ---------- answer options: tactile cards. State = the mark's shape AND the color AND an edge bar. ---------- */
+.sq-opts { display: grid; gap: .5em; }
+.sq-opt {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75em; text-align: left;
+  min-height: 2.9em; padding: .5em .7em .5em .6em; font-size: .86em; line-height: 1.35;
+  background: var(--sq-surface-2); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-m);
+  box-shadow: var(--sq-elev-1);
+  transition: border-color var(--sq-dur-1), background-color var(--sq-dur-1), box-shadow var(--sq-dur-1), transform var(--sq-dur-1) var(--sq-ease-out);
+}
+.sq-opt:hover:not(:disabled) { border-color: var(--sq-accent); transform: translateY(-1px); box-shadow: var(--sq-elev-2); }
+.sq-opt:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 4px var(--sq-lo); }
+/* the keycap: which key picks this option */
+.sq-key {
+  width: 1.8em; height: 1.8em; display: grid; place-items: center; font: 700 .78em/1 var(--sq-font-mono); color: var(--sq-text-muted);
+  background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-bottom-width: 3px; border-radius: var(--sq-radius-s);
+  transition: color var(--sq-dur-1), background-color var(--sq-dur-1), border-color var(--sq-dur-1);
+}
+/* the status mark: an empty ring until there is something to say */
+.sq-mark {
+  width: 1.55em; height: 1.55em; display: grid; place-items: center; border-radius: 50%;
+  font: 800 .74em/1 var(--sq-font-mono); color: transparent; border: 1.5px solid color-mix(in srgb, var(--sq-border-strong) 70%, transparent);
+  transition: background-color var(--sq-dur-1), border-color var(--sq-dur-1);
+}
+.sq-opt[data-state="picked"] { border-color: var(--sq-accent); background: var(--sq-accent-soft); box-shadow: inset 3px 0 0 var(--sq-accent), var(--sq-elev-2); }
+.sq-opt[data-state="picked"] .sq-key { color: var(--sq-on-accent); background: var(--sq-accent); border-color: var(--sq-accent); border-bottom-color: color-mix(in srgb, var(--sq-accent) 60%, var(--sq-inset)); }
+.sq-opt[data-state="picked"] .sq-mark { color: var(--sq-on-accent); background: var(--sq-accent); border-color: var(--sq-accent); }
+.sq-opt[data-state="right"] { border-color: var(--sq-ok); background: var(--sq-ok-soft); box-shadow: inset 3px 0 0 var(--sq-ok), var(--sq-elev-1); animation: sq-settle var(--sq-dur-3) var(--sq-ease-spring) both; }
+.sq-opt[data-state="right"] .sq-key { color: var(--sq-ok); border-color: var(--sq-ok); }
+.sq-opt[data-state="right"] .sq-mark { color: var(--sq-inset); background: var(--sq-ok); border-color: var(--sq-ok); }
+.sq-opt[data-state="wrong"] { border-color: var(--sq-bad); background: var(--sq-bad-soft); box-shadow: inset 3px 0 0 var(--sq-bad), var(--sq-elev-1); }
+.sq-opt[data-state="wrong"] .sq-key { color: var(--sq-bad); border-color: var(--sq-bad); }
+.sq-opt[data-state="wrong"] .sq-mark { color: var(--sq-inset); background: var(--sq-bad); border-color: var(--sq-bad); }
+.sq-opt[data-state="out"], .sq-opt[data-state="rest"] { opacity: .5; box-shadow: none; }
+.sq-opt[data-state="out"] { border-style: dashed; }
+.sq-opt[data-state="out"] .sq-rich { text-decoration: line-through; }
+.sq-opt[data-state="out"] .sq-mark { color: var(--sq-text-muted); border-style: dashed; }
+
+/* ---------- session summary: three tiles ---------- */
+.sq-tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6em; }
+.sq-tally > div {
+  display: grid; gap: .3em; justify-items: center; padding: .75em .5em;
+  background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1);
+}
+.sq-tally b { font: 700 1.5em/1 var(--sq-font-mono); }
+.sq-tally [data-tone="ok"] b { color: var(--sq-ok); } .sq-tally [data-tone="warn"] b { color: var(--sq-warn); } .sq-tally [data-tone="bad"] b { color: var(--sq-bad); }
+
+/* ---------- evidence: a verdict, then ruled notes ---------- */
+.sq-evhead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem .5rem .45rem .85rem; border-bottom: 1px solid var(--sq-border); background: var(--sq-panel); }
+.sq-evbody { display: grid; align-content: start; gap: .85rem; padding: .85rem; font-size: .875rem; }
+.sq-verdict { display: flex; align-items: center; gap: .6em; padding: .55em .7em; font-weight: 650; color: var(--tone); background: var(--tone-soft); border: 1px solid var(--tone); border-radius: var(--sq-radius-m); }
+.sq-verdict .sq-mark { flex: none; color: var(--sq-inset); background: var(--tone); border-color: var(--tone); }
+.sq-verdict[data-tone="ok"] { --tone: var(--sq-ok); --tone-soft: var(--sq-ok-soft); }
+.sq-verdict[data-tone="warn"] { --tone: var(--sq-warn); --tone-soft: var(--sq-warn-soft); }
+.sq-verdict[data-tone="bad"] { --tone: var(--sq-bad); --tone-soft: var(--sq-bad-soft); }
+.sq-note { display: grid; gap: .3em; min-width: 0; padding-left: .75em; border-left: 2px solid var(--sq-border-strong); }
+.sq-note[data-tone="ok"] { border-left-color: var(--sq-ok); } .sq-note[data-tone="bad"] { border-left-color: var(--sq-bad); }
+.sq-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .85rem; padding-top: .75rem; border-top: 1px dashed var(--sq-border); font-size: .75rem; color: var(--sq-text-muted); }
+.sq-facts dd { margin: 0; }
+
+/* ---------- rich text from the content files ---------- */
+/* a long command or path breaks instead of pushing the card sideways (it only breaks when it would not fit) */
+.sq-rich { min-width: 0; overflow-wrap: anywhere; }
+.sq-rich * { min-width: 0; max-width: 100%; }
+.sq-rich code, .sq-term {
+  font-family: var(--sq-font-mono); font-size: .88em; font-variant-ligatures: none;
+  background: var(--sq-term-bg); border: 1px solid var(--sq-border);
+}
+.sq-rich code { color: var(--sq-syn-cmd); padding: .1em .38em; border-radius: var(--sq-radius-s); overflow-wrap: anywhere; }
+.sq-rich b { font-weight: 650; }
+.sq-rich p { margin: 0 0 .5em; }
+.sq-rich > :last-child { margin-bottom: 0; }
+.sq-rich ul { margin: .2em 0; padding-left: 1.2em; list-style: square; }
+.sq-rich .ps { display: block; margin-top: .7em; font-size: .82em; color: var(--sq-text-muted); }
+.sq-term { margin: 0; padding: .7rem .8rem; border-radius: var(--sq-radius-s); color: var(--sq-term-text); font-size: .76rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: inset 0 2px 6px var(--sq-lo); }
+.sq-term .p { color: var(--sq-term-prompt); } .sq-term .c { color: var(--sq-syn-cmd); font-weight: 600; }
+.sq-term .f { color: var(--sq-syn-flag); } .sq-term .s { color: var(--sq-syn-str); } .sq-term .n { color: var(--sq-syn-num); }
+.sq-term .m { color: var(--sq-syn-cmt); } .sq-term .e { color: var(--sq-term-err); }
+
+/* ---------- look picker ---------- */
+.sq-popover { inset: 0; margin: auto; width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: 1rem; color: var(--sq-text); background: var(--sq-panel); border-radius: var(--sq-radius-l); box-shadow: var(--sq-elev-3); }
+.sq-popover::backdrop { background: color-mix(in srgb, var(--sq-bg) 74%, transparent); }
+.sq-tiles { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); }
+.sq-tile { display: grid; gap: .45rem; padding: .6rem; text-align: left; background: var(--sq-bg); color: var(--sq-text); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1); transition: transform var(--sq-dur-1) var(--sq-ease-out), border-color var(--sq-dur-1), box-shadow var(--sq-dur-1); }
+.sq-tile:hover { transform: translateY(-1px); box-shadow: var(--sq-elev-2); }
+.sq-tile[aria-pressed="true"] { border-color: var(--sq-accent); box-shadow: 0 0 0 1px var(--sq-accent), var(--sq-elev-1); }
+.sq-tile i { width: .8rem; height: .8rem; border-radius: 50%; display: inline-block; }
+.sq-seg { display: inline-flex; border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); overflow: hidden; background: var(--sq-well); box-shadow: inset 0 1px 2px var(--sq-lo); }
+.sq-seg button { padding: .35rem .7rem; background: none; border: 0; color: var(--sq-text-muted); font-size: .8rem; }
+.sq-seg button[aria-pressed="true"] { background: var(--sq-accent-soft); color: var(--sq-text); box-shadow: inset 0 -2px 0 var(--sq-accent); }
+
+/* ---------- the sky behind the glass looks: soft orbs and one dim world, low in a corner ---------- */
+.sq-sky { display: var(--sq-sky-display); position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.sq-sky i { position: absolute; display: block; }
+.sq-orbs {
+  inset: -20%; filter: blur(20px); animation: sq-drift 70s ease-in-out infinite alternate;
+  background: radial-gradient(38% 42% at 78% 12%, var(--sq-orb1), transparent 70%),
+    radial-gradient(34% 40% at 12% 30%, var(--sq-orb2), transparent 70%),
+    radial-gradient(40% 40% at 55% 95%, var(--sq-orb3), transparent 70%);
+}
+.sq-planet {
+  width: var(--sq-pl-size); height: var(--sq-pl-size); right: -12vmin; bottom: -16vmin; border-radius: 50%; opacity: .34;
+  background: radial-gradient(circle at 32% 30%, var(--sq-pl-light), var(--sq-pl-mid) 45%, var(--sq-pl-dark) 78%);
+  box-shadow: inset -18px -22px 60px var(--sq-lo);
+}
+.sq-ring {
+  width: calc(var(--sq-pl-size) * 1.9); height: calc(var(--sq-pl-size) * .42); opacity: .3; border-radius: 50%;
+  right: calc(-12vmin - var(--sq-pl-size) * .45); bottom: calc(-16vmin + var(--sq-pl-size) * .29);
+  border: 2px solid var(--sq-pl-ring); transform: rotate(-14deg);
+}
+
+@keyframes sq-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sq-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sq-settle { 0% { transform: scale(.985); } 60% { transform: scale(1.012); } 100% { transform: none; } }
+@keyframes sq-drift { from { transform: translate3d(0, 0, 0) rotate(0); } to { transform: translate3d(-4%, 3%, 0) rotate(8deg); } }
+}

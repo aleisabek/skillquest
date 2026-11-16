@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-theme="watchfloor" data-layout="watchfloor" data-motion="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SkillQuest</title>
+<script>
+/* Apply the saved look before the first paint, so the page never flashes the default theme. */
+try {
+  var p = JSON.parse(localStorage.getItem('skillquest-web:prefs') || '{}'), h = document.documentElement;
+  if (p.theme) h.dataset.theme = p.theme;
+  if (p.resolvedLayout) h.dataset.layout = p.resolvedLayout;
+  if (p.motion) h.dataset.motion = p.motion;
+  if (p.textSize) h.style.setProperty('--sq-ts', p.textSize);
+} catch (e) {}
+</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>
