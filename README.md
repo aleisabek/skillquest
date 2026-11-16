@@ -30,7 +30,8 @@ src/
   content.js      tracks, flashcards, quiz questions, terminal tasks, interview bank, SQL challenges, ticket scenarios
   lessons/*.js    per-skill mini-lessons (loaded after content.js)
   generators.js   random problem generators for quizzes, terminal and SQL
-  app.js          state, views and features
+  engine.js       the learning engine: dates, scheduling, mastery, daily plan, streak, merge, backup cleaning (no page access)
+  app.js          state, storage, views and features
 tests/            checks run by npm test
 assets/           app icon (.ico for the shortcut, .png)
 tools/            make_icon.py (redraws the icon; needs Pillow)
