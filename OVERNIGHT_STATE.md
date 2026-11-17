@@ -31,11 +31,13 @@ audit is bigger than one night), `council` (it needs your answers).
 - [x] commit Milestone 2
 
 ## Milestone 3: CI, offline build, morning briefing
-- [ ] root `npm test`; `.github/workflows/test.yml` runs `npm test` and the labs only (web/ is not in CI)
-- [ ] final `web/` build
-- [ ] README + spec: how to open `web/dist/index.html`
-- [ ] FUTURE_ROADMAP_AND_CRITIQUE.md only if something is left undone
-- [ ] commit Milestone 3, write the completion marker
+- [x] root `npm test` (all checks passed); `.github/workflows/test.yml` runs `npm test` and the labs only (web/ is not in CI)
+- [x] final `web/` build (7 looks pass, 1.6 MB, no outside requests)
+- [x] README + spec: how to open `web/dist/index.html`
+- [x] FUTURE_ROADMAP_AND_CRITIQUE.md (items remain: mixOlder, reviewsFirst, web CI, nav fade)
+- [x] commit Milestone 3, write the completion marker
 
 ## Next action
-Milestone 3: root npm test, CI check, final build, README/spec notes, roadmap, briefing.
+None. Everything is done.
+
+ALL_MILESTONES_COMPLETE

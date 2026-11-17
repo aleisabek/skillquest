@@ -15,6 +15,22 @@ An offline practice app for entry-level IT jobs: IT support & Microsoft 365, net
 | `npm test` | Builds, then runs every check (see below) |
 | `npm run export-deck -- --out C:/Users/aleis/Documents/Linux-Cheat-sheet/index.html` | Regenerates the public Linux & Bandit command deck (GitHub Pages: aleisabek/Linux-Cheat-sheet) from the Linux cards. `logo.svg` in that repo is its logo and tab icon. Commit and push that repo to update the live page. |
 
+## The React rebuild (`web/`, branch `redesign-fable-5-2`)
+
+A redesign of the same app, built from the same `src/` content and engine (loaded unchanged). It is a preview: it
+keeps its own progress under `skillquest-web-v1` and never reads or writes the vanilla app's `skillquest-v1`, so the
+two can be used side by side.
+
+| In `web/` | What it does |
+|---|---|
+| `npm install` | Once, after cloning or pulling new dependencies |
+| `npm run build` | Type-checks, checks every look's colours, and writes `web/dist/index.html` |
+| `npm run check:layout -- 360` | Walks every screen and drill in every look, layout and text size at one window size and fails on anything that scrolls or is cut off. Run one size at a time: `360`, `390`, `768`, `1280`, `1366` |
+
+**To open it:** double-click `web/dist/index.html`, or drag it into a browser. It is one 1.6 MB file with everything
+inlined (no server, no internet). A `web/dist` built on a machine that has `src/private.js` includes it, like the
+vanilla build, so keep that file private. `web/` is not in CI yet; `DESIGN_AND_BUILD_SPEC.md` describes the design.
+
 ## Phone version
 
 `node build.js --phone` writes `dist/SkillQuest-phone.html` (normal builds no longer do): the same app with `PHONE = true` (no file downloads or microphone; backups move by copy/paste), shaped for the claude.ai artifact viewer, and built without `src/private.js`.

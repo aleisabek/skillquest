@@ -104,9 +104,9 @@ are `loop.ts`, `journal.ts`, `goals.ts`, `labs.ts`, `lessons.ts`. Shared pieces 
 | Command (run in `web/`) | What it does |
 |---|---|
 | `npm run dev` | Dev server |
-| `npm run build` | `tsc --noEmit`, then `check-tokens`, then Vite. Output: `web/dist/index.html` (one file, about 1.5 MB now that the engine and every script in `../src` except `app.js` are loaded) |
+| `npm run build` | `tsc --noEmit`, then `check-tokens`, then Vite. Output: `web/dist/index.html` (one file, about 1.6 MB, everything inlined: open it by double-clicking it, no server needed) |
 | `npm run check:layout` | Opens the built file in headless Chrome or Edge and walks whole sessions: 7 looks x 2 layouts x 2 text sizes x 5 screen sizes (about 5,200 study steps, about 4 minutes). It also opens the nav in every combination; walks Today (the loop, the 14-day strip, an exam date saved and removed, Next up leaving the screen or starting a drill; the tiles must never scroll inside the card), Review (four filters, a row's detail, one retry answered and found in the journal, counted as a review) and Job prep (every goal opened, with its dial; the exam's five domains; no goal labelled readiness); and the Hands-on screen for real: in every look and layout one lab is opened, hinted, refused a wrong completion code and passed with the right one (UNVERIFIED, VERIFYING, VERIFIED, and the pass found in the saved progress), so each of the 14 labs is verified once per screen size. In every look and layout it also presses through every kind of drill: Today's Apply rep (which must tick the step), a Terminal set (a wrong command answered, the shown answer typed in), an SQL set (a wrong query whose result holds markup, which must stay text), a practice exam (nothing marked right or wrong before submitting, a blank question asks first, the result saved), a PBQ round (the day's PBQ flag saved), an interview rep rated and a ticket closed (both saved). Every size starts from the same small save in the check's own browser profile: one lesson read long ago, one mistake from an earlier day (its retry is due) and one fading question. Every step is measured at rest; section 14.7 lists the motion rules it holds. It reports study steps apart from the other screens' steps, so the last-resort percentage stays comparable (1.7% at 360x640, unchanged by the anchor strip). |
-| `node scripts/check-layout.mjs 360` | The same for one size only (any part of the size's name), for quick runs while working |
+| `node scripts/check-layout.mjs 360` | The same for one size only (any part of the size's name). **Run sizes one at a time** (360, 390, 768, 1280, 1366): all five in one run outlasts a 10-minute tool timeout, and a killed run can leave headless browsers behind. Every drill's quiet dock slot must stay ✕ End: the check fails if a terminal task cannot be left |
 
 The root `npm test` and `npm run build` are untouched and must keep passing.
 
@@ -791,6 +791,10 @@ in the nav. Every screen now uses it for real (section 14.5 says which piece goe
    once it has been opened? The comment in the file says what to change.
 6. ~~What feeds the dial on Today?~~ The share of today's loop that is done (0 to 4 steps), captioned that way. Job
    prep's dial is the average share retained now. Change `today/Today.tsx` (`Loop`) if you want the practice score.
+7. `reviewsFirst()` in `web/src/today/loop.ts`: when should Next up send you to reviews before Practice? It returns
+   false (the vanilla order) until you choose; `AUTONOMOUS_DECISIONS.md` decision 1 lists the trade-offs.
+8. `mixOlder` in `src/engine.js`: pick the mixed set's older skills from the same domain as today's lessons (the
+   interleaving review's one recommendation). Engine behaviour, so yours to approve.
 
 ## 14. Motion system
 
