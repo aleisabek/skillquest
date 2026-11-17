@@ -8,7 +8,7 @@ import { fromContent, plain } from '../data/model';
 import { DB, IV, PBQ_STATION, SCEN, type Cell } from '../engine/engine';
 import { useEnter, type Enter } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
-import { Icon } from '../shell/AppShell';
+import { Icon, SCREENS } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
 import { useFit } from '../study/fit';
 import { useTheme } from '../theme/ThemeProvider';
@@ -170,17 +170,17 @@ function SetSummary({ r }: { r: SetRun }) {
   r.entries.forEach((e, i) => { if (i >= r.results.length) return; const g = per.get(e.key) ?? { skill: e.skill, slot: e.slot, right: 0, n: 0 }; g.n++; const o = r.results[i]; if (o === 'right' || o === 'assisted') g.right++; per.set(e.key, g); });
   const missed = [...per.values()].filter(g => g.slot >= 0 && !g.right);
   return (
-    <div className="grid gap-[.9em]">
+    <div className="grid gap-[.9em] content-center">
       <div className="sq-zone" data-align="center">
         <span className="sq-label sq-kicker">Debrief</span>
-        <p className="sq-front m-0">{r.set === 'mix' ? 'Mixed practice done' : `${n.right + n.assisted} of ${r.results.length} solved`}</p>
+        <p className="sq-front m-0">{r.spec.set === 'mix' ? 'Mixed practice done' : `${n.right + n.assisted} of ${r.results.length} solved`}</p>
       </div>
       <div className="sq-tally sq-m-stagger">
         <div data-tone="ok"><b>{n.right}</b><span className="sq-label">✓ right</span></div>
         <div data-tone="warn"><b>{n.assisted}</b><span className="sq-label">◐ with a hint</span></div>
         <div data-tone="bad"><b>{n.wrong}</b><span className="sq-label">✕ missed</span></div>
       </div>
-      {r.set === 'mix' && (
+      {r.spec.set === 'mix' && (
         <>
           <ul className="sq-dr-list">{[...per.values()].map(g => <li key={g.skill}>{g.right ? '✓' : '✕'} {g.skill}: {g.right} of {g.n}{g.slot < 0 ? ' (older skill, mixed in)' : ''}</li>)}</ul>
           {missed.length > 0 && <p className="sq-dsmall m-0"><b>Not counted yet:</b> {missed.map(g => g.skill).join(', ')}. Get one of its exercises right without showing the answer.</p>}
@@ -196,7 +196,7 @@ function TicketBody({ r, d }: { r: TicketRun; d: Drills }) {
   const sc = SCEN[r.sc]!;
   if (r.done) {
     return (
-      <div className="grid gap-[.9em]">
+      <div className="grid gap-[.9em] content-center">
         <div className="sq-zone" data-align="center"><span className="sq-label sq-kicker">Ticket closed</span><p className="sq-front m-0">{sc.title}</p></div>
         <div className="sq-dr-score"><Dial key={r.pct} value={r.pct / 100} tone={r.pct >= 90 ? 'ok' : undefined} label={`Practice score ${r.pct} of 100`}>{r.pct}%</Dial>
           <p className="m-0">{r.pct >= 90 ? 'Ticket handled like a pro. This is exactly the thinking interviewers listen for.' : r.pct >= 70 ? 'Solid work. Re-read the feedback on the steps where you lost points, then play it again.' : 'Good practice. Play it again tomorrow; the order of the choices changes each time.'}</p></div>
@@ -234,11 +234,11 @@ function TicketBody({ r, d }: { r: TicketRun; d: Drills }) {
 
 /* ---------- interview reps ---------- */
 function IvBody({ r, d }: { r: IvRun; d: Drills }) {
-  const i = r.list[r.at] ?? 0, q = IV[i]!, notes = (d.ivNotes(i));
+  const q = IV[r.list[r.at] ?? 0]!, notes = r.notes;
   if (r.done) {
     const n = r.ratings, word = ['', 'Need work', 'Okay', 'Nailed it'];
     return (
-      <div className="grid gap-[.9em]">
+      <div className="grid gap-[.9em] content-center">
         <div className="sq-zone" data-align="center"><span className="sq-label sq-kicker">Debrief</span><p className="sq-front m-0">{n.length} rep{n.length === 1 ? '' : 's'} done</p></div>
         <div className="sq-tally sq-m-stagger">
           {[3, 2, 1].map(k => <div key={k} data-tone={k === 3 ? 'ok' : k === 2 ? 'warn' : 'bad'}><b>{n.filter(x => x === k).length}</b><span className="sq-label">{k === 3 ? '✓' : k === 2 ? '◐' : '✕'} {word[k]}</span></div>)}
@@ -404,7 +404,7 @@ function cardFor(r: Run, d: Drills, now: number): Card {
   if (r.kind === 'set') {
     const e = r.entries[r.i], kind = r.done || !e ? 'done' : e.ex.kind;
     const pills = <span className="sq-pill">{r.done ? '✓' : ''}<span className="sq-pillword">{r.set === 'mix' ? 'item' : 'task'}</span><b>{Math.min(r.i + 1, r.entries.length)}/{r.entries.length}</b></span>;
-    const crumbs = [r.set === 'mix' ? 'Today' : 'Hands-on', r.title];
+    const crumbs = [SCREENS.find(x => x.id === r.home)?.label ?? '', r.title];
     if (kind === 'done') return { size: 'focal', mode: r.set === 'mix' ? 'choice' : r.set, says: 'Summary', crumbs: [...crumbs, 'Summary'], pills, body: <SetSummary r={r} />, fit: true, key: 'done', enter: 'rise' };
     const key = `${r.i}`, enter: Enter | null = r.i === 0 ? null : 'next';
     if (kind === 'quiz') return { size: 'focal', mode: 'choice', says: 'Multiple choice: pick one option', crumbs, pills, body: <QuizBody r={r} d={d} />, fit: true, key, enter };
@@ -450,8 +450,6 @@ export function DrillStage({ drills: d }: { drills: Drills }) {
   const { prefs } = useTheme();
   const ticking = (r.kind === 'exam' && !r.report) || (r.kind === 'iv' && r.timer !== null);
   const now = useNow(ticking);
-  /* the exam's clock ran out: it is submitted as it stands (exam.js) */
-  useEffect(() => { if (r.kind === 'exam' && !r.report && now - r.start >= r.secs * 1000) d.exam.submit(true); }, [now, r, d.exam]);
   const c = cardFor(r, d, now);
   const frame = useRef<HTMLElement>(null);
   useEnter(frame, `${r.kind}:${c.key}`, c.enter);
@@ -479,9 +477,9 @@ function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: num
   if (r.kind === 'set') {
     const segs = r.entries.map((_, i) => (i < r.results.length ? SEG[r.results[i]!] : i === r.i && !r.done ? 'now' : 'todo'));
     if (r.done) {
-      const again = r.set !== 'mix' || r.entries.some((e, i) => e.slot >= 0 && r.results[i] !== 'right' && r.results[i] !== 'assisted');
+      const again = r.spec.set !== 'mix' || r.entries.some((e, i) => e.slot >= 0 && r.results[i] !== 'right' && r.results[i] !== 'assisted');
       return { segs, at: r.results.length, quiet: { label: '✕ Close', on: d.end }, second: { label: 'Done', on: d.end, disabled: !again },
-        main: again ? { label: <>{r.set === 'mix' ? 'Another mixed set' : 'Another set'} {kbd('Enter')}</>, on: d.set.again, dataKey: 'enter' } : { label: <>Done {kbd('Enter')}</>, on: d.end, dataKey: 'enter' } };
+        main: again ? { label: <>{r.spec.set === 'mix' ? 'Another mixed set' : 'Another set'} {kbd('Enter')}</>, on: d.set.again, dataKey: 'enter' } : { label: <>Done {kbd('Enter')}</>, on: d.end, dataKey: 'enter' } };
     }
     const ex = r.entries[r.i]!.ex, w = r.w, last = r.i + 1 >= r.entries.length;
     const next: Slot = { label: <>{last ? 'See results' : 'Next'} {kbd('Enter')}</>, on: d.set.next, dataKey: 'enter' };
@@ -555,7 +553,7 @@ export function DrillDock({ drills: d, actions }: { drills: Drills; actions: Dri
 export function drillStats(r: Run): { label: string; value: string; tone?: 'ok' | 'bad'; priority?: 2 }[] {
   if (r.kind === 'set') {
     const right = r.results.filter(o => o === 'right' || o === 'assisted').length, wrong = r.results.length - right;
-    return [{ label: r.set === 'mix' ? 'Mixed' : r.set === 'term' ? 'Terminal' : 'SQL', value: `${Math.min(r.i + 1, r.entries.length)}/${r.entries.length}` },
+    return [{ label: r.spec.set === 'skill' ? 'Practice' : r.set === 'mix' ? 'Mixed' : r.set === 'term' ? 'Terminal' : 'SQL', value: `${Math.min(r.i + 1, r.entries.length)}/${r.entries.length}` },
       { label: 'Right', value: String(right), tone: 'ok' }, { label: 'Missed', value: String(wrong), tone: 'bad', priority: 2 }];
   }
   if (r.kind === 'ticket') return [{ label: 'Ticket', value: `${Math.min(r.step + 1, SCEN[r.sc]?.steps.length ?? 0)}/${SCEN[r.sc]?.steps.length ?? 0}` }, { label: 'Points', value: String(r.score), priority: 2 }];

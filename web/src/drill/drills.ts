@@ -12,7 +12,7 @@
 
    A run belongs to a screen (`home`): it is shown in place of that screen's own card while it lasts, and it is kept
    when you visit another screen, so an exam's clock and a half-typed query are still there when you come back. */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fromContent, generatedQuestion, plain, shuffle, type Html, type Question } from '../data/model';
 import {
   bag, CERTS, engine, IV, PBQ_BUILDERS, SCEN, SQLT, TERM, type Cell, type ExamItem, type GenQuiz, type LegacyCert, type LegacySkill, type PbqTask,
@@ -42,8 +42,9 @@ const fresh = (): Work => ({ picked: null, answered: false, ok: false, hinted: f
 export type SetKind = 'mix' | 'term' | 'sql';
 interface Base { home: ScreenId; done: boolean }
 export interface SetRun extends Base { kind: 'set'; set: SetKind; title: string; entries: Entry[]; i: number; w: Work; results: Outcome[]; day: string; spec: SetSpec }
-export interface TicketRun extends Base { kind: 'ticket'; sc: number; step: number; score: number; order: number[]; pick: number | null; marks: number[]; mission: string | null; pct: number }
-export interface IvRun extends Base { kind: 'iv'; list: number[]; at: number; revealed: boolean; checked: boolean[]; rated: number | null; mission: string | null; title: string; timer: number | null; ratings: number[] }
+/* `day`: the day a run started. A rep finished after midnight counts for that day's loop or for none, never the next (mix.js does the same) */
+export interface TicketRun extends Base { kind: 'ticket'; day: string; sc: number; step: number; score: number; order: number[]; pick: number | null; marks: number[]; mission: string | null; pct: number }
+export interface IvRun extends Base { kind: 'iv'; day: string; notes: string; list: number[]; at: number; revealed: boolean; checked: boolean[]; rated: number | null; mission: string | null; title: string; timer: number | null; ratings: number[] }
 export interface ExamReport { right: number; n: number; pct: number; used: number; byDom: Record<number, { r: number; t: number }>; weakTrack: string | null }
 export interface ExamRun extends Base { kind: 'exam'; cert: LegacyCert; items: ExamItem[]; i: number; secs: number; start: number; confirm: boolean; report: ExamReport | null; review: boolean }
 export interface PbqResult { parts: { ok: boolean; text: string }[]; model: string; revealed: boolean; frac: number }
@@ -51,7 +52,7 @@ export interface PbqRun extends Base { kind: 'pbq'; list: PbqTask[]; i: number; 
 export type Run = SetRun | TicketRun | IvRun | ExamRun | PbqRun;
 
 /** what a set was made from, so "Another set" makes a fresh one the same way */
-export type SetSpec = { set: 'mix' } | { set: 'term' | 'sql'; lv: number; sk: string | null };
+export type SetSpec = { set: 'mix' } | { set: 'skill'; id: string } | { set: 'term' | 'sql'; lv: number; sk: string | null };
 
 export const IV_CATS: [id: string, name: string][] = [['resume', 'About your resume'], ['behavioral', 'Behavioral (STAR)'], ['technical', 'Technical basics'], ['jobready', 'Job-ready scenarios (L2)'], ['ask', 'Questions to ask them']];
 export const PBQ_ROUND = 4;
@@ -116,12 +117,25 @@ function buildSql(n: number, lv: number, sk: string | null): Entry[] {
   save();
   return items.map(({ t, fixed }) => ({ ex: sqlEx(t, fixed), key: t.sk ?? 'sql', slot: -1, skill: t.sk ?? 'SQL' }));
 }
+/** A lesson's own practice (learning.js, the lesson's "Practice" button: startSkill(s, 6, null)): six fresh
+    exercises on that one skill, with no plan mission, as in the vanilla app. */
+const SKILL_N = 6;
+function buildSkill(id: string): Entry[] | string {
+  const s = engine.skillById(id);
+  if (!s) return 'No practice for this lesson yet.';
+  const out = engine.mixItemsFor(s, SKILL_N).map(item => ({ ex: exOf(s, item), key: id, slot: -1, skill: s.sk }));
+  save();
+  return out;
+}
 function makeSet(spec: SetSpec, home: ScreenId): SetRun | string {
-  const entries = spec.set === 'mix' ? buildMix() : spec.set === 'term' ? buildTerm(8, spec.lv, spec.sk) : buildSql(8, spec.lv, spec.sk);
+  const entries = spec.set === 'mix' ? buildMix() : spec.set === 'skill' ? buildSkill(spec.id) : spec.set === 'term' ? buildTerm(8, spec.lv, spec.sk) : buildSql(8, spec.lv, spec.sk);
   if (typeof entries === 'string') return entries;
-  if (!entries.length) return spec.set === 'term' ? 'No terminal tasks for this yet.' : 'No SQL challenges for this yet.';
-  const title = spec.set === 'mix' ? 'Mixed practice' : `${spec.set === 'term' ? 'Terminal' : 'SQL'} · ${spec.sk ? (spec.sk === '*' ? 'every skill' : spec.sk) : spec.lv ? 'Level ' + spec.lv : 'both levels'}`;
-  return { kind: 'set', set: spec.set, title, entries, i: 0, w: fresh(), results: [], day: today(), spec, home, done: false };
+  if (!entries.length) return spec.set === 'term' ? 'No terminal tasks for this yet.' : spec.set === 'sql' ? 'No SQL challenges for this yet.' : 'No practice for this yet.';
+  const title = spec.set === 'mix' ? 'Mixed practice' : spec.set === 'skill' ? `Practice · ${entries[0]?.skill ?? ''}`
+    : `${spec.set === 'term' ? 'Terminal' : 'SQL'} · ${spec.sk ? (spec.sk === '*' ? 'every skill' : spec.sk) : spec.lv ? 'Level ' + spec.lv : 'both levels'}`;
+  /* a lesson's practice is drawn like a mixed set: questions, terminal tasks or SQL challenges, one card each */
+  const set: SetKind = spec.set === 'skill' ? 'mix' : spec.set;
+  return { kind: 'set', set, title, entries, i: 0, w: fresh(), results: [], day: today(), spec, home, done: false };
 }
 
 /* ---------- recording: each the vanilla handler's own sequence ---------- */
@@ -189,28 +203,62 @@ function gradePbq(t: PbqTask, vals: Record<string, string>, revealed: boolean): 
 }
 function dayFlag(k: string): void { const d = today(), S = engine.getState(); S.days[d] ??= {}; if (!S.days[d][k]) { S.days[d][k] = true; save(); } }
 
+/* ---------- a fresh run of each kind that has more than one way in ---------- */
+const ivNotesFor = (i: number) => bag<Record<string, string>>('notes', () => ({}))['i' + i] ?? '';
+/** the notes typed for the question on the card, written to the saved notes (S.notes, the vanilla key) if they changed */
+function keepNotes(r: IvRun): void {
+  const i = r.list[r.at]; if (i === undefined || r.done) return;
+  const notes = bag<Record<string, string>>('notes', () => ({}));
+  if ((notes['i' + i] ?? '') !== r.notes) { notes['i' + i] = r.notes; save(); }
+}
+const ticketRun = (sc: number, home: ScreenId, mission: string | null): TicketRun =>
+  ({ kind: 'ticket', home, done: false, day: today(), sc, step: 0, score: 0, order: shuffle(SCEN[sc]?.steps[0]?.c.map((_, k) => k) ?? []), pick: null, marks: [], mission, pct: 0 });
+const ivRun = (list: number[], title: string, home: ScreenId, mission: string | null): IvRun | string =>
+  (list.length ? { kind: 'iv', home, done: false, day: today(), list, at: 0, revealed: false, checked: [], rated: null, mission, title, timer: null, ratings: [], notes: ivNotesFor(list[0]!) } : 'No questions here yet.');
+
 /* ---------- the hook ---------- */
 export function useDrills() {
   const [run, setRun] = useState<Run | null>(null);
   const [note, setNote] = useState('');
-  const set = (r: Run | null) => { setRun(r); setNote(''); };
-  /** start something; a string back means it could not start, and says why */
-  const begin = useCallback((r: Run | string): boolean => { if (typeof r === 'string') { setNote(r); showToast(r); return false; } set(r); return true; }, []);
-  const patch = <T extends Run>(f: (r: T) => T) => setRun(r => (r ? f(r as T) : r));
+  /* THE LIVE RUN. Every op reads it from this ref and records through the engine ONCE, in the event itself, then hands
+     React the new state. Never inside a setState updater: React may call an updater twice (StrictMode in dev, or a
+     re-render it throws away), and each call would add the XP, the mistake and the practice score again. The ref is
+     written at the same moment, so two quick presses before a re-render still see each other. */
+  const live = useRef<Run | null>(null);
+  const commit = useCallback((r: Run | null) => { live.current = r; setRun(r); }, []);
+  const set = useCallback((r: Run | null) => { commit(r); setNote(''); }, [commit]);
+  /** start something; a string back means it could not start, and says why. An exam in progress is never dropped by
+      starting something else: you finish it or end it yourself (exam.js asks before leaving one). */
+  const begin = useCallback((r: Run | string): boolean => {
+    const cur = live.current;
+    if (typeof r !== 'string' && cur?.kind === 'exam' && !cur.report) r = `Your ${cur.cert.code} practice exam is still running on Job prep: submit it first.`;
+    if (typeof r === 'string') { setNote(r); showToast(r); return false; }
+    set(r); return true;
+  }, [set]);
+  const patch = <T extends Run>(f: (r: T) => T) => { const r = live.current; if (!r) return; const next = f(r as T); if (next !== r) commit(next); };
+  /* the exam's clock runs here, where it is always mounted, so time runs out on any screen (exam.js submits it) */
+  const examEnd = run?.kind === 'exam' && !run.report ? run.start + run.secs * 1000 : null;
+  useEffect(() => {
+    if (examEnd === null) return;
+    const t = setTimeout(() => {
+      const r = live.current;
+      if (r?.kind === 'exam' && !r.report) commit({ ...r, report: recordExam(r), confirm: false });
+    }, Math.max(0, examEnd - Date.now()));
+    return () => clearTimeout(t);
+  }, [examEnd, commit]);
 
   const start = useMemo(() => ({
     mix: (home: ScreenId) => begin(makeSet({ set: 'mix' }, home)),
+    /** a lesson's own practice: six exercises on its skill */
+    skill: (id: string, home: ScreenId) => begin(makeSet({ set: 'skill', id }, home)),
     term: (lv: number, sk: string | null) => begin(makeSet({ set: 'term', lv, sk }, 'handson')),
     sql: (lv: number, sk: string | null) => begin(makeSet({ set: 'sql', lv, sk }, 'handson')),
-    ticket: (sc: number, home: ScreenId, mission: string | null = null) =>
-      begin({ kind: 'ticket', home, done: false, sc, step: 0, score: 0, order: shuffle(SCEN[sc]?.steps[0]?.c.map((_, k) => k) ?? []), pick: null, marks: [], mission, pct: 0 }),
-    iv: (list: number[], title: string, home: ScreenId, mission: string | null = null) =>
-      begin(list.length ? { kind: 'iv', home, done: false, list, at: 0, revealed: false, checked: [], rated: null, mission, title, timer: null, ratings: [] } : 'No questions here yet.'),
+    ticket: (sc: number, home: ScreenId, mission: string | null = null) => begin(ticketRun(sc, home, mission)),
+    iv: (list: number[], title: string, home: ScreenId, mission: string | null = null) => begin(ivRun(list, title, home, mission)),
     /** today's Apply rep (engine.applyRep): a ticket in the main skill's area, or an interview question */
     apply: (home: ScreenId) => {
       const plan = engine.todaySteps().plan, rep = plan.apply ?? engine.applyRep(plan.ids[0] ?? '');
-      return rep.kind === 'ticket' ? begin({ kind: 'ticket', home, done: false, sc: rep.i, step: 0, score: 0, order: shuffle(SCEN[rep.i]?.steps[0]?.c.map((_, k) => k) ?? []), pick: null, marks: [], mission: 'apply', pct: 0 })
-        : begin({ kind: 'iv', home, done: false, list: [rep.i], at: 0, revealed: false, checked: [], rated: null, mission: 'apply', title: 'Apply: interview rep', timer: null, ratings: [] });
+      return begin(rep.kind === 'ticket' ? ticketRun(rep.i, home, 'apply') : ivRun([rep.i], 'Apply: interview rep', home, 'apply'));
     },
     exam: (certId: string, n: number) => {
       const cert = CERTS.find(c => c.id === certId); if (!cert) return begin('That exam is not in the content.');
@@ -231,7 +279,7 @@ export function useDrills() {
       return { ...r, w: { ...r.w, answered: true, ok, settled: true } };
     }),
     /** after a right answer on a skill question: was it sure, or a guess? Guesses barely raise the practice score. */
-    sure: (isSure: boolean) => { const r = run as SetRun; const ex = r.entries[r.i]?.ex; if (ex?.kind === 'quiz' && ex.sid && r.w.ok) engine.recordSkill(ex.sid, true, isSure); setOps.next(); },
+    sure: (isSure: boolean) => { const r = live.current; if (r?.kind !== 'set') return; const ex = r.entries[r.i]?.ex; if (ex?.kind === 'quiz' && ex.sid && r.w.ok) engine.recordSkill(ex.sid, true, isSure); setOps.next(); },
     draft: (v: string) => patch<SetRun>(r => ({ ...r, w: { ...r.w, draft: v } })),
     /** a typed command (termStep's Enter handler) */
     command: (v: string) => patch<SetRun>(r => {
@@ -285,7 +333,7 @@ export function useDrills() {
         : { ...r, w: { ...r.w, hinted: true, shown: true, out: { tone: 'warn', text: `Answer: ${ex.t[3]} · Type it in yourself to lock it in (no XP).` } } };
     }),
     /** skip: counted as a miss for the skill, and noted in the journal (termStep / sqlStep, Skip) */
-    skip: () => { const r = run as SetRun, ex = r.entries[r.i]?.ex;
+    skip: () => { const r = live.current; if (r?.kind !== 'set') return; const ex = r.entries[r.i]?.ex;
       if (ex && ex.kind !== 'quiz' && !r.w.settled) { if (ex.sid) engine.recordSkill(ex.sid, false); noteOf(ex, ex.kind === 'term' ? r.w.last : r.w.draft.trim()); }
       setOps.next(); },
     next: () => patch<SetRun>(r => {
@@ -296,7 +344,7 @@ export function useDrills() {
       const results = [...r.results, o], i = r.i + 1;
       return { ...r, results, i, w: fresh(), done: i >= r.entries.length };
     }),
-    again: () => { const r = run as SetRun; begin(makeSet(r.spec, r.home)); },
+    again: () => { const r = live.current; if (r?.kind === 'set') begin(makeSet(r.spec, r.home)); },
   };
 
   /* ---- a ticket (app.js, ticketStep / ticketEnd) ---- */
@@ -313,26 +361,31 @@ export function useDrills() {
       const pct = Math.round(r.score / (sc.steps.length * 10) * 100), best = bag<Record<string, number>>('tickets', () => ({}));
       best[sc.id] = Math.max(best[sc.id] ?? 0, pct);
       engine.addXP(Math.round(pct / 4), 'Ticket closed');
-      if (r.mission) engine.completeMission(r.mission);
+      if (r.mission && r.day === today()) engine.completeMission(r.mission);
       return { ...r, done: true, pct, step };
     }),
-    again: (sc: number) => { const r = run as TicketRun; start.ticket(sc, r.home); },
+    again: (sc: number) => { const r = live.current; if (r?.kind === 'ticket') start.ticket(sc, r.home); },
   };
 
   /* ---- interview reps (app.js, startIV) ---- */
   const ivOps = {
-    notes: (v: string) => { const r = run as IvRun, i = r.list[r.at]; if (i === undefined) return; bag<Record<string, string>>('notes', () => ({}))['i' + i] = v; save(); setRun({ ...r }); },
+    /** typing: kept in the run only; written to the saved notes once, when the answer is revealed or you move on */
+    notes: (v: string) => patch<IvRun>(r => ({ ...r, notes: v })),
     timer: () => patch<IvRun>(r => ({ ...r, timer: r.timer === null ? Date.now() + IV_SECS * 1000 : null })),
-    reveal: () => patch<IvRun>(r => ({ ...r, revealed: true, timer: null })),
+    reveal: () => patch<IvRun>(r => { keepNotes(r); return { ...r, revealed: true, timer: null }; }),
     check: (k: number) => patch<IvRun>(r => { const c = [...r.checked]; c[k] = !c[k]; return { ...r, checked: c }; }),
     rate: (n: number) => patch<IvRun>(r => {
       const i = r.list[r.at]; if (i === undefined || !r.revealed || r.rated !== null || n < 1 || n > 3) return r;
       const iv = bag<Record<string, number>>('iv', () => ({})); iv['i' + i] = Math.max(iv['i' + i] ?? 0, n);
       engine.addXP(XP_IV[n] ?? 0, 'Interview rep');
-      if (r.mission && r.at === 0) engine.completeMission(r.mission);
+      if (r.mission && r.at === 0 && r.day === today()) engine.completeMission(r.mission);
       return { ...r, rated: n, ratings: [...r.ratings, n] };
     }),
-    next: () => patch<IvRun>(r => (r.at + 1 < r.list.length ? { ...r, at: r.at + 1, revealed: false, checked: [], rated: null, timer: null } : { ...r, done: true })),
+    next: () => patch<IvRun>(r => {
+      keepNotes(r);
+      const at = r.at + 1, i = r.list[at];
+      return i !== undefined ? { ...r, at, revealed: false, checked: [], rated: null, timer: null, notes: ivNotesFor(i) } : { ...r, done: true };
+    }),
   };
 
   /* ---- a practice exam (exam.js) ---- */
@@ -374,11 +427,12 @@ export function useDrills() {
   };
 
   return {
-    run, note, setNote, start, end: () => set(null), set: setOps, ticket: ticketOps, iv: ivOps, exam: examOps, pbq: pbqOps,
+    run, note, setNote, start,
+    /** leave the run: what was recorded stays recorded and typed interview notes are saved; an unsubmitted exam records nothing */
+    end: () => { const r = live.current; if (r?.kind === 'iv') keepNotes(r); set(null); }, set: setOps, ticket: ticketOps, iv: ivOps, exam: examOps, pbq: pbqOps,
     /** the notes saved for interview question i (S.notes, the vanilla key) */
-    ivNotes: (i: number) => bag<Record<string, string>>('notes', () => ({}))['i' + i] ?? '',
     /** the same interview reps again, as plain practice (no mission) */
-    ivAgain: () => { const r = run as IvRun; start.iv(r.list, r.title, r.home); },
+    ivAgain: () => { const r = live.current; if (r?.kind === 'iv') start.iv(r.list, r.title, r.home); },
     /** what this practice exam covers, in the content's own words (exam.js coverageLine) */
     coverage: (cert: LegacyCert) => engine.coverageLine(cert),
   };

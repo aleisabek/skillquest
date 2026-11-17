@@ -159,7 +159,7 @@ function Recall({ guide, lesson }: { guide: Guide; lesson: Lesson }) {
 }
 
 /* What the pages after the last section say: what was recorded, the lab that practices this lesson, and what is not built yet. */
-function WhatNext({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void }) {
+function WhatNext({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void }) {
   const { lab, locked, readToday } = guide;
   return (
     <>
@@ -178,10 +178,13 @@ function WhatNext({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; onLa
           <button className="sq-btn sq-ls-go" onClick={() => onLab(lab.id)}>Open in Hands-on →</button>
         </div>
       )}
-      <div className="sq-note">
-        <span className="sq-label">Practice · not connected in this preview</span>
-        <span>Six fresh problems on {lesson.name} follow a lesson in the current app. Here they arrive with generated questions in Study.</span>
-      </div>
+      {!locked && (
+        <div className="sq-note">
+          <span className="sq-label">Practice · six fresh problems</span>
+          <span>Problems on {lesson.name}, made new each time. Today’s Practice step mixes them with your other skills.</span>
+          <button className="sq-btn sq-ls-go" data-practice-lesson={lesson.id} onClick={() => onPractice(lesson.id)}>Practice {lesson.name} →</button>
+        </div>
+      )}
     </>
   );
 }
@@ -202,7 +205,7 @@ function Connection({ name, why, onOpen }: { name: string; why: string; onOpen: 
   );
 }
 
-function Section({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void }) {
+function Section({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void }) {
   switch (guide.kind) {
     case 'why': return <Rich html={lesson.why} />;
     case 'idea': return <Rich html={lesson.idea} />;
@@ -242,13 +245,13 @@ function Section({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; onLab
         ) : <button className="sq-answer" data-state="hidden" onClick={guide.main}>Say it first, then compare with a model answer</button>}
       </>
     );
-    case 'next': return <WhatNext guide={guide} lesson={lesson} onLab={onLab} />;
+    case 'next': return <WhatNext guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} />;
     case 'recall': case 'watch': return null;   // these two have their own layout (below)
   }
 }
 
 /* ---------- the lesson pane ---------- */
-function LessonPane({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void }) {
+function LessonPane({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void }) {
   const { prefs } = useTheme();
   const { kind, page, pages, sub, parts } = guide;
   const read = guide.readOn(lesson.id);
@@ -283,7 +286,7 @@ function LessonPane({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; on
             : kind === 'recall' ? <Recall guide={guide} lesson={lesson} />
               : (
                 <Paged key={`${lesson.id}:${kind}`} sub={sub} onParts={guide.setParts} k={`${lesson.id}:${kind}:${guide.spotShown}:${guide.sayShown}:${prefs.textSize}`}>
-                  <Section guide={guide} lesson={lesson} onLab={onLab} />
+                  <Section guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} />
                 </Paged>
               )}
         </div>
@@ -293,7 +296,7 @@ function LessonPane({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; on
 }
 
 /** The stage: one wide card. The list and the lesson sit side by side when the card is wide, one at a time when it is not. */
-export function GuideStage({ guide, onLab }: { guide: Guide; onLab: (id: string) => void }) {
+export function GuideStage({ guide, onLab, onPractice }: { guide: Guide; onLab: (id: string) => void; onPractice: (id: string) => void }) {
   const { lesson } = guide;
   return (
     // data-enter is set once, here: the card rises when the screen is opened (spec section 14.5)
@@ -310,7 +313,7 @@ export function GuideStage({ guide, onLab }: { guide: Guide; onLab: (id: string)
       </header>
       <div className="sq-wb">
         <LessonList guide={guide} />
-        {lesson && <LessonPane guide={guide} lesson={lesson} onLab={onLab} />}
+        {lesson && <LessonPane guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} />}
       </div>
     </section>
   );

@@ -91,7 +91,10 @@ export default function App() {
       /* a drill: the keys press the controls that show them (a keycap on an option, H and Enter in the dock), so a
          key does exactly what that click does, and nothing when it is disabled */
       if (drill) {
-        if ((k === 'enter' || k === ' ') && el?.closest('button, summary')) return;           // let the focused control act
+        /* Enter on an option card that kept focus after a mouse pick means "go on", never "pick this slot again": the
+           exam moves to the next question under a focused option, and Enter would answer it for you */
+        const onOpt = !!el?.closest('.sq-drill .sq-opt');
+        if ((k === 'enter' || k === ' ') && el?.closest('button, summary') && !(onOpt && k === 'enter')) return;   // let the focused control act
         const press = (sel: string, key: string) => { const b = document.querySelector<HTMLButtonElement>(sel); if (b && !b.disabled) { pressKey(key); b.click(); } };
         if (k >= '1' && k <= '9') press(`.sq-drill .sq-opt[data-key="${k}"]`, k);
         else if (k === 'h') press('.sq-dock [data-key="h"]', 'h');
@@ -181,7 +184,7 @@ export default function App() {
         : studying ? <StudyStage session={session} evidence={evidence} />
         : consoleKind ? <ConsoleStage kind={consoleKind} drills={drills} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} />
         : onLabs ? <HandsOnStage bench={bench} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} />
-        : onGuide ? <GuideStage guide={guide} onLab={openLab} /> : onToday ? <TodayStage today={today} actions={actions} />
+        : onGuide ? <GuideStage guide={guide} onLab={openLab} onPractice={id => drills.start.skill(id, 'guide')} /> : onToday ? <TodayStage today={today} actions={actions} />
           : onReview ? <ReviewStage review={review} />
           : <JobPrepStage jobprep={jobs} onStudy={studyTrack} list={jobList} onList={setJobList} practice={<PracticeList drills={drills} />} />}
       evidencePanel={studying ? <Evidence session={session} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}

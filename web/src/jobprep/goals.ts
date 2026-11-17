@@ -2,7 +2,8 @@
    RETAINED RIGHT NOW. Two sources:
      the path goals   the same three goals as the vanilla Job practice list (app.js, JOBS: "Path goal" and "Future goal"
                       entries), track items only. app.js is never loaded here, so the list is restated below; keep it in
-                      step with app.js. Tickets, terminal, SQL and interview reps are not in this preview.
+                      step with app.js. Tickets, interview reps and exams are practiced from Job prep's Practice list
+                      and terminal and SQL on Hands-on (drill/); they do not move these numbers, as in app.js.
      the exam         CERTS in ../../src/exam.js (domains, weights, which fixed questions sit in each), and its own
                       examCoverage() for what a practice set can and cannot measure.
 

@@ -1,0 +1,79 @@
+# Autonomous decisions (overnight pass, 2026-11-17)
+
+Every judgment call made without asking, with how to undo it. Newest at the bottom.
+
+## 1. Reviews before practice? (`reviewsFirst` in `web/src/today/loop.ts`)
+- **What came up:** Next up could send you to overdue reviews before today's practice, or keep the vanilla order.
+- **Chose:** the vanilla order (lesson → practice → apply → reviews), so both apps behave the same. `reviewsFirst()`
+  returns `false` and is marked `TODO(Alei)`: it is your policy to set.
+- **Files:** `web/src/today/loop.ts`.
+- **Tweak:** make `reviewsFirst(due, cap)` return e.g. `due >= cap`. Nothing else needs to change.
+
+## 2. Today's tiles: what gives way first (`useDashFit` in `web/src/today/Today.tsx`)
+- **What came up:** at the larger text size Today's tiles did not fit and the grid scrolled.
+- **Chose:** a measured drop-out ladder instead of fixed breakpoints. Order: the optional lab → the exam countdown →
+  streak, reviews and weakest tracks → small print → the steps' second lines. The loop never goes.
+- **Files:** `web/src/today/Today.tsx` (`data-priority`), `web/src/styles/shell.css` (`.sq-dash[data-drop]`).
+- **Tweak:** change a tile's `data-priority` (4 goes first, 2 last). `check:layout` fails if the tiles ever scroll.
+
+## 3. Where drills live
+- **Chose:** Today's Practice and Apply run on Today's card; Terminal and SQL on Hands-on (a Labs / Terminal / SQL
+  switch in the card header); exams, PBQs, interview reps and tickets under a Goals / Practice switch on Job prep.
+  A run replaces its screen's card until you end it, and survives visiting another screen.
+- **Files:** `web/src/drill/*`, `web/src/App.tsx`, `web/src/handson/HandsOn.tsx`, `web/src/jobprep/JobPrep.tsx`.
+- **Tweak:** the menus are in `web/src/drill/Menus.tsx`.
+
+## 4. Phone-width docks
+- **What came up:** at 360px with the larger text, "Next up" clipped out of its button (this was already the case
+  before tonight).
+- **Chose:** on a dock narrower than 30rem the keycaps are hidden (a phone has no keyboard) and a long label wraps
+  to two lines instead of clipping.
+- **Files:** `web/src/styles/shell.css` (`@container sq-dock (max-width: 30rem)`).
+
+## 5. Phone-width Hands-on header
+- **What came up:** the new Labs / Terminal / SQL switch clipped the card header at 360 and 390px.
+- **Chose:** on a card narrower than 27rem the back button shows only "‹" (it keeps its label for screen readers),
+  the switch tightens, and the breadcrumb gives up its room.
+- **Files:** `web/src/handson/HandsOn.tsx`, `web/src/styles/shell.css`.
+
+## 7. Code review findings (the `code-review` skill, medium, on `ae83c65..HEAD`)
+- **Recording inside React updaters (fixed).** Every drill recorded XP, mistakes and practice scores inside a
+  `setState` updater, which React may run twice (it does under StrictMode in dev). Now each op reads the live run from
+  a ref, records once, then sets state. File: `web/src/drill/drills.ts` (`patch`, `commit`, `live`).
+- **Enter on a focused exam option (fixed).** After a mouse pick the option kept focus, and Enter picked the same slot
+  on the next question. Enter on an option now presses the dock's main button. File: `web/src/App.tsx`.
+- **Starting a drill during an exam (decided).** Options were: drop the exam silently (the bug), submit it as it
+  stood, or refuse. Chose to refuse with a toast ("submit it first"): submitting for you would record unanswered
+  questions as mistakes you never made. Tweak: `begin` in `drills.ts`.
+- **Exam clock off-screen (fixed).** The timeout now lives in the always-mounted hook, so time runs out on any screen.
+- **Apply after midnight (fixed).** Ticket and interview runs keep the day they started; the Apply step is ticked only
+  for that day, as mixed sets already did.
+- **Interview notes (fixed).** They were saved to storage on every keystroke; now kept in the run and saved when you
+  reveal the answer, move on or end.
+- **`start.apply` duplicated the run builders (fixed):** `ticketRun` / `ivRun` are shared.
+- **`reviewsFirst` always false (kept on purpose):** it is your `TODO(Alei)` policy (decision 1).
+- **Eight copies of `pad` (not changed):** an existing pattern in every screen file; a shared helper is a later tidy-up.
+
+## 8. Security review (the `security-review` skill)
+- No findings at confidence 8 or higher. Traced: the only HTML sink is `<Rich>`, fed only by build-time content;
+  journal answers, typed commands, queries, query results, notes and PBQ answers render as text; the React app has no
+  backup import, so nothing bypasses `sanitizeBackup`; `new Function` only runs the repo's own files.
+- Note kept from it: a `web/dist` built on a machine that has the git-ignored `src/private.js` includes it (as the
+  vanilla build does). Do not publish that file.
+
+## 9. Interleaving review (the `learning-framework:interleaving` skill)
+- The mixed set follows the research (lesson first, then mixed; the summary warns that mixed sets feel harder).
+- One recommendation, NOT applied: interleaving helps most when mixed items must be told apart. Choosing the "older
+  skills" from the same domain as today's lessons (ports next to protocols) would help more than any older skill.
+  That choice is `mixOlder` in `src/engine.js`, which decision 1 says needs your say-so. Logged in the roadmap.
+
+## 10. The Guide's lesson practice (wired, not removed)
+- **What came up:** the Guide still said "Practice · not connected in this preview".
+- **Chose:** a real button, "Practice <lesson> →", that starts six fresh problems on that lesson's skill on the Guide's
+  card, exactly like the vanilla lesson button (`startSkill(s, 6, null)`: no plan mission). Not shown for a locked
+  lesson. Files: `web/src/guide/Guide.tsx`, `web/src/drill/drills.ts` (`start.skill`), `web/src/App.tsx`.
+
+## 6. Layout checks, one size per run
+- **What came up:** one run over all five sizes outlived the 10-minute command limit and left 14 headless browsers.
+- **Chose:** one size per run (`node scripts/check-layout.mjs 360`, then 390, 768, 1280, 1366), and only processes
+  whose command line says `--headless` were stopped. Your own browser windows were never touched.
