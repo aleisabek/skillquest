@@ -1,8 +1,10 @@
 import { useRef } from 'react';
 import type { DomainTag, Flashcard, Html, StudyItem } from '../data/model';
 import { plain } from '../data/model';
+import { cardFacts, quizFacts } from '../engine/engine';
 import { useEnter, useFlip } from '../motion/hooks';
 import { Icon } from '../shell/AppShell';
+import { STORAGE_KEY, useProgress } from '../state/store';
 import { useTheme } from '../theme/ThemeProvider';
 import type { EvidenceMode } from './evidenceMode';
 import { useFit } from './fit';
@@ -113,14 +115,28 @@ function Summary({ session }: { session: Session }) {
         <div data-tone="warn"><b>{session.assisted}</b><span className="sq-label">◐ with a hint</span></div>
         <div data-tone="bad"><b>{session.wrong}</b><span className="sq-label">✕ missed</span></div>
       </div>
-      <p className="sq-secondary m-0 text-[.72em] text-muted">This preview doesn't record progress. Your real progress stays in the current app.</p>
+      <p className="sq-secondary m-0 text-[.72em] text-muted">
+        Recorded in this app's own save (<span className="font-mono">{STORAGE_KEY}</span>). A right answer after a hint is practice only. The current app's progress is not touched.
+      </p>
     </div>
   );
 }
 
+/* THE SAVED STATE of the item, as a pill: a card's box and when it is due next, a question's place in the 30-day rule
+   (new, learning, retained, fading, missed). It is read from the saved progress, so it changes when an answer is
+   recorded. A glyph carries the tone as well as the color, and a fading item breathes three times when it appears. */
+function DecayBadge({ item }: { item: StudyItem }) {
+  useProgress();
+  const f = item.kind === 'card' ? cardFacts(item.id) : quizFacts(item.id);
+  return (
+    <span className={`sq-pill${f.fading ? ' sq-m-cool' : ''}`} data-decay data-priority="2" data-tone={f.tone} title={`Saved: ${f.history}. ${f.decay}`}>
+      {f.tone === 'warn' ? '◐' : f.tone === 'ok' ? '●' : '○'} {f.state}
+    </span>
+  );
+}
+
 /* THE HEADER BAR OF THE CARD: mode badge, domain badge, breadcrumb (track › level › topic), then pills.
-   The run pill is this session's own count. Saved mastery and decay are not connected in this preview, so no pill
-   claims them; the engine adapter adds that pill (DecayBadge) in the same place. */
+   The run pill is this session's own count; the DecayBadge beside it is what is saved about the item. */
 function Head({ session }: { session: Session }) {
   const { state: s, item } = session;
   if (!item) {
@@ -142,9 +158,10 @@ function Head({ session }: { session: Session }) {
         <span>{item.track.name}</span><i aria-hidden="true">›</i><span>L{item.level}</span>
         {topic && <><i aria-hidden="true">›</i><span>{topic}</span></>}
       </span>
-      <span className="sq-pill" data-priority="2" data-tone={session.run >= 2 ? 'ok' : undefined} title="Right answers in a row in this session, without a hint. Not recorded.">
+      <span className="sq-pill" data-priority="3" data-tone={session.run >= 2 ? 'ok' : undefined} title="Right answers in a row in this session, without a hint. A count for this session only.">
         ▲ run <b>{session.run}</b>
       </span>
+      <DecayBadge item={item} />
       {/* the word is dropped on a narrow card (the mode badge already says it); the ↺ of a second try never is */}
       <span className="sq-pill" data-tone={retry ? 'warn' : undefined}>
         {retry && '↺'}<span className="sq-pillword">{retry ? '2nd try' : item.kind === 'card' ? 'card' : 'question'}</span><b>{s.i + 1}/{s.items.length}</b>

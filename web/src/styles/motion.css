@@ -75,7 +75,8 @@
 .sq-opt[data-state="right"] { animation: sq-settle var(--sq-dur-3) var(--sq-ease-spring); }
 .sq-opt[data-state="wrong"] { animation: sq-shake var(--sq-dur-3) var(--sq-ease-shake); }
 
-/* lab status: UNVERIFIED (dashed, hollow mark) locks in as VERIFIED (solid, filled mark, one spring and one pulse) */
+/* lab status: UNVERIFIED (dashed, hollow mark) -> VERIFYING (the working state: solid, accent, a part-filled mark;
+   it lasts one status lock-in and does not loop) -> VERIFIED (solid, filled mark, one spring and one pulse) */
 .sq-verify {
   position: relative; display: inline-flex; align-items: center; gap: .5em; padding: .3em .75em .3em .35em;
   font: 700 .68rem/1 var(--sq-font-mono); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap;
@@ -87,6 +88,8 @@
   animation: sq-lock var(--sq-dur-4) var(--sq-ease-spring);
 }
 .sq-verify[data-state="verified"] .sq-mark { color: var(--sq-inset); background: var(--sq-ok); border-color: var(--sq-ok); }
+.sq-verify[data-state="verifying"] { color: var(--sq-accent); background: var(--sq-accent-soft); border: 1px solid var(--sq-accent); }
+.sq-verify[data-state="verifying"] .sq-mark { color: var(--sq-accent); border-color: var(--sq-accent); }
 
 /* decay: a fading item breathes three times when it appears, then is still. Put it on a pill; --tone picks the color. */
 .sq-m-cool { position: relative; }

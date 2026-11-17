@@ -1,11 +1,13 @@
 /* One study session: a queue of flashcards and questions, and where you are in it.
-   This slice keeps the session in memory only. It records NO progress: spaced repetition, XP, the mistake journal and
-   the streak belong to the vanilla engine and are wired in by the engine adapter (DESIGN_AND_BUILD_SPEC.md, phase 2). */
-import { useCallback, useMemo, useReducer } from 'react';
-import { buildQueue, type StudyItem } from '../data/model';
+   The queue and the position are session state (a reducer, in memory). Every rating and every answer is ALSO
+   recorded in the saved progress, through the engine (state/record.ts): scheduling, the mistake journal, XP, reviews.
+   The reducer stays pure; the recording happens in `dispatch` below, once per queue position. */
+import { useCallback, useMemo, useReducer, useRef } from 'react';
+import type { StudyItem } from '../data/model';
+import { buildQueue, recordCard, recordQuiz, type Outcome, type Result } from '../state/record';
 
 /** assisted = right, but after a hint: shown apart, because a hinted answer is not independent evidence */
-export type Result = 'right' | 'assisted' | 'wrong';
+export type { Result };
 
 export interface SessionState {
   items: StudyItem[];
@@ -68,8 +70,27 @@ function reduce(s: SessionState, a: Action): SessionState {
 }
 
 export function useSession(trackId: string) {
-  const [state, dispatch] = useReducer(reduce, trackId, id => start(buildQueue(id)));
-  const restart = useCallback((id: string) => dispatch({ type: 'reset', items: buildQueue(id) }), []);
+  const [state, send] = useReducer(reduce, trackId, id => start(buildQueue(id)));
+  /* RECORDING. An answer or a rating is written to the saved progress here, in the event that caused it, and then the
+     reducer moves the session on. `saved` remembers what was recorded at each queue position, so a position is never
+     recorded twice (a key held down, a double click) and the card can say whether it counted or was practice only. */
+  const live = useRef(state);
+  live.current = state;
+  const saved = useRef<(Outcome | undefined)[]>([]);
+  const dispatch = useCallback((a: Action) => {
+    const s = live.current, item = s.items[s.i];
+    if (a.type === 'reset') saved.current = [];
+    else if (item && s.revealed === (a.type === 'rate') && saved.current[s.i] === undefined) {
+      if (a.type === 'rate' && item.kind === 'card') {
+        saved.current[s.i] = recordCard(item, a.good ? (s.hinted ? 'assisted' : 'right') : 'wrong', s.i >= s.first);
+      } else if (a.type === 'answer' && item.kind === 'quiz' && s.picked !== null) {
+        const picked = item.options[s.picked];
+        saved.current[s.i] = recordQuiz(item, picked?.right ? (s.hinted ? 'assisted' : 'right') : 'wrong', picked);
+      }
+    }
+    send(a);
+  }, []);
+  const restart = useCallback((id: string) => dispatch({ type: 'reset', items: buildQueue(id) }), [dispatch]);
   const derived = useMemo(() => {
     const count = (r: Result) => state.results.filter(x => x === r).length;
     // run = unaided right answers in a row, counted back from the latest result (a hint or a miss ends it)
@@ -77,6 +98,8 @@ export function useSession(trackId: string) {
     for (let n = state.results.length - 1; n >= 0 && state.results[n] === 'right'; n--) run++;
     return { item: state.items[state.i], done: state.i >= state.items.length, right: count('right'), assisted: count('assisted'), wrong: count('wrong'), run };
   }, [state]);
-  return { state, dispatch, restart, ...derived };
+  /** what was written to the saved progress at queue position `i`: 'recorded', 'practice' (nothing changed), or undefined (not yet) */
+  const outcome = (i: number): Outcome | undefined => saved.current[i];
+  return { state, dispatch, restart, outcome, ...derived };
 }
 export type Session = ReturnType<typeof useSession>;

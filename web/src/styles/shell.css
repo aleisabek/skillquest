@@ -30,7 +30,8 @@
 .sq-telemetry { grid-area: telemetry; min-width: 0; }
 .sq-dock { grid-area: dock; min-width: 0; }
 .sq-scrim { display: none; }
-/* evidence: a sheet over the bottom of the stage by default (classic layout, and every narrow screen) */
+/* evidence: under 900px it is a sheet over the bottom of the stage (both layouts). From 900px it is a column of its
+   own beside the stage in BOTH layouts (below), so it never covers the card's answer options when there is room. */
 .sq-evidence {
   grid-area: stage; align-self: end; justify-self: center; z-index: 5;
   width: min(100% - 1rem, var(--sq-card-max)); margin-bottom: .5rem;
@@ -39,12 +40,25 @@
   animation: sq-rise var(--sq-dur-3) var(--sq-ease-out) backwards;
 }
 .sq-shell[data-evidence="auto"] .sq-evidence, .sq-shell[data-evidence="closed"] .sq-evidence { display: none; }
-/* while the sheet is up, the card and its content move to the top of the stage so the sheet covers as little as possible */
-[data-layout="classic"] .sq-shell[data-evidence="open"] .sq-frame { align-self: start; }
-[data-layout="classic"] .sq-shell[data-evidence="open"] .sq-fit { align-content: start; }
+/* while the SHEET is up, the card and its content move to the top of the stage so the sheet covers as little as possible */
+@media (max-width: 899.98px) {
+  .sq-shell[data-evidence="open"] .sq-frame { align-self: start; }
+  .sq-shell[data-evidence="open"] .sq-fit { align-content: start; }
+}
 
 /* classic: one centered column */
 [data-layout="classic"] .sq-shell { width: min(100%, 63rem); margin-inline: auto; }
+/* classic, 900px and wider: the evidence gets a column inside that same centered column, beside the stage. The nav,
+   the telemetry strip and the dock keep the full width, so opening it moves the card (it glides, useFlip) and nothing
+   else: the main button stays exactly where it was. */
+@media (min-width: 900px) {
+  [data-layout="classic"] .sq-shell {
+    grid-template: "nav nav" auto "telemetry telemetry" auto "stage evidence" minmax(0, 1fr) "dock dock" auto / minmax(0, 1fr) minmax(15rem, 19rem);
+  }
+  [data-layout="classic"] .sq-shell[data-evidence="closed"] {
+    grid-template: "nav" auto "telemetry" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr);
+  }
+}
 
 /* watchfloor, 640px and wider: the nav is a rail in its own grid column. The menu button widens it to show full labels,
    and because the rail is a grid track the stage REFLOWS beside it. It can never sit on top of the card. */
@@ -83,16 +97,13 @@
   [data-layout="watchfloor"] .sq-shell[data-evidence="closed"] {
     grid-template: "nav telemetry" auto "nav stage" minmax(0, 1fr) "nav dock" auto / var(--sq-rail) minmax(0, 1fr);
   }
-  [data-layout="watchfloor"] .sq-evidence {
+  /* the column itself, the same in both layouts */
+  .sq-evidence {
     grid-area: evidence; align-self: stretch; justify-self: stretch; width: auto; max-height: none; margin: 0;
     animation: sq-slide-next var(--sq-dur-3) var(--sq-ease-out) backwards;   /* it comes in from its own edge; the card glides aside (useFlip) */
     background: var(--sq-surface-1); box-shadow: var(--sq-shadow);
   }
-  [data-layout="watchfloor"] .sq-shell[data-evidence="auto"] .sq-evidence { display: block; }
-}
-@media (max-width: 899.98px) {
-  [data-layout="watchfloor"] .sq-shell[data-evidence="open"] .sq-frame { align-self: start; }
-  [data-layout="watchfloor"] .sq-shell[data-evidence="open"] .sq-fit { align-content: start; }
+  .sq-shell[data-evidence="auto"] .sq-evidence { display: block; }
 }
 /* watchfloor on a phone: the nav is a drawer from the left edge. The rest of the app is dimmed behind a scrim while it
    is open (tap the scrim, press Esc or choose a screen to close it), so it never looks like it collides with the card. */
@@ -289,6 +300,9 @@
 .sq-pill b { color: var(--sq-text); font-weight: 700; }
 .sq-pill[data-tone="ok"] { color: var(--sq-ok); border-color: color-mix(in srgb, var(--sq-ok) 45%, var(--sq-border)); }
 .sq-pill[data-tone="warn"] { color: var(--sq-warn); border-color: color-mix(in srgb, var(--sq-warn) 45%, var(--sq-border)); }
+/* The saved-state pill (DecayBadge) is priority 2 and the session's run pill priority 3: the run goes first. */
+@container sq-card (max-width: 40rem) { .sq-pill[data-priority="3"] { display: none; } }
+@container sq-card (max-width: 33rem) { .sq-pill[data-priority="2"] { display: none; } }
 /* a narrow card keeps the icons and the numbers and drops the words the mode badge already says */
 @container sq-card (max-width: 27rem) {
   .sq-pill[data-priority="2"], .sq-mode > span, .sq-pillword, .sq-anchor > [data-priority="2"] { display: none; }
@@ -430,6 +444,7 @@
 .sq-note[data-tone="ok"] { border-left-color: var(--sq-ok); } .sq-note[data-tone="bad"] { border-left-color: var(--sq-bad); }
 .sq-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .85rem; padding-top: .75rem; border-top: 1px dashed var(--sq-border); font-size: .75rem; color: var(--sq-text-muted); }
 .sq-facts dd { margin: 0; }
+.sq-facts dd[data-tone="ok"] { color: var(--sq-ok); } .sq-facts dd[data-tone="warn"] { color: var(--sq-warn); }
 
 /* ---------- rich text from the content files ---------- */
 /* a long command or path breaks instead of pushing the card sideways (it only breaks when it would not fit) */
@@ -448,7 +463,82 @@
 .sq-term { margin: 0; padding: .7rem .8rem; border-radius: var(--sq-radius-s); color: var(--sq-term-text); font-size: .76rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: inset 0 2px 6px var(--sq-lo); }
 .sq-term .p { color: var(--sq-term-prompt); } .sq-term .c { color: var(--sq-syn-cmd); font-weight: 600; }
 .sq-term .f { color: var(--sq-syn-flag); } .sq-term .s { color: var(--sq-syn-str); } .sq-term .n { color: var(--sq-syn-num); }
-.sq-term .m { color: var(--sq-syn-cmt); } .sq-term .e { color: var(--sq-term-err); }
+.sq-term .m { color: var(--sq-syn-cmt); } .sq-term .e { color: var(--sq-term-err); } .sq-term .k { color: var(--sq-ok); font-weight: 600; }
+
+/* ---------- Hands-on: the lab workbench (handson/HandsOn.tsx) ---------- */
+/* One wide card, two panes: the list of labs, and the bench for the chosen one (run sheet, hints, completion code).
+   A card under 46rem shows one pane at a time, chosen by data-view on the card; React never asks how wide the card
+   is. The page still never scrolls: the list, the run sheet and the hints each scroll inside their own box. */
+.sq-wb { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(14rem, 21rem) minmax(0, 1fr); font-size: .9375rem; }
+.sq-wb-list, .sq-wb-lab { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: clamp(.6rem, 2.2cqi, 1rem); }
+.sq-wb-list { display: grid; align-content: start; gap: .8rem; border-right: 1px solid var(--sq-border); }
+.sq-wb-lab { display: flex; flex-direction: column; gap: .7rem; }
+.sq-btn.sq-wb-back { display: none; }
+@container sq-card (max-width: 46rem) {
+  .sq-wb { grid-template-columns: minmax(0, 1fr); }
+  .sq-wb-list { border-right: 0; }
+  .sq-frame[data-view="list"] .sq-wb-lab, .sq-frame[data-view="lab"] .sq-wb-list { display: none; }
+  .sq-frame[data-view="lab"] .sq-btn.sq-wb-back { display: inline-flex; }
+}
+/* rows: the option-card recipe, with a state mark where the keycap would be (○ not started, ◐ started, ✓ passed) */
+.sq-rows { display: grid; gap: .4rem; }
+.sq-row { width: 100%; min-height: 3.2em; font-size: .9em; }
+.sq-rowtext { display: grid; gap: .15em; min-width: 0; }
+.sq-rowtext > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sq-rowtext > b { font-weight: 600; }
+.sq-rowtext > span { font-size: .8em; color: var(--sq-text-muted); }
+.sq-row[data-progress="new"] .sq-rowmark { color: var(--sq-text-muted); background: none; border-color: var(--sq-border-strong); }
+.sq-row[data-progress="started"] .sq-rowmark { color: var(--sq-warn); background: none; border-color: var(--sq-warn); }
+.sq-row[data-progress="done"] .sq-rowmark { color: var(--sq-inset); background: var(--sq-ok); border-color: var(--sq-ok); }
+.sq-setup { gap: .45em; font-size: .8rem; }
+.sq-setup code {
+  font-family: var(--sq-font-mono); font-size: .92em; font-variant-ligatures: none; overflow-wrap: anywhere; padding: .4em .55em;
+  color: var(--sq-syn-cmd); background: var(--sq-term-bg); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-s);
+}
+.sq-setup .sq-btn { justify-self: start; }
+/* the bench */
+.sq-wb-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; min-width: 0; }
+.sq-wb-head > .sq-zone { gap: .35em; }
+.sq-wb-head > .sq-verify { flex: none; }
+.sq-wb-title { margin: 0; font: 600 1.2em/1.25 var(--sq-font-display); text-wrap: balance; }
+.sq-wb-goal { flex: none; margin: 0; font-size: .86em; line-height: 1.45; color: var(--sq-text-muted); }
+/* the run sheet takes the room that is left and scrolls inside itself */
+.sq-wb-lab > .sq-term { flex: 1 1 8rem; min-height: 6.5rem; overflow-y: auto; scrollbar-width: thin; }
+.sq-m-lines > [data-still] { animation: none; }   /* lines already on screen stay still; only the newest are revealed */
+/* HINTS, as `sq-lab hint` gives them: one more each time, each giving away more than the one before (the first says
+   where to look, the last is next to the fix). The newest is the one to act on; earlier ones FADE back (muted, no fill). */
+.sq-hints { flex: none; display: grid; gap: .4rem; min-width: 0; }
+.sq-hints > .sq-label b { color: var(--sq-text); }
+.sq-hints ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; max-height: 10.5rem; overflow-y: auto; scrollbar-width: thin; }
+.sq-hints li {
+  display: grid; gap: .25em; padding: .45em .7em .5em .75em; font-size: .86em; line-height: 1.45; overflow-wrap: anywhere;
+  background: var(--sq-warn-soft); border: 1px solid color-mix(in srgb, var(--sq-warn) 45%, var(--sq-border)); border-left: 3px solid var(--sq-warn);
+  border-radius: var(--sq-radius-m);
+}
+.sq-hints li > .sq-label { color: var(--sq-warn); }
+.sq-hints li[data-age="old"] { font-size: .8em; color: var(--sq-text-muted); background: none; border-color: var(--sq-border); border-left-color: var(--sq-border-strong); }
+.sq-hints li[data-age="old"] > .sq-label { color: var(--sq-text-faint); }
+/* the completion code: six characters from `sq-lab check` */
+.sq-codeform { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; padding-top: .7rem; border-top: 1px dashed var(--sq-border); }
+.sq-codeform > label { flex: 1 0 100%; }
+.sq-codeinput {
+  flex: none; width: 9.5em; padding: .5em .7em; font: 700 1.05em/1 var(--sq-font-mono); letter-spacing: .26em; text-transform: uppercase;
+  color: var(--sq-text); background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); box-shadow: inset 0 1px 3px var(--sq-lo);
+}
+.sq-codeinput::placeholder { font-weight: 500; letter-spacing: .04em; text-transform: none; color: var(--sq-text-faint); }
+.sq-codeinput[aria-invalid="true"] { border-color: var(--sq-bad); }
+.sq-codenote { flex: 1 1 12rem; min-width: 0; font-size: .8em; line-height: 1.4; color: var(--sq-text-muted); overflow-wrap: anywhere; }
+.sq-codenote[data-tone="bad"] { color: var(--sq-bad); }
+.sq-wb-lab > .sq-verdict { flex: none; font-size: .9em; }
+
+/* ---------- toast: what the engine has to say (a rank, a lab passed, a save that failed). It never takes a click. ---------- */
+.sq-toast {
+  position: fixed; z-index: 30; top: max(.75rem, env(safe-area-inset-top)); inset-inline: 0; margin-inline: auto;
+  width: fit-content; max-width: min(100vw - 1.5rem, 32rem); padding: .55rem .9rem; pointer-events: none;
+  font-size: .86rem; font-weight: 550; text-align: center; color: var(--sq-text);
+  background: var(--sq-panel); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-3);
+  animation: sq-rise var(--sq-dur-2) var(--sq-ease-out) backwards;
+}
 
 /* ---------- look picker ---------- */
 .sq-popover { inset: 0; margin: auto; width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: 1rem; color: var(--sq-text); background: var(--sq-panel); border-radius: var(--sq-radius-l); box-shadow: var(--sq-elev-3); }

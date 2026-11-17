@@ -4,6 +4,8 @@ Written 2026-11-16 on branch `redesign-fable-5-2`. Audience: the model (or perso
 Revised the same day: composition, depth and card framing (section 5, all of it), and the engine cut (section 9).
 Revised again the same day: the motion system (section 14, new), when the evidence drawer shows (section 5), and the
 recall card's mode badge and anchor strip (section 5.3). **Phase 2 copies motion from section 14; it does not invent any.**
+Revised again the same day: the engine adapter and the store are in (Phase 2 done: Study records progress under
+`skillquest-web-v1`), the Hands-on labs screen is built, and the evidence is a column from 900px in Classic too.
 The working reference is the vertical slice in `web/`. **When this document and the slice disagree, the slice wins;
 fix the document.**
 
@@ -67,11 +69,16 @@ skillquest/
       check-layout.mjs    real-browser check: zero scroll, the focal card, the nav (`npm run check:layout`, after a build)
     src/
       main.tsx  App.tsx
-      legacy/loadLegacy.ts    the ONLY file that touches ../src scripts
-      data/model.ts           typed model + adapters (Html brand, Track, Flashcard, Question, buildQueue)
+      legacy/loadLegacy.ts    the ONLY file that touches ../src scripts: content, generators and the engine, loaded verbatim
+      data/model.ts           typed model + adapters (Html brand, Track, Flashcard, Question)
+      engine/engine.ts        the typed facade over the engine, and the saved facts about one item (cardFacts, quizFacts)
+      state/                  store.ts (the saved progress: load, save, toast, useProgress; key `skillquest-web-v1`),
+                              record.ts (how a Study answer is recorded, and the session queue: buildQueue)
       theme/                  themes.ts (registry), ThemeProvider.tsx (engine), ThemeSwitcher.tsx (picker)
-      shell/AppShell.tsx      five regions, nav (rail or drawer + scrim), telemetry, sky, icons
+      shell/                  AppShell.tsx (five regions, nav as rail or drawer + scrim, telemetry, sky, icons), Toast.tsx
       study/                  StudyStage.tsx, Dock.tsx, Evidence.tsx, evidenceMode.ts, useSession.ts, fit.ts
+      handson/                labs.ts (the labs as data, and useLabs: hints, the completion code, verification),
+                              HandsOn.tsx (the workbench: list, bench, dock)
       motion/                 motion.ts (press, flip, ambient), hooks.ts (useEnter, useFlip, useGlide, useAmbient),
                               primitives.tsx (TermLines, VerifyBadge, Dial, FlowLink), MotionSamples.tsx (section 14)
       styles/                 index.css (Tailwind + token mapping), tokens.css, themes.css, shell.css, motion.css
@@ -83,8 +90,8 @@ Add new screens as folders beside `study/` (`today/`, `handson/`, `review/`, `jo
 | Command (run in `web/`) | What it does |
 |---|---|
 | `npm run dev` | Dev server |
-| `npm run build` | `tsc --noEmit`, then `check-tokens`, then Vite. Output: `web/dist/index.html` (one file, about 827 KB) |
-| `npm run check:layout` | Opens the built file in headless Chrome or Edge and walks whole sessions: 7 looks x 2 layouts x 2 text sizes x 5 screen sizes (about 5,200 study steps, about 4 minutes). It also opens the nav in every combination, and each not-built screen with its motion sample (700 more steps). Every step is measured at rest; section 14.7 lists the motion rules it holds. It reports study steps and sample steps apart, so the last-resort percentage stays comparable (1.7% at 360x640, unchanged by the anchor strip). |
+| `npm run build` | `tsc --noEmit`, then `check-tokens`, then Vite. Output: `web/dist/index.html` (one file, about 1.5 MB now that the engine and every script in `../src` except `app.js` are loaded) |
+| `npm run check:layout` | Opens the built file in headless Chrome or Edge and walks whole sessions: 7 looks x 2 layouts x 2 text sizes x 5 screen sizes (about 5,200 study steps, about 4 minutes). It also opens the nav in every combination, each not-built screen with its motion sample, and the Hands-on screen for real: in every look and layout one lab is opened, hinted, refused a wrong completion code and passed with the right one (UNVERIFIED, VERIFYING, VERIFIED, and the pass found in the saved progress), so each of the 14 labs is verified once per screen size. Every size starts from an empty save in the check's own browser profile. Every step is measured at rest; section 14.7 lists the motion rules it holds. It reports study steps and sample steps apart, so the last-resort percentage stays comparable (1.7% at 360x640, unchanged by the anchor strip). |
 | `node scripts/check-layout.mjs 360` | The same for one size only (any part of the size's name), for quick runs while working |
 
 The root `npm test` and `npm run build` are untouched and must keep passing.
@@ -196,7 +203,7 @@ only displayed behind the phone drawer). A screen supplies `stage`, and optional
 telemetry stats. `shell.css` places the regions.
 
 ```
-CLASSIC (any width)                      WATCHFLOOR, 900px and wider
+CLASSIC (under 900px)                    WATCHFLOOR, 900px and wider
 ┌──────────────────────────────┐         ┌────┬───────────────────────┬──────────┐
 │ nav: wordmark, tabs, Look    │         │ n  │ ☰ telemetry           │ evidence │
 ├──────────────────────────────┤         │ a  ├───────────────────────┤ (column) │
@@ -210,6 +217,8 @@ CLASSIC (any width)                      WATCHFLOOR, 900px and wider
 │ dock: progress [Why]|[2nd][Main]       WATCHFLOOR, 640 to 899px: the same without the evidence
 └──────────────────────────────┘         column (evidence is a sheet, as in classic).
  centered column, max 63rem              WATCHFLOOR, under 640px: telemetry / stage / dock; the nav
+ CLASSIC, 900px and wider: the evidence is a column too, inside the centered column, beside the stage
+ ("stage evidence" on one grid row; nav, telemetry and dock keep the full width). It never covers the card.
                                          is a drawer over a scrim.
 ```
 
@@ -228,8 +237,9 @@ CLASSIC (any width)                      WATCHFLOOR, 900px and wider
   fails on an overlap.
 - **Telemetry strip:** one line, never wraps. Each stat has a priority; priority 2 is hidden when the strip itself is
   under 50rem. Target content once the engine is connected: daily loop as four segments (learn, practice, apply,
-  reviews), reviews due, streak, exam countdown ("SY0-801 T-23d", from the exam date). In the slice it shows session
-  counts and the label "preview · not recorded".
+  reviews), reviews due, streak, exam countdown ("SY0-801 T-23d", from the exam date). Today it shows the session's
+  counts, then what is saved (reviews due and XP, from the engine); the loop, the streak and the countdown arrive with
+  the Today screen. A save that did not reach storage leads the strip ("Save ⚠ not saved") until it is fixed.
 - **Stage:** a recessed, textured well (5.2) holding one focal card (5.3).
 - **Evidence drawer:** the verdict, the right answer in words, why the pick was wrong, the explanation, then the
   item's history and decay. It is the one region that may scroll inside itself. As a sheet it is as wide as the
@@ -239,7 +249,7 @@ CLASSIC (any width)                      WATCHFLOOR, 900px and wider
   the middle of it. `data-evidence` on the shell is `closed`, `auto` or `open`, and one pure function decides which,
   `evidenceMode()` in `study/evidenceMode.ts`:
 
-  | The learner has... | Mode | Wide Watchfloor (column) | Everywhere else (sheet) |
+  | The learner has... | Mode | 900px and wider, both layouts (column) | Under 900px (sheet) |
   |---|---|---|---|
   | done nothing yet; or the session summary is showing | `closed` | hidden | hidden |
   | pressed Hint, or flipped a recall card | `auto` | **shown** | hidden (a sheet would cover the card) |
@@ -484,7 +494,12 @@ Built in the slice (copy their patterns):
 | `evidenceMode` | `study/evidenceMode.ts` | When the evidence drawer shows (section 5). One pure function. |
 | `useEnter`, `useFlip`, `useGlide`, `useAmbient` | `motion/hooks.ts` | Whole-card entrances, the card's glide, the nav's shared pill, waking the ambient layers (section 14.4). |
 | `press`, `pressKey`, `flip`, `wakeAmbient`, `motionOn` | `motion/motion.ts` | The DOM side of the same. No React. |
-| `TermLines`, `VerifyBadge`, `Dial`, `FlowLink` | `motion/primitives.tsx` | Motion primitives for the screens to come (section 14.5). |
+| `TermLines`, `VerifyBadge`, `Dial`, `FlowLink` | `motion/primitives.tsx` | Motion primitives (section 14.5). `TermLines` takes `from` (a log that grows reveals only its newest lines); `VerifyBadge` takes `state`: `unverified`, `verifying` (the working state), `verified`. |
+| `engine`, `cardFacts`, `quizFacts` | `engine/engine.ts` | The engine's own functions, typed, and what is saved about one item in words (state, history, decay). |
+| `useProgress`, `save`, `showToast` | `state/store.ts` | The one store over the engine's `S` (`useSyncExternalStore`). Key `skillquest-web-v1`; never reads or writes `skillquest-v1`. |
+| `recordCard`, `recordQuiz`, `creditFor`, `buildQueue` | `state/record.ts` | A Study answer as the engine's own sequence of calls; the hinted-answer policy (`creditFor`, Alei's to tune); the queue (due and fading first). |
+| `ToastHost` | `shell/Toast.tsx` | The engine's `toast()` and failed-save warnings, as a status line that never takes a click. |
+| `useLabs`, `HandsOnStage`, `HandsOnDock` | `handson/` | The lab workbench (section 5.6, Labs). |
 | `MotionSample` | `motion/MotionSamples.tsx` | The live samples on the not-built screens. Temporary. |
 
 Classes to reuse as they are (in `styles/shell.css`): `.sq-stage`, `.sq-frame` (+ `data-size="wide"`),
@@ -652,9 +667,11 @@ in the nav, with a sample of each remaining primitive on the not-built screens. 
 
 **Phase 2: engine adapter (approved; the cut is done)**
 - [x] Steps 1 and 2 of "The engine step": `src/engine.js`, guarded by `npm test` and `tests/feature-engine.js`.
-- [ ] Steps 3 and 4: the loader, the typed facade and the store in `web/src/engine/`.
-- [ ] Replace `useSession`'s in-memory results with engine calls; fill the drawer's History and Decay rows; add the
-      saved-state pill (`DecayBadge`) to the card's header bar; the telemetry strip drops "preview · not recorded".
+- [x] Steps 3 and 4: the loader (`legacy/loadLegacy.ts`), the typed facade (`engine/engine.ts`) and the store
+      (`state/store.ts`). Not done yet from step 4: the undo copy (it belongs with Backup, Phase 6).
+- [x] `useSession` records every rating and answer through the engine (`state/record.ts`); the drawer's Saved,
+      History and Decay rows are filled; the saved-state pill (`DecayBadge`) is in the card's header bar; the
+      telemetry strip drops "preview · not recorded".
 
 **Phase 3: Study and Review**
 - [ ] Tracks and Skills lists (master and detail), `MasteryBar`, lock states.
@@ -669,7 +686,11 @@ in the nav, with a sample of each remaining primitive on the not-built screens. 
 **Phase 5: Hands-on and Job prep**
 - [ ] `Console` for Terminal (single tasks and multi-step chains) and SQL (result grading, reason and own result on
       a miss).
-- [ ] Labs: list, install and run lines, completion codes, pilot evidence import and the unresolved-conflict choice.
+- [x] Labs: list, install and run lines, hints, completion codes (`handson/`). Built ahead of the rest of this phase.
+      The detail is a second pane in the same wide card (one pane at a time on a narrow card), not the evidence
+      drawer: the bench needs the room, and the dock keeps one main button for it.
+- [ ] Labs, still to do: pilot evidence import (`pilot.js`) and the unresolved-conflict choice; the sub-screen
+      switch (`.sq-seg`: Terminal / SQL / Labs) once there is a second sub-screen to switch to.
 - [ ] Exams, PBQs, acronyms; interview, tickets, job practice.
 
 **Phase 6: Guide, backup, polish**
@@ -948,8 +969,10 @@ screen's own "something happened" values if `App.tsx` does not already cover the
   rest;
 - fails if the card, an option, a dock button or the evidence drawer still has a `transform` (rules 1 and 2);
 - in Calm, fails if any animation or transition was started at all;
-- holds the evidence drawer to the table in section 5;
-- opens each not-built screen, plays its sample, and holds the card to the zero-scroll rules.
+- holds the evidence drawer to the table in section 5, and fails if the evidence column covers the card;
+- opens each not-built screen, plays its sample, and holds the card to the zero-scroll rules;
+- on the Hands-on screen, fails if the badge shows no working state while a code is checked (Calm has none: there
+  the answer is immediate), or if the badge or a row still has a `transform` once it has locked in.
 
 It cannot see how motion *looks*. Before calling a screen done, watch each entrance once in Watchfloor and one glass
 look, then set Motion to Calm and do it again.

@@ -1,7 +1,7 @@
 /* Motion primitives for the screens still to build (DESIGN_AND_BUILD_SPEC.md, section 14.4). Each is a few lines of
    markup over classes in styles/motion.css: copy the component or just the classes. They replay when they are
    re-mounted (change their `key`), and in Calm they simply show their finished state. */
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 /* Custom properties are allowed in `style` everywhere in the app: style={{ '--i': 3 }}. (React's own type leaves them out.) */
 declare module 'react' {
@@ -10,23 +10,39 @@ declare module 'react' {
 
 /**
  * Terminal output that arrives a line at a time, 20ms apart. Goes in the usual .sq-term well.
- * A line is a React node, so spans with the syntax classes (p c f s n m e) work. Never pass typed or pasted text
+ * A line is a React node, so spans with the syntax classes (p c f s n m e k) work. Never pass typed or pasted text
  * through innerHTML to get here (spec rule 6): as a string child it is rendered as text.
+ *
+ * `from` is for a log that grows: lines before it are already on screen and stay still, and the reveal starts at
+ * that line. Leave it out (0) and the whole block is revealed. `ref` is the well itself, for a caller that keeps a
+ * scrolling log pinned to its newest line.
  */
-export function TermLines({ lines, label }: { lines: readonly ReactNode[]; label?: string }) {
+export function TermLines({ lines, label, from = 0, ref }: { lines: readonly ReactNode[]; label?: string; from?: number; ref?: Ref<HTMLPreElement> }) {
   return (
-    <pre className="sq-term sq-m-lines" aria-label={label}>
-      {lines.map((line, i) => <span key={i} style={{ '--i': i }}>{line}</span>)}
+    <pre ref={ref} className="sq-term sq-m-lines" aria-label={label} tabIndex={0}>
+      {lines.map((line, i) => <span key={i} data-still={i < from || undefined} style={{ '--i': Math.max(0, i - from) }}>{line}</span>)}
     </pre>
   );
 }
 
-/** A lab's status. UNVERIFIED is dashed with a hollow mark; VERIFIED is solid with a tick, and locks in once when it changes. */
-export function VerifyBadge({ verified }: { verified: boolean }) {
+/** UNVERIFIED until the check is accepted; VERIFYING while one is being made (the working state); then VERIFIED. */
+export type VerifyState = 'unverified' | 'verifying' | 'verified';
+const VERIFY: Record<VerifyState, { mark: string; text: string }> = {
+  unverified: { mark: '○', text: 'Unverified' },
+  verifying: { mark: '◔', text: 'Verifying' },
+  verified: { mark: '✓', text: 'Verified' },
+};
+
+/**
+ * A lab's status. UNVERIFIED is dashed with a hollow mark; VERIFYING is solid in the accent with a part-filled mark;
+ * VERIFIED is solid with a tick, and locks in once when it changes. Each state has its own glyph and its own word,
+ * so none of them depends on color. Pass `state`, or just `verified` when there is no working state to show.
+ */
+export function VerifyBadge({ verified = false, state = verified ? 'verified' : 'unverified' }: { verified?: boolean; state?: VerifyState }) {
   return (
-    <span className="sq-verify" data-state={verified ? 'verified' : 'unverified'} role="status">
-      <span className="sq-mark" aria-hidden="true">{verified ? '✓' : '○'}</span>
-      {verified ? 'Verified' : 'Unverified'}
+    <span className="sq-verify" data-state={state} role="status">
+      <span className="sq-mark" aria-hidden="true">{VERIFY[state].mark}</span>
+      {VERIFY[state].text}
     </span>
   );
 }

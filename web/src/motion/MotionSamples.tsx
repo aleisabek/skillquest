@@ -1,10 +1,11 @@
 /* LIVE SAMPLES of the motion primitives, shown on the screens that are not built yet, so each one has been seen
    working in every look before the real screen uses it. They are samples, and say so: nothing here is the learner's
-   data, and no sample shows a number that could be read as a score (spec rule 7). Delete this file when the last
+   data, and no sample shows a number that could be read as a score (spec rule 7). Hands-on has its real screen now
+   (handson/HandsOn.tsx), so its sample (terminal lines and the verify badge) is gone. Delete this file when the last
    placeholder screen is replaced; the primitives and classes it uses stay. */
 import { useState, type ReactNode } from 'react';
 import type { ScreenId } from '../shell/AppShell';
-import { Dial, FlowLink, TermLines, VerifyBadge } from './primitives';
+import { Dial, FlowLink } from './primitives';
 
 function Sample({ title, action, children }: { title: string; action: ReactNode; children: ReactNode }) {
   return (
@@ -43,25 +44,6 @@ function FlowSample() {
   );
 }
 
-/* Hands-on: output a line at a time, then the status locks in. */
-const LINES: readonly ReactNode[] = [
-  <span className="m"># sample, not a real run</span>,
-  <><span className="p">$ </span><span className="c">grep</span> <span className="f">-c</span> <span className="s">"fail"</span> auth.log</>,
-  <span className="n">214</span>,
-  'check 1/2 count ..... ok',
-  'check 2/2 summary ... ok',
-];
-function TerminalSample() {
-  const [run, setRun] = useState(0);
-  const verified = run % 2 === 1;
-  return (
-    <Sample title="lab check" action={<Again onClick={() => setRun(r => r + 1)}>{verified ? '↺ Reset' : 'Run check ▸'}</Again>}>
-      <TermLines key={run} lines={verified ? LINES : LINES.slice(0, 1)} label="Sample terminal output" />
-      <div className="sq-samplerow"><VerifyBadge verified={verified} /></div>
-    </Sample>
-  );
-}
-
 /* Today, Review, Job prep: a dial that sweeps to its value, and a fading item that breathes three times. */
 function TelemetrySample() {
   const [run, setRun] = useState(0);
@@ -76,7 +58,7 @@ function TelemetrySample() {
 }
 
 const SAMPLES: Partial<Record<ScreenId, () => ReactNode>> = {
-  today: TelemetrySample, review: TelemetrySample, jobprep: TelemetrySample, handson: TerminalSample, guide: FlowSample,
+  today: TelemetrySample, review: TelemetrySample, jobprep: TelemetrySample, guide: FlowSample,
 };
 
 /** The sample that belongs to a not-yet-built screen (nothing for a screen that has none). */

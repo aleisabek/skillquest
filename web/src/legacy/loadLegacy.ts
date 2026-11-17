@@ -1,9 +1,10 @@
-/* LEGACY CONTENT ADAPTER (tier 1: pure data).
+/* LEGACY ADAPTER: content (tier 1), generators (tier 2) and the learning engine (tier 3), loaded verbatim.
 
-   The vanilla app's content files are plain browser scripts: top-level `const CARDS = [...]`, no exports, written for
-   sloppy mode. They are NOT copied or converted. They are imported as raw text and run once inside a function, which
-   returns the named globals. That keeps one source of truth (../src), so the existing checks in ../tests keep
-   protecting every card, question and lesson this app shows.
+   The vanilla app's files are plain browser scripts: top-level `const CARDS = [...]`, no exports, written for
+   sloppy mode. They are NOT copied or converted. They are imported as raw text and run once inside ONE function
+   body, in the same order as ../build.js, up to and including engine.js (never app.js). That keeps one source of
+   truth (../src), so the existing checks in ../tests keep protecting every card, question, lesson and rule this
+   app uses. ../tests/feature-engine.js is the working example of exactly this load.
 
    `new Function` is deliberate: its body runs in sloppy mode, exactly like the <script> tag the files were written
    for. Wrapping them in an ES module would make them strict-mode code and could change how they behave.
@@ -11,10 +12,14 @@
    Safety: the text it runs is this repo's own source files, fixed when the app is built. Nothing typed, pasted,
    imported or fetched at run time may ever be added to that string.
 
-   Only this file may touch the raw scripts. Everything else imports the typed model from data/model.ts. */
-import contentSrc from '../../../src/content.js?raw';
+   Only this file may touch the raw scripts. Views import the typed model (data/model.ts), the engine facade
+   (engine/engine.ts) and the store (state/store.ts). */
 
+// every script in ../src except the app itself; private.js (git-ignored) is picked up only on a machine that has it
+const srcFiles = import.meta.glob<string>(['../../../src/*.js', '!../../../src/app.js'], { query: '?raw', import: 'default', eager: true });
 const lessonFiles = import.meta.glob<string>('../../../src/lessons/*.js', { query: '?raw', import: 'default', eager: true });
+/** the WSL labs' own scripts (labs/labs/NAME/lab.sh), as text: handson/labs.ts reads each lab's mission and hints from them */
+const labFiles = import.meta.glob<string>('../../../labs/labs/*/lab.sh', { query: '?raw', import: 'default', eager: true });
 
 export interface LegacyTrack { id: string; name: string; icon: string; blurb: string }
 /** [track, level, front, back, topic?]: front and back are HTML */
@@ -25,6 +30,48 @@ export interface LegacyLesson {
   why: string; idea: string; example: string; mistakes: string[]; say: string;
   seen?: string; spot?: { q: string; a: string }; prevent?: string; detect?: string;
 }
+export interface LegacyLab { id: string; title: string; level: string; code: string; skills: string[]; summary: string; lesson?: string }
+
+/* ---- the saved progress (the engine's `S`). Only the fields this app reads are typed; the rest pass through. ---- */
+export interface CardRecord { box: number; due: string; seen?: string }
+export interface DayRecord { reviews?: number; rev?: boolean; [step: string]: unknown }
+export interface Progress {
+  xp: number; streak: number; best: number; lastFull: string | null;
+  days: Record<string, DayRecord>;
+  cards: Record<string, CardRecord>;
+  /** question id -> the day it was last answered right */
+  quiz: Record<string, string | true>;
+  qfirst?: Record<string, string>;
+  miss: Record<string, boolean>;
+  missAt?: Record<string, string>;
+  /** lab id -> the day its completion code was accepted */
+  labs?: Record<string, string>;
+  journal?: unknown[];
+  [other: string]: unknown;
+}
+export interface LegacySkill { id: string; kind: string; tid: string; sk: string }
+
+/** The engine's own functions, untouched. Indexes are array positions in CARDS / QUIZ. */
+export interface LegacyEngine {
+  DEFAULT: Progress; QUIZ_FADE: number; NEW_PER_DAY: number;
+  dayStr(d?: Date): string; addDays(day: string, n: number): string;
+  cardId(i: number): string; quizId(i: number): string;
+  cardDue(i: number): boolean; cardStatus(i: number): string; newToday(): number;
+  /** the card's next record, or null when it is not due yet (practice only) */
+  rateCard(cur: CardRecord | undefined, good: boolean): CardRecord | null;
+  quizRight(id: string): void; quizStatus(i: number): 'new' | 'learning' | 'retained' | 'fading';
+  noteReview(): void; dueReviewCount(): number;
+  addXP(n: number, why?: string): void; rankOf(xp: number): { r: [number, string]; next: [number, string] | null };
+  addMistake(q: LegacyQuiz, info: { kind: 'quiz'; your: string; sid: string | null; qi: number | null }): void;
+  recordSkill(id: string, correct: boolean, sure?: boolean): void;
+  skillById(id: string): LegacySkill | undefined; skillScore(id: string): number; skillStatus(id: string): [string, string];
+  completeLab(lab: LegacyLab): void;
+  migrateTerm(st: Progress): Progress; migrateQuiz(st: Progress): Progress; recountStreak(st: Progress): Progress;
+  oneJournalPerId(list: unknown[]): unknown[];
+  mergeProgress(a: Progress, b: Progress): Progress; sanitizeBackup(x: unknown): Progress | null;
+  hasProgress(st?: Progress): boolean; examDays(): number | null; isFullDay(day: DayRecord | undefined): boolean;
+  getState(): Progress; setState(next: Progress): void; setSaveBlocked(blocked: boolean): void;
+}
 export interface LegacyGlobals {
   TRACKS: LegacyTrack[];
   CARD_TOPICS: Record<string, string>;
@@ -32,17 +79,43 @@ export interface LegacyGlobals {
   QUIZ: LegacyQuiz[];
   BOX_DAYS: number[];
   LESSONS: Record<string, LegacyLesson>;
+  LABS: LegacyLab[];
+  LAB_INSTALL: string;
+  engine: LegacyEngine;
 }
 
-const NAMES = ['TRACKS', 'CARD_TOPICS', 'CARDS', 'QUIZ', 'BOX_DAYS', 'LESSONS'] as const satisfies readonly (keyof LegacyGlobals)[];
+/** What the engine expects "the page" to supply. state/store.ts fills these in before anything calls the engine. */
+export interface LegacyHost { save: () => boolean; toast: (msg: string) => void; header: () => void }
+export const host: LegacyHost = { save: () => true, toast: () => {}, header: () => {} };
+
+const NAMES = ['TRACKS', 'CARD_TOPICS', 'CARDS', 'QUIZ', 'BOX_DAYS', 'LESSONS', 'LABS', 'LAB_INSTALL'] as const satisfies readonly (keyof LegacyGlobals)[];
+const ENGINE = ['DEFAULT', 'QUIZ_FADE', 'NEW_PER_DAY', 'dayStr', 'addDays', 'cardId', 'quizId', 'cardDue', 'cardStatus', 'newToday', 'rateCard', 'quizRight',
+  'quizStatus', 'noteReview', 'dueReviewCount', 'addXP', 'rankOf', 'addMistake', 'recordSkill', 'skillById', 'skillScore', 'skillStatus', 'completeLab',
+  'migrateTerm', 'migrateQuiz', 'recountStreak', 'oneJournalPerId', 'mergeProgress', 'sanitizeBackup', 'hasProgress', 'examDays', 'isFullDay'] as const satisfies readonly (keyof LegacyEngine)[];
+
+/* The five names the engine expects from the page (see the top of ../src/engine.js). */
+const PRELUDE = `var S, saveBlocked = false;
+function save(){ return __host.save(); } function toast(msg){ __host.toast(String(msg)); } function header(){ __host.header(); }`;
+/* completeLab() in labs.js ends by redrawing the vanilla Labs view. This app has its own, so that one name is pointed
+   at "tell the page something changed". The file itself is not edited, and the lab-credit rules run unchanged. */
+const POSTLUDE = `vLabs = function(){ header(); };`;
 
 function evaluate(): LegacyGlobals {
-  // same order as ../build.js: content first, then the lessons (each one adds to LESSONS)
+  const byName = (files: Record<string, string>) => new Map(Object.entries(files).map(([k, v]) => [k.slice(k.lastIndexOf('/') + 1), v]));
+  const src = byName(srcFiles);
   const lessons = Object.keys(lessonFiles).sort().map(k => lessonFiles[k] ?? '');
-  const body = [contentSrc, ...lessons].join('\n;\n') + `\n;return { ${NAMES.join(', ')} };`;
-  const g = new Function(body)() as LegacyGlobals;
-  if (!Array.isArray(g.CARDS) || !Array.isArray(g.QUIZ) || !g.CARDS.length) throw new Error('SkillQuest content failed to load');
+  const need = (f: string) => { const text = src.get(f); if (text === undefined) throw new Error(`SkillQuest: ../src/${f} is missing`); return text; };
+  // the same order as ORDER in ../build.js, stopping after engine.js
+  const before = ['generators.js', 'sqleval.js', 'scenes.js', 'learning.js', 'links.js', 'mix.js', 'journal.js', 'exam.js', 'pbq.js', 'labs.js', 'pilot.js', 'practice.js', 'messer.js', 'recorder.js'];
+  const parts = [PRELUDE, need('content.js'), need('acronyms.js'), ...lessons, ...before.map(need), src.get('private.js') ?? '', need('engine.js'), POSTLUDE];
+  const body = parts.join('\n;\n') + `\n;return { ${NAMES.join(', ')}, engine: { ${ENGINE.join(', ')},
+    getState: function(){ return S; }, setState: function(next){ S = next; }, setSaveBlocked: function(b){ saveBlocked = !!b; } } };`;
+  const g = new Function('__host', body)(host) as LegacyGlobals;
+  if (!Array.isArray(g.CARDS) || !Array.isArray(g.QUIZ) || !g.CARDS.length || !Array.isArray(g.LABS)) throw new Error('SkillQuest content failed to load');
   return g;
 }
 
 export const legacy: LegacyGlobals = evaluate();
+
+/** lab id -> the text of its lab.sh */
+export const labScripts: ReadonlyMap<string, string> = new Map(Object.entries(labFiles).map(([k, v]) => [k.split('/').slice(-2)[0] ?? '', v]));

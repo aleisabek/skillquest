@@ -1,3 +1,5 @@
+import { cardFacts, quizFacts } from '../engine/engine';
+import { useProgress } from '../state/store';
 import { Rich } from './StudyStage';
 import type { Session } from './useSession';
 
@@ -7,11 +9,15 @@ const VERDICT = {
   wrong: { tone: 'bad', mark: '✕', text: 'Not this time' },
 } as const;
 
-/* THE EVIDENCE DRAWER: what backs the verdict on this item. A column in the wide Watchfloor layout, a sheet over the
-   bottom of the stage everywhere else. It is the one region allowed to scroll inside itself (long explanations).
-   Order, top to bottom: the verdict, the right answer in words, why the pick was wrong, the explanation, item facts. */
+/* THE EVIDENCE DRAWER: what backs the verdict on this item. A column beside the stage from 900px (both layouts), a
+   sheet over the bottom of the stage under that. It is the one region allowed to scroll inside itself (long explanations).
+   Order, top to bottom: the verdict, the right answer in words, why the pick was wrong, the explanation, item facts.
+   The facts (Saved, History, Decay) are read from the saved progress, so they change the moment an answer is recorded. */
 export function Evidence({ session, onClose }: { session: Session; onClose: () => void }) {
   const { state: s, item } = session;
+  useProgress();   // re-read the facts whenever the saved progress changes
+  const facts = !item ? null : item.kind === 'card' ? cardFacts(item.id) : quizFacts(item.id);
+  const outcome = session.outcome(s.i);
   const picked = item?.kind === 'quiz' && s.picked !== null ? item.options[s.picked] : undefined;
   const verdict = VERDICT[s.results[s.i] ?? 'right'];
   return (
@@ -36,6 +42,9 @@ export function Evidence({ session, onClose }: { session: Session; onClose: () =
             <p className="sq-verdict m-0" data-tone={verdict.tone}>
               <span className="sq-mark" aria-hidden="true">{verdict.mark}</span>{verdict.text}
             </p>
+            {outcome === 'practice' && (
+              <p className="m-0 text-muted">Practice only: a right answer after a hint is not recorded, so this question comes back for an unaided try.</p>
+            )}
             {/* stated in words: as a sheet, this drawer can cover the options behind it */}
             {verdict.tone === 'bad' && (
               <div className="sq-note" data-tone="ok">
@@ -57,14 +66,19 @@ export function Evidence({ session, onClose }: { session: Session; onClose: () =
         )}
 
         {item?.kind === 'card' && s.revealed && (
-          <p className="m-0 text-muted">Rate it honestly: <b className="text-text">Again</b> brings it back at the end of this session.</p>
+          <p className="m-0 text-muted">
+            Rate it honestly: <b className="text-text">Again</b> brings it back at the end of this session.
+            {s.hinted && <> You used a hint, so <b className="text-text">Got it</b> is practice only and is not recorded.</>}
+            {!s.hinted && facts?.practiceOnly && <> This card is not due yet, so the rating is practice only.</>}
+          </p>
         )}
 
-        {item && (
+        {item && facts && (
           <dl className="sq-facts">
             <dt className="sq-label">Item</dt><dd className="font-mono">{item.id}</dd>
-            <dt className="sq-label">History</dt><dd>Not connected in this preview</dd>
-            <dt className="sq-label">Decay</dt><dd>Not connected in this preview</dd>
+            <dt className="sq-label">Saved</dt><dd data-tone={facts.tone}>{facts.tone === 'warn' ? '◐ ' : facts.tone === 'ok' ? '● ' : '○ '}{facts.state}</dd>
+            <dt className="sq-label">History</dt><dd>{facts.history}</dd>
+            <dt className="sq-label">Decay</dt><dd>{facts.decay}</dd>
           </dl>
         )}
       </div>

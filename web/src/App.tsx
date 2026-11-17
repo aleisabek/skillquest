@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { counts, tracks } from './data/model';
+import { engine } from './engine/engine';
+import { HandsOnDock, HandsOnStage } from './handson/HandsOn';
+import { useLabs } from './handson/labs';
 import { useAmbient } from './motion/hooks';
 import { pressKey } from './motion/motion';
 import { MotionSample } from './motion/MotionSamples';
 import { AppShell, SCREENS, type ScreenId, type Stat } from './shell/AppShell';
+import { ToastHost } from './shell/Toast';
+import { useProgress } from './state/store';
 import { Dock } from './study/Dock';
 import { Evidence } from './study/Evidence';
 import { evidenceMode, type EvidenceMode } from './study/evidenceMode';
@@ -12,8 +17,8 @@ import { StudyStage } from './study/StudyStage';
 import { useSession } from './study/useSession';
 import { useTheme } from './theme/ThemeProvider';
 
-/** In the wide Watchfloor layout the evidence is a column beside the stage; elsewhere it is a sheet over the bottom of it. */
-const isColumn = (layout: string) => layout === 'watchfloor' && matchMedia('(min-width: 900px)').matches;
+/** From 900px the evidence is a column beside the stage, in both layouts; under that it is a sheet over the bottom of it (styles/shell.css). */
+const isColumn = () => matchMedia('(min-width: 900px)').matches;
 
 /* A screen that is not built yet. It says so, and it carries the live sample of the motion primitives its real
    version will use (motion/MotionSamples.tsx), fitted like any other card. */
@@ -33,7 +38,7 @@ function NotBuilt({ screen }: { screen: ScreenId }) {
           <p className="sq-front m-0">{label} isn't in this preview</p>
         </div>
         <p className="sq-secondary m-0 text-[.75em] text-muted">
-          This build shows the theme engine, the app shell, the Study screen and the motion system. The rest is specified in DESIGN_AND_BUILD_SPEC.md.
+          This build has the theme engine, the app shell, the Study screen, the Hands-on labs and the motion system. The rest is specified in DESIGN_AND_BUILD_SPEC.md.
           Content loaded from the current app: {counts.cards} cards, {counts.questions} questions, {counts.lessons} lessons.
         </p>
         <MotionSample screen={screen} />
@@ -50,6 +55,11 @@ export default function App() {
   const session = useSession(trackId);
   const { state: s, dispatch, item, done } = session;
   const studying = screen === 'study';
+  /* The bench is held here, not in the Hands-on screen, so the lab you chose and the code you were typing are still
+     there when you come back from another screen. */
+  const bench = useLabs();
+  const onLabs = screen === 'handson';
+  const { S, status } = useProgress();
 
   /* THE EVIDENCE DRAWER starts every item closed, so the card has the stage to itself. study/evidenceMode.ts says
      what opens it (a hint, a flip, an answer). Why and ✕ are the learner's own choice: a "pin", remembered only for
@@ -59,7 +69,7 @@ export default function App() {
   const [pin, setPin] = useState<{ at: string; mode: EvidenceMode } | null>(null);
   const evidence: EvidenceMode = !studying ? 'closed'
     : evidenceMode({ pinned: pin?.at === pinKey ? pin.mode : null, kind: done || !item ? null : item.kind, hinted: s.hinted, revealed: s.revealed });
-  const evidenceShown = evidence === 'open' || (evidence === 'auto' && isColumn(layout));
+  const evidenceShown = evidence === 'open' || (evidence === 'auto' && isColumn());
   const toggleEvidence = useCallback(() => setPin({ at: pinKey, mode: evidenceShown ? 'closed' : 'open' }), [pinKey, evidenceShown]);
   const changeTrack = (id: string) => { setTrackId(id); session.restart(id); setPin(null); };
 
@@ -73,6 +83,7 @@ export default function App() {
       if (el?.closest('input, textarea, select, [contenteditable], [popover]')) return;     // typing, or the look picker
       const k = e.key.toLowerCase();
       if (k === 't') { nextTheme(); return; }
+      if (onLabs && k === 'h') { pressKey('h'); bench.hint(); return; }
       if (!studying || done || !item) return;
       if (k === 'e') { toggleEvidence(); return; }
       // pressKey: the control that owns the shortcut shows the same press a click would (it finds it by data-key)
@@ -86,16 +97,26 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [studying, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
+  }, [studying, onLabs, bench.hint, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
 
+  /* The strip shows the session's own counts, then what is SAVED (reviews due and XP come from the engine). The daily
+     loop, the streak and the exam countdown arrive with the Today screen. */
   const stats: Stat[] = studying ? [
     { label: 'Queue', value: `${Math.min(s.i + 1, s.items.length)}/${s.items.length}`, priority: 2 },   // also in the frame's header, so a phone drops it
     { label: 'Right', value: String(session.right + session.assisted), tone: 'ok' },
     { label: 'Missed', value: String(session.wrong), tone: 'bad' },
-    { label: 'Mode', value: 'preview · not recorded', priority: 2 },
+    { label: 'Due', value: String(engine.dueReviewCount()), priority: 2 },
+    { label: 'XP', value: String(S.xp), priority: 2 },
+  ] : onLabs ? [
+    { label: 'Labs', value: `${bench.passedCount}/${bench.labs.length} passed`, tone: bench.passedCount ? 'ok' : undefined },
+    { label: 'Runs in', value: 'Ubuntu (WSL)', priority: 2 },
+    { label: 'XP', value: String(S.xp), priority: 2 },
   ] : [{ label: 'Screen', value: screen }];
+  /* A save that did not reach storage is never silent (README, "Progress safety"): it leads the strip until it is fixed. */
+  if (status.blocked || status.failed) stats.unshift({ label: 'Save', value: status.blocked ? '⚠ blocked' : '⚠ not saved', tone: 'bad' });
 
   return (
+    <>
     <AppShell
       screen={screen} onScreen={setScreen} navOpen={navOpen} onNavOpen={setNavOpen}
       stats={stats}
@@ -108,9 +129,12 @@ export default function App() {
         </label>
       )}
       evidence={evidence}
-      stage={studying ? <StudyStage session={session} evidence={evidence} /> : <NotBuilt key={screen} screen={screen} />}
+      stage={studying ? <StudyStage session={session} evidence={evidence} /> : onLabs ? <HandsOnStage bench={bench} /> : <NotBuilt key={screen} screen={screen} />}
       evidencePanel={studying ? <Evidence session={session} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}
-      dock={studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)} /> : undefined}
+      dock={studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)} />
+        : onLabs ? <HandsOnDock bench={bench} /> : undefined}
     />
+    <ToastHost />
+    </>
   );
 }

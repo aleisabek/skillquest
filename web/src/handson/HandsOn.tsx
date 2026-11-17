@@ -1,0 +1,203 @@
+/* THE HANDS-ON SCREEN: the lab workbench. The state and the rules are in handson/labs.ts (useLabs); this file only
+   draws them. One wide card with two panes (the list of labs, the bench for the chosen one) and the dock's three slots.
+
+   The labs run in Ubuntu (WSL) through `sq-lab`. Nothing here runs a command: the bench shows what to type there,
+   gives the same hints, takes the completion code and shows the pass once the engine has recorded it.
+
+   Every string that comes from a lab script or from the keyboard is a React text child, never HTML (spec rule 6). */
+import { useEffect, useRef, type ReactNode } from 'react';
+import { TermLines, VerifyBadge } from '../motion/primitives';
+import { Icon, SCREENS } from '../shell/AppShell';
+import { LAB_INSTALL, type Lab, type Labs, type TermLine } from './labs';
+
+const ICON = SCREENS.find(s => s.id === 'handson')?.d ?? '';
+const CODE_ID = 'sq-labcode';
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/* ---------- the list ---------- */
+type RowState = 'new' | 'started' | 'done';
+const ROW: Record<RowState, { mark: string; says: string }> = {
+  new: { mark: '', says: 'Not started.' },        // the mark itself is the empty ring
+  started: { mark: '◐', says: 'Started: a hint was opened here.' },
+  done: { mark: '✓', says: 'Passed.' },
+};
+const rowState = (bench: Labs, id: string): RowState => (bench.passedOn(id) ? 'done' : bench.hintsOpened(id) > 0 ? 'started' : 'new');
+
+function LabList({ bench }: { bench: Labs }) {
+  return (
+    <div className="sq-wb-list">
+      {/* rows arrive one after another; --i is set here because the list is longer than the twelve motion.css numbers */}
+      <div className="sq-rows sq-m-stagger" role="list" aria-label="Labs">
+        {bench.labs.map((l, n) => {
+          const st = rowState(bench, l.id), chosen = l.id === bench.lab?.id;
+          return (
+            <div key={l.id} role="listitem" style={{ '--i': n }}>
+              <button className="sq-opt sq-row" data-lab={l.id} data-state={chosen ? 'picked' : 'idle'} data-progress={st}
+                aria-current={chosen ? 'true' : undefined} title={l.summary} onClick={() => bench.select(l.id)}>
+                <span className="sq-mark sq-rowmark" aria-hidden="true">{ROW[st].mark}</span>
+                <span className="sq-rowtext"><b>{l.title}</b><span>{l.credits.join(' · ')}</span></span>
+                <span className="sq-pill">{l.level}</span>
+                <span className="sr-only">{ROW[st].says}</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="sq-note sq-setup">
+        <span className="sq-label">One-time setup · run in PowerShell</span>
+        <code>{LAB_INSTALL}</code>
+        <button className="sq-btn" data-kind="quiet" onClick={() => bench.copy(LAB_INSTALL)}>⧉ Copy setup command</button>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- the bench ---------- */
+/* One line of the run sheet. The glyph in front says what kind of line it is, so the color is never the only cue. */
+function termLine(l: TermLine): ReactNode {
+  switch (l.kind) {
+    case 'note': return <span className="m">{l.text}</span>;
+    case 'cmd': return <><span className="p">$ </span><span className="c">{l.text}</span></>;
+    case 'in': return <><span className="p">&gt; </span>{l.text}</>;
+    case 'ok': return <span className="k">✓ {l.text}</span>;
+    case 'err': return <span className="e">✕ {l.text}</span>;
+    case 'out': return l.text || ' ';   // an empty mission line keeps its height
+  }
+}
+
+/**
+ * What a hint is for, by its place in the lab's own list.
+ *
+ * TODO(Alei): these three words are yours to tune. The lab scripts order their hints from "where to look" to "the
+ * command that fixes it", so the first is labelled as the diagnostic one and the last as the fix. If a lab's hints
+ * do not follow that order, the honest fix is in its lab.sh (reorder HINTS), not a special case here.
+ */
+export function hintStage(i: number, total: number): string {
+  if (i === 0) return 'Diagnose';
+  if (i === total - 1) return 'Fix';
+  return 'Narrow it down';
+}
+
+function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
+  const n = bench.hintsShown, total = lab.hints.length;
+  const list = useRef<HTMLOListElement>(null);
+  // the hint just opened is the one in view, however many came before it
+  useEffect(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight; }, [n, lab.id]);
+  if (!total || (bench.passed && n === 0)) return null;   // a lab passed without a hint has nothing to show here
+  return (
+    <div className="sq-hints">
+      <span className="sq-label">
+        Hints <b>{n}/{total}</b> · {n === 0 ? 'none opened. Try it cold first.' : n < total ? 'each one gives away more' : 'that was the last one'}
+      </span>
+      {n > 0 && (
+        <ol ref={list} aria-live="polite">
+          {lab.hints.slice(0, n).map((h, i) => (
+            <li key={i} className={i === n - 1 ? 'sq-m-rise' : undefined} data-age={i === n - 1 ? 'new' : 'old'}>
+              <span className="sq-label">{i === n - 1 ? '◐' : '·'} Hint {i + 1} · {hintStage(i, total)}</span>
+              <span>{h}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function Bench({ bench, lab }: { bench: Labs; lab: Lab }) {
+  const term = useRef<HTMLPreElement>(null);
+  const { lines, from, state } = bench;
+  // A lab opens at the top of its run sheet (the start command and the mission). A code attempt adds lines at the
+  // bottom, and the log follows them, as a terminal does.
+  useEffect(() => { const el = term.current; if (el) el.scrollTop = from > 0 ? el.scrollHeight : 0; }, [lab.id, lines.length, from]);
+  return (
+    <div className="sq-wb-lab">
+      <div className="sq-wb-head">
+        <div className="sq-zone">
+          <span className="sq-label">{lab.level} · {lab.credits.join(' · ')}</span>
+          <h2 className="sq-wb-title">{lab.title}</h2>
+        </div>
+        <VerifyBadge state={state} />
+      </div>
+      <p className="sq-wb-goal">{lab.summary}</p>
+      <TermLines key={lab.id} ref={term} lines={lines.map(termLine)} from={from} label={`Run sheet for ${lab.title}`} />
+      <Hints bench={bench} lab={lab} />
+      {bench.passed ? (
+        <p className="sq-verdict m-0" data-tone="ok">
+          <span className="sq-mark" aria-hidden="true">✓</span>Passed on {bench.passed}. Saved in this app.
+        </p>
+      ) : (
+        <form className="sq-codeform" onSubmit={e => { e.preventDefault(); bench.verify(); }}>
+          <label className="sq-label" htmlFor={CODE_ID}>Completion code</label>
+          <input id={CODE_ID} className="sq-codeinput" value={bench.code} onChange={e => bench.setCode(e.target.value)}
+            maxLength={6} size={6} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="6 chars"
+            readOnly={state === 'verifying'} aria-invalid={bench.rejected ? true : undefined} aria-describedby={CODE_ID + '-note'} />
+          <span id={CODE_ID + '-note'} className="sq-codenote" data-tone={bench.rejected ? 'bad' : undefined} role={bench.rejected ? 'alert' : undefined}>
+            {bench.rejected ? '✕ ' + bench.rejected : `A pass in Ubuntu prints it: sq-lab check ${lab.id}`}
+          </span>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** The stage: one wide card. The list and the bench sit side by side when the card is wide, one at a time when it is not. */
+export function HandsOnStage({ bench }: { bench: Labs }) {
+  const { lab } = bench;
+  return (
+    // data-enter is set once, here: the card rises when the screen is opened (spec section 14.5, Labs)
+    <section className="sq-frame sq-panel" data-size="wide" data-view={bench.view} data-enter="rise" aria-label="Hands-on labs">
+      <header className="sq-framehead">
+        <span className="sq-mode" data-mode="lab" role="img" aria-label="Lab: you fix it in Ubuntu, the lab checks it there" title="Lab: you fix it in Ubuntu, the lab checks it there">
+          <Icon d={ICON} /><span>Lab</span>
+        </span>
+        <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => bench.setView('list')}>‹ All labs</button>
+        <span className="sq-crumbs sq-label"><span>Hands-on</span><i aria-hidden="true">›</i><span>Break-and-fix labs</span></span>
+        <span className="sq-pill" data-tone={bench.passedCount ? 'ok' : undefined}>
+          {bench.passedCount ? '✓' : '○'}<span className="sq-pillword">passed</span><b>{bench.passedCount}/{bench.labs.length}</b>
+        </span>
+      </header>
+      <div className="sq-wb">
+        <LabList bench={bench} />
+        {lab && <Bench bench={bench} lab={lab} />}
+      </div>
+    </section>
+  );
+}
+
+/* THE DOCK, same three slots as Study: [Copy] | [Hint] [the one main button]. The main button is always the next
+   step for the chosen lab: type the code, verify it, or move on to the next lab that is not passed yet. */
+export function HandsOnDock({ bench }: { bench: Labs }) {
+  const { lab, labs, nextOpen } = bench;
+  const total = lab?.hints.length ?? 0;
+  const toCode = () => { bench.setView('lab'); requestAnimationFrame(() => document.getElementById(CODE_ID)?.focus()); };
+
+  let primary = <button className="sq-btn" data-kind="primary" onClick={toCode}>Enter code</button>;
+  if (!lab) primary = <button className="sq-btn" data-kind="primary" disabled>No labs</button>;
+  else if (bench.passed) {
+    primary = nextOpen
+      ? <button className="sq-btn" data-kind="primary" onClick={() => bench.select(nextOpen.id)}>Next lab →</button>
+      : <button className="sq-btn" data-kind="primary" disabled>All passed ✓</button>;
+  } else if (bench.state === 'verifying') primary = <button className="sq-btn" data-kind="primary" disabled>Verifying …</button>;
+  else if (bench.code.length === 6) primary = <button className="sq-btn" data-kind="primary" onClick={bench.verify}>Verify code</button>;
+
+  return (
+    <footer className="sq-dock sq-panel">
+      <div className="sq-dockrow">
+        {/* one segment per lab, in the dock's own shapes: passed = solid, the chosen one = hollow box, hinted = half filled */}
+        <div className="sq-progress" role="img" aria-label={`${bench.passedCount} of ${labs.length} labs passed`}>
+          <span className="sq-count"><b>{pad(bench.passedCount)}</b>/{pad(labs.length)}</span>
+          <div className="sq-segs">
+            {labs.map(l => <i key={l.id} data-state={bench.passedOn(l.id) ? 'right' : l.id === lab?.id ? 'now' : bench.hintsOpened(l.id) > 0 ? 'assisted' : 'todo'} />)}
+          </div>
+        </div>
+        <div className="sq-actions">
+          <button className="sq-btn" data-kind="quiet" disabled={!lab} onClick={() => lab && bench.copy(`sq-lab start ${lab.id}`)} title="Copy the command that starts this lab">⧉ Copy</button>
+          <button className="sq-btn" data-key="h" disabled={!lab || bench.hintsShown >= total} onClick={bench.hint}>
+            Hint {total > 0 && <b>{bench.hintsShown}/{total}</b>} <kbd>H</kbd>
+          </button>
+          {primary}
+        </div>
+      </div>
+    </footer>
+  );
+}
