@@ -6,6 +6,7 @@
 
    Every string that comes from a lab script or from the keyboard is a React text child, never HTML (spec rule 6). */
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useMilestones } from '../motion/hooks';
 import { TermLines, VerifyBadge } from '../motion/primitives';
 import { Icon, pad, SCREENS } from '../shell/AppShell';
 import { LAB_INSTALL, type Lab, type Labs, type TermLine } from './labs';
@@ -105,12 +106,14 @@ function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
 function Bench({ bench, lab }: { bench: Labs; lab: Lab }) {
   const term = useRef<HTMLPreElement>(null);
   const { lines, from, state } = bench;
+  /* the moment a lab flips to VERIFIED, one accent scanline sweeps its header (per lab, so opening a lab passed long ago plays nothing) */
+  const swept = useMilestones(`lab:${lab.id}`, { ok: state === 'verified' ? 1 : 0 }).has('ok');
   // A lab opens at the top of its run sheet (the start command and the mission). A code attempt adds lines at the
   // bottom, and the log follows them, as a terminal does.
   useEffect(() => { const el = term.current; if (el) el.scrollTop = from > 0 ? el.scrollHeight : 0; }, [lab.id, lines.length, from]);
   return (
     <div className="sq-wb-lab">
-      <div className="sq-wb-head">
+      <div className="sq-wb-head sq-m-scanhost" data-celebrate={swept || undefined}>
         <div className="sq-zone">
           <span className="sq-label">{lab.level} · {lab.credits.join(' · ')}</span>
           <h2 className="sq-wb-title">{lab.title}</h2>

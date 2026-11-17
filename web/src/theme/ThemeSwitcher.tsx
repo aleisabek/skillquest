@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react';
+import { backupText, importBackup, showToast, useProgress } from '../state/store';
 import { LAYOUTS, TEXT_SIZES, THEMES } from './themes';
 import { useTheme } from './ThemeProvider';
 
@@ -65,9 +67,52 @@ export function ThemeSwitcher() {
             </pre>
           </section>
 
-          <p className="text-xs text-muted m-0">Saved on this device only. Your study progress isn't affected.</p>
+          <Backup />
+
+          <p className="text-xs text-muted m-0">Look settings are saved on this device only. They never touch your study progress.</p>
         </div>
       </div>
     </>
+  );
+}
+
+/* Progress on this device: a backup file out, a backup file in. Same format as the vanilla app's backup, so a file
+   from either app opens in the other. Import merges by default (keeps the best of both) and sets the current save
+   aside first (state/store.ts importBackup). */
+function Backup() {
+  const { S, status } = useProgress();
+  const file = useRef<HTMLInputElement>(null);
+  const [replace, setReplace] = useState(false);
+  const last = typeof S.lastBackup === 'string' ? S.lastBackup : null;
+  const save = () => {
+    const { name, text } = backupText();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast(`Backup saved as ${name}. Keep a copy off this device (OneDrive, a USB drive).`);
+  };
+  const load = async (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > 20_000_000) { showToast('That file is too big to be a SkillQuest backup. Nothing changed.'); return; }
+    const mode = replace ? 'replace' : 'merge';
+    if (mode === 'replace' && !window.confirm(`Replace the progress on this device with ${f.name}? The current progress is kept as a copy in this browser.`)) return;
+    const r = importBackup(await f.text(), mode);
+    showToast(r === 'bad' ? `${f.name} is not a SkillQuest backup. Nothing changed.`
+      : r === 'unsaved' ? 'Backup loaded, but this browser refused to save it. It lasts until this page closes.'
+        : r === 'merged' ? `Merged ${f.name}: the best of both is kept. The previous progress was set aside.` : `Restored ${f.name}. The previous progress was set aside.`);
+  };
+  return (
+    <section className="grid gap-2">
+      <h2 className="sq-label">Progress on this device</h2>
+      {status.blocked && <p className="text-xs m-0" style={{ color: 'var(--sq-warn)' }}>The saved progress here could not be read, so nothing is being saved. Import a backup to start saving again (the unreadable copy is kept).</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="sq-btn" onClick={save}>⤓ Save a backup</button>
+        <button className="sq-btn" onClick={() => file.current?.click()}>⤒ Import…</button>
+        <label className="text-xs text-muted flex items-center gap-1.5"><input type="checkbox" checked={replace} onChange={e => setReplace(e.target.checked)} />Replace instead of merge</label>
+        <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => { void load(e.target.files?.[0]); e.target.value = ''; }} />
+      </div>
+      <p className="text-xs text-muted m-0">{last ? `Last backup: ${last}.` : 'No backup yet.'} Files from the classic SkillQuest app work here too.</p>
+    </section>
   );
 }

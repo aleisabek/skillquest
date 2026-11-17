@@ -531,8 +531,15 @@ const WALK = async (LABS, GUIDE) => {
         const back = q('.sq-wb-back');
         if (visible(back)) { back.click(); await frame(); rules('back to the list'); }
         if (!visible(q('.sq-wb-list'))) say('the list of labs is not shown');
-        const lab = LABS[bench++ % LABS.length], row = rows.find(r => r.dataset.lab === lab.id);
-        if (!row) say(`no row for ${lab.id}`);
+        // the next lab not passed yet: a retried walk moves the counter on, and a passed lab has no code box to type in
+        let lab = null;
+        for (let n = 0; n < LABS.length && !lab; n++) {
+          const l = LABS[bench++ % LABS.length];
+          if (rows.find(r => r.dataset.lab === l.id)?.dataset.progress !== 'done') lab = l;
+        }
+        const row = lab && rows.find(r => r.dataset.lab === lab.id);
+        if (!lab) { /* every lab passed at this size already: the walks above covered them */ }
+        else if (!row) say(`no row for ${lab.id}`);
         else {
           const badge = () => q('.sq-verify')?.dataset.state;
           const primary = () => q('.sq-dock [data-kind="primary"]');

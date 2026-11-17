@@ -221,3 +221,103 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
   instead of a fixed 8.2em box. Measured with `check:layout 390`: scene captions that needed scrolling went from 183
   (without the block, same build otherwise) to 117.
 - **Files:** `web/src/styles/shell.css`. Revert: delete the `@container sq-lesson (max-width: 27rem)` block.
+
+# V3 polish (2026-11-17)
+
+## V3-1. Exam pace: what "on pace" means (`web/src/drill/pace.ts`)
+- **What came up:** Q1 at 19:49 read "0:11 BEHIND": the old math compared used time with answered × 60 s, so the
+  question you were still on had no time at all.
+- **Chose:** the question you are on keeps its allowance. BEHIND only once used time passes (answered + 1) allowances;
+  AHEAD by what the answered questions were worth beyond the time used; otherwise ON PACE. The allowance is the exam's
+  own (seconds / questions), so a 90-minute, 45-question exam gets 120 s, not a fixed 60 s. Clock and pace both read
+  the wall clock (`examLeft`), so a slept tab cannot drift them. Tested in `tests/feature-v3-web.js`.
+- **Tweak:** the 10-second dead band is the two `>= 10` checks in `examPace`.
+
+## V3-2. ✕ End on a running exam
+- **Chose:** its own dock slot left of ⚑ Flag (the dock is now 4 slots for an exam: `data-slots="4"`), with `Esc`. A blank
+  exam ends at once; once anything is answered the first press turns it into "✕ End, discard?" and the second ends it.
+  Ending records nothing (no partial score), the same as leaving any run. On a narrow dock the word goes and the ✕ stays
+  (with its aria-label), so all four buttons stay on one row at 360px.
+- **Also:** `Esc` reaches ✕ End from inside a Terminal/SQL answer box (Esc types nothing there).
+- **Files:** `drill/Drill.tsx` (slotsFor, DrillDock), `drill/drills.ts` (`quit`, `quitAsk`), `App.tsx`, `styles/shell.css`.
+
+## V3-3. The question grid lives on the count, not a fifth button
+- **What came up:** a "▦ Grid" button wrapped the dock onto two rows even at 1280px.
+- **Chose:** the dock's count (`01/20 ▴`) is the button, plus `G`. Esc or a tap outside closes it. `B` jumps to the next
+  blank question (exam triage next to `N`, next flagged). The `.sq-count` text stays exactly "01/20": the layout check
+  reads it, and an arrow inside it broke every exam walk at 360px (fixed before the commit).
+
+## V3-4. One motif per look, and no "Daylight" look
+- **What came up:** the brief named "Watchfloor (Dark & Daylight)", "Cosmos", "Matrix", "Arctic". The app has 7 looks
+  and every one is dark (spec, check-tokens rule 3, and your standing "no bright themes" preference).
+- **Chose:** no light look was added. Each existing look got a motif: Watchfloor radar rings + corner crosshairs (both
+  layouts), Warp hyperspace streaks, Future horizon floor grid, Aurora nebula dust + orbital arc, Solar contours +
+  horizon glow, Glacier crystal lattice + frost line, Jade column traces + circuit nodes. The planet stays only on Warp
+  and Aurora. Each motif is the look's own token color painted through an SVG mask, so no color lives in an SVG and
+  contrast checks (on panel colors) are unaffected; opacities .07-.30 behind the panels.
+- **Files:** `web/src/styles/motifs.css` (generated once; the generator was a throwaway script), `shell/AppShell.tsx`.
+- **Tweak:** each look's `--sq-mo-a-o` / `--sq-mo-b-o` is its strength; `--sq-planet-display: block` brings a planet back.
+
+## V3-5. Celebrations fire on a RISE, not on a mount (`useMilestones`)
+- **Chose:** one hook, `motion/hooks.ts useMilestones(scope, values)`, remembers each value for the page's life and
+  marks a key for ~1.4 s when it goes up. The first sighting never celebrates (opening the app on a finished day plays
+  nothing), and a screen that re-mounts still sees the rise (finish Learn in Guide, come back: Today celebrates).
+  Every effect is an overlay resting at opacity 0 inside its host; Calm plays none of them.
+- **Where:** Today (step card burst, dock pulse, streak cell fill, dial ring at 4/4), Hands-on (VERIFIED scanline,
+  per lab), Guide (READ stamp + area counter tick), Study and drills (combo shimmer at 3+ right in a row, never in an
+  exam), finished drill / PBQ / exam (dial ring burst).
+- **Deviation:** Finish moves straight on to the next lesson, so the finished lesson's header badge is already gone.
+  The stamp also plays on that lesson's ✓ in the list, where it is still on screen.
+
+## V3-6. Prerequisite pills
+- **Chose:** a locked level shows each prerequisite as a pill ("Networking L1 0/70 ›") that starts a Study session on
+  that track. Data from the engine's own `PATH.after` and `trackL1Avg` (floored like `unlockText`).
+- **Files:** `jobprep/goals.ts` (`needs`), `jobprep/JobPrep.tsx`, `styles/shell.css`.
+
+## V3-7. Field kit (Wave 2, uniqueness)
+- **Chose:** a quick reference opened by "⌗ Kit" in the nav or `?`: SY0-801 ports (with what each encrypted protocol
+  replaces), defender/admin Linux and network commands, read-only AWS and Azure audit commands, the 14 ATT&CK tactics
+  with what a defender watches for, the OWASP Top 10 risks with first-line prevention (named, not ranked), and the
+  keyboard. One search box over everything. **Closed book while a practice exam runs**, as on the real exam.
+- **Safety:** the red-team section is the defender's view only. `tests/feature-v3-web.js` runs the Offensive Security
+  safety scanner's own patterns over every line of the kit.
+- **Files:** `web/src/ref/reference.ts` (data), `web/src/ref/FieldKit.tsx`, `shell/AppShell.tsx`, `App.tsx`.
+
+## V3-8. Biggest-gain domain (Wave 2, uniqueness)
+- **Chose:** Job prep's exam pane names the domain where practice moves the score most: weight × share of its fixed
+  questions not retained (ties to the heavier domain). Honest: built from the same retained counts already shown.
+- **Files:** `jobprep/lever.ts`, `jobprep/JobPrep.tsx`.
+
+## V3-9. Backups in the React app (Wave 2, robustness)
+- **What came up:** progress in the React app could only live in one browser; there was no export or import.
+- **Chose:** Look → "Progress on this device": ⤓ Save a backup / ⤒ Import. Same file format as the vanilla app's
+  backup, so a file from either opens in the other. Import goes through the engine's `sanitizeBackup`, **merges by
+  default** (`mergeProgress`, nothing lost), and first copies the current save to
+  `skillquest-web-v1.before-import-<time>` (newest 3 kept). "Replace instead of merge" asks first. Importing is also the
+  way out of a blocked save (one that could not be read): the unreadable copy stays aside. Checked in the browser:
+  a non-backup file is refused, a good one merges, a corrupted save recovers.
+- **Files:** `state/store.ts` (`backupText`, `importBackup`), `theme/ThemeSwitcher.tsx`.
+
+## V3-10. Exam time-out after sleep (Wave 2, robustness)
+- **Chose:** besides its timer, the exam checks the wall clock whenever the tab becomes visible or focused, so a laptop
+  that slept through the end submits it on wake instead of showing 0:00 and waiting.
+- **Files:** `drill/drills.ts`.
+
+## V3-11. Way back from a Study session (Wave 2, usability)
+- **Chose:** a session started from another screen (a prerequisite pill, Review's Drill, Job prep's Drill weakest)
+  remembers where it came from; when it is finished the dock's middle slot becomes "‹ Job prep" (or that screen).
+  Choosing a screen in the nav forgets it. Review's empty states already explain themselves; left as they are.
+- **Files:** `App.tsx` (`studyFrom`), `study/Dock.tsx` (`back`).
+
+## V3-12. Waves 1 and 2 in one commit
+- **What came up:** Wave 2 work started while Wave 1's layout check ran, and both touch `App.tsx`, `Drill.tsx` and
+  `shell.css`, so they cannot be split into honest separate commits.
+- **Chose:** one checkpoint commit for both waves, after the full test suite and all five layout sizes passed on it.
+
+## V3-13. Layout checker landed on a passed lab (768 flake)
+- **What came up:** one 768 run failed with "Illegal invocation": the checker's lab counter moves on with every walk,
+  including retried ones, so it can wrap round to a lab it already passed, which shows "Passed on…" instead of a code box.
+  A rerun passed.
+- **Chose:** the checker picks the next lab not yet marked done (and skips the code steps when every lab is done),
+  instead of weakening any assertion. The app was right; the test was wrong.
+- **Files:** `web/scripts/check-layout.mjs`. **Revert:** restore the one-line `LABS[bench++ % LABS.length]` pick.

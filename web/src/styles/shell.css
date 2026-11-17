@@ -78,7 +78,7 @@
   [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-navpill { border-radius: var(--sq-radius-s); }
   [data-layout="watchfloor"] .sq-wordmark { display: none; }
   [data-layout="watchfloor"] .sq-monogram { display: block; }
-  [data-layout="watchfloor"] .sq-lookbtn span { display: none; }
+  [data-layout="watchfloor"] :is(.sq-lookbtn, .sq-kitbtn) span { display: none; }
   /* the rail, widened: icon and label side by side */
   [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-nav { align-items: stretch; padding: .7rem .5rem; }
   [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-navitem {
@@ -86,8 +86,8 @@
   }
   [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-wordmark { display: block; padding: .2rem .7rem .6rem; }
   [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-monogram { display: none; }
-  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-lookbtn { justify-content: flex-start; }
-  [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-lookbtn span { display: inline; }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] :is(.sq-lookbtn, .sq-kitbtn) { justify-content: flex-start; }
+  [data-layout="watchfloor"] .sq-shell[data-nav="open"] :is(.sq-lookbtn, .sq-kitbtn) span { display: inline; }
 }
 /* watchfloor, 900px and wider: the evidence is a column of its own beside the stage */
 @media (min-width: 900px) {
@@ -120,7 +120,8 @@
   [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-nav { transform: none; visibility: visible; transition-delay: 0s; }
   [data-layout="watchfloor"] .sq-navlist { flex-direction: column; gap: .25rem; overflow: visible; }
   [data-layout="watchfloor"] .sq-navitem { padding: .7rem .75rem; font-size: .92rem; }
-  [data-layout="watchfloor"] .sq-lookbtn { justify-content: flex-start; margin-top: auto; }
+  [data-layout="watchfloor"] :is(.sq-lookbtn, .sq-kitbtn) { justify-content: flex-start; margin-top: auto; }
+  [data-layout="watchfloor"] .sq-kitbtn ~ .sq-lookbtn { margin-top: 0; }
   [data-layout="watchfloor"] .sq-shell[data-nav="open"] .sq-scrim {
     display: block; position: fixed; inset: 0; z-index: 20; border: 0; padding: 0;
     background: color-mix(in srgb, var(--sq-bg) 74%, transparent);
@@ -997,3 +998,85 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-dfocusstops { display: flex; flex-wrap: wrap; gap: .2rem .9rem; margin: 0; padding: 0; list-style: none; font-size: .8rem; color: var(--sq-text-muted); flex: 1 1 14rem; min-width: 0; }
 .sq-dfocusstops li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .sq-dfocusstops li[data-state="done"] { color: var(--sq-ok); }
+
+/* ---- V3 wave 1: the exam's question grid (a popover above the dock, G or ▦ Grid) ---- */
+.sq-dock { position: relative; }
+.sq-jumpgrid {
+  position: absolute; left: .5rem; right: .5rem; bottom: calc(100% + .4rem); z-index: 30; max-height: min(50vh, 22rem); overflow: auto;
+  padding: .6rem .7rem .7rem; background: var(--sq-raised); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-l);
+  box-shadow: 0 12px 32px rgb(0 0 0 / .45);
+}
+.sq-jumpgrid-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem .8rem; margin-bottom: .5rem; }
+.sq-jumpgrid-key { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .55rem; font-size: .72rem; color: var(--sq-text-muted); }
+.sq-jumpgrid-key i { display: inline-block; width: .7rem; height: .7rem; margin-right: .2rem; vertical-align: -1px; border-radius: 2px; background: var(--sq-inset); box-shadow: inset 0 0 0 1px var(--sq-border-strong); }
+.sq-jumpgrid-key i[data-state="seen"] { background: var(--sq-border-strong); }
+.sq-jumpgrid-key i[data-state="assisted"] { background: var(--sq-warn); box-shadow: none; }
+.sq-jumpgrid-key i[data-state="now"] { background: var(--sq-accent-soft); box-shadow: inset 0 0 0 2px var(--sq-accent); }
+.sq-jumpgrid-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: .3rem; }
+.sq-jumpgrid-cells button {
+  min-height: 2.2rem; font: 600 .8rem/1 var(--sq-font-mono); font-variant-numeric: tabular-nums; color: var(--sq-text);
+  background: var(--sq-inset); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-s); cursor: pointer;
+}
+.sq-jumpgrid-cells button[data-state="seen"] { background: color-mix(in srgb, var(--sq-border-strong) 45%, var(--sq-inset)); color: var(--sq-text-muted); }
+.sq-jumpgrid-cells button[data-state="assisted"] { color: var(--sq-warn); border-color: var(--sq-warn); background: color-mix(in srgb, var(--sq-warn) 14%, var(--sq-inset)); }
+.sq-jumpgrid-cells button[data-state="now"] { border-color: var(--sq-accent); box-shadow: inset 0 0 0 1px var(--sq-accent); color: var(--sq-accent); }
+.sq-jumpgrid-cells button:hover, .sq-jumpgrid-cells button:focus-visible { outline: 0; border-color: var(--sq-accent); }
+/* narrow docks: ✕ End keeps its glyph and its aria-label, the word goes (four buttons must stay on one row) */
+@container sq-dock (max-width: 52rem) { .sq-endword { display: none; } }
+.sq-countbtn { flex: none; font: 600 .78rem/1 var(--sq-font-mono); color: var(--sq-text-faint); background: none; border: 1px solid transparent; border-radius: var(--sq-radius-s); padding: .1rem .3rem; cursor: pointer; }
+.sq-countbtn:hover, .sq-countbtn[aria-expanded="true"] { border-color: var(--sq-border-strong); }
+/* a run with an exit slot (an exam): [✕ End] [quiet] | [secondary] [main], still one row; End sits tight to the quiet slot */
+.sq-actions[data-slots="4"] { grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1.25fr); }
+.sq-actions[data-slots="4"] > .sq-btn[data-kind="quiet"]:first-child { margin-right: 0; padding-inline: .7rem; }
+.sq-actions[data-slots="4"] > .sq-btn[data-kind="quiet"]:first-child::after { display: none; }
+@container sq-dock (min-width: 40rem) { .sq-actions[data-slots="4"] { grid-template-columns: auto auto 8rem 11rem; } }
+
+/* ---- V3 wave 1: a locked level's prerequisites as pills; each one starts a Study session on that track ---- */
+.sq-jp-name > .sq-jp-needs { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .35rem; white-space: normal; overflow: visible; margin-top: .15rem; }
+.sq-jp-need {
+  display: inline-flex; align-items: center; gap: .3em; min-height: 1.6rem; padding: .1rem .5rem; cursor: pointer;
+  font: 500 .95em/1 var(--sq-font-body); color: var(--sq-text); white-space: nowrap;
+  background: var(--sq-raised); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-pill);
+  transition: border-color var(--sq-dur-1), background-color var(--sq-dur-1);
+}
+.sq-jp-need b { font: 700 .92em/1 var(--sq-font-mono); color: var(--sq-warn); font-variant-numeric: tabular-nums; }
+.sq-jp-need[data-met] b { color: var(--sq-ok); }
+.sq-jp-need:hover, .sq-jp-need:focus-visible { outline: 0; border-color: var(--sq-accent); background: var(--sq-accent-soft); }
+/* a locked row steps back (opacity .62), but its pills are what you can act on: hovering or focusing one lights the row */
+
+/* ---- V3 wave 2: the Field kit (ref/FieldKit.tsx), a native popover like the Look picker ---- */
+.sq-kit { width: min(48rem, calc(100vw - 1.5rem)); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .75rem; overflow: hidden; height: min(40rem, calc(100dvh - 1.5rem)); }
+.sq-kit:not(:popover-open) { display: none; }
+.sq-kit-head { display: grid; gap: .55rem; }
+.sq-kit-head input {
+  width: 100%; min-height: 2.5rem; padding: .4em .7em; font: inherit; color: var(--sq-text);
+  background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s);
+}
+.sq-kit-head input:focus { outline: 0; border-color: var(--sq-accent); box-shadow: 0 0 0 1px var(--sq-accent); }
+.sq-kit-tabs { flex-wrap: wrap; }
+.sq-kit-n { color: var(--sq-accent); font-variant-numeric: tabular-nums; }
+.sq-kit-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: .2rem; font-size: .86rem; }
+.sq-kit-table { width: 100%; border-collapse: collapse; }
+.sq-kit-table th { position: sticky; top: 0; z-index: 1; text-align: left; padding: .35em .5em; background: var(--sq-panel);
+  font: 700 .66rem/1.2 var(--sq-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--sq-text-faint); border-bottom: 1px solid var(--sq-border-strong); }
+.sq-kit-table td { padding: .4em .5em; vertical-align: top; border-bottom: 1px solid var(--sq-border); }
+.sq-kit-table td:first-child { white-space: nowrap; font: 700 .9em/1.2 var(--sq-font-mono); font-variant-numeric: tabular-nums; }
+.sq-kit-table td:first-child small { display: block; font-weight: 500; color: var(--sq-text-faint); }
+.sq-kit-table td small { color: var(--sq-text-muted); }
+.sq-kit-tls { margin-left: .45em; padding: .05em .4em; font: 600 .68rem/1.4 var(--sq-font-mono); color: var(--sq-ok); border: 1px solid color-mix(in srgb, var(--sq-ok) 45%, var(--sq-border)); border-radius: var(--sq-radius-pill); }
+.sq-kit-group { display: grid; gap: .35rem; margin-bottom: .9rem; }
+.sq-kit-group dl { display: grid; gap: .3rem; margin: 0; }
+.sq-kit-group dl > div { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: .2rem .8rem; padding: .35em .5em; background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-s); }
+.sq-kit-group dt { min-width: 0; }
+.sq-kit-group dt code { font: 500 .88em/1.4 var(--sq-font-mono); color: var(--sq-accent); overflow-wrap: anywhere; }
+.sq-kit-group dt small { color: var(--sq-text-faint); font: 600 .78em var(--sq-font-mono); }
+.sq-kit-group dd { margin: 0; color: var(--sq-text-muted); }
+.sq-kit-keys > div { grid-template-columns: 7.5rem minmax(0, 1fr) !important; }
+@media (max-width: 560px) { .sq-kit-group dl > div { grid-template-columns: minmax(0, 1fr); } }
+.sq-linkbtn { font: inherit; color: var(--sq-accent); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+/* the exam domain where practice moves the score most (JobPrep.tsx biggestGain) */
+.sq-jp-lever { display: grid; gap: .15rem; margin: 0 0 .1rem; padding: .5em .7em; font-size: .86em;
+  border: 1px solid color-mix(in srgb, var(--sq-accent) 50%, var(--sq-border)); border-left-width: 3px; border-radius: var(--sq-radius-m); background: var(--sq-accent-soft); }
+.sq-jp-lever b { color: var(--sq-text); }
+.sq-jp-lever span { color: var(--sq-text-muted); }
+.sq-jp-item[data-lever] { border-color: var(--sq-accent); box-shadow: inset 3px 0 0 var(--sq-accent); }

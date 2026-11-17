@@ -8,6 +8,7 @@ import { useGlide } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
 import { Icon, pad, SCREENS } from '../shell/AppShell';
 import type { Goal, GoalItem, JobPrep } from './goals';
+import { biggestGain } from './lever';
 
 const ICON = SCREENS.find(s => s.id === 'jobprep')?.d ?? '';
 const countdown = (n: number | null) => (n === null ? 'No exam date set (Today screen)' : n > 0 ? `${n} days to go` : n === 0 ? 'Exam day' : 'Date passed');
@@ -53,7 +54,13 @@ function Items({ g, j, onStudy }: { g: Goal; j: JobPrep; onStudy: (tid: string) 
     <div className="sq-rows" role="list" aria-label={`${g.name}: track levels`}>
       {g.items.map(it => (
         <div key={`${it.tid}${it.lv}`} role="listitem" className="sq-jp-item" data-open={it.open}>
-          <span className="sq-jp-name"><b>{it.name}</b>{!it.open && <span title={`Opens when ${it.unlock}`}>⊘ opens at {it.unlock}</span>}</span>
+          <span className="sq-jp-name"><b>{it.name}</b>
+            {!it.open && (it.needs.length
+              ? <span className="sq-jp-needs"><span>⊘ opens at</span>
+                  {/* each prerequisite is a pill that starts a Study session on that track (it says how far it is from the bar) */}
+                  {it.needs.map(n => <button key={n.tid} type="button" className="sq-jp-need" data-met={n.met || undefined} onClick={() => onStudy(n.tid)}
+                    title={`${n.name} Level 1 averages ${n.at} of the ${n.of} it needs. Drill it now.`}>{n.met ? '✓ ' : ''}{n.name} L1 <b>{n.at}/{n.of}</b> ›</button>)}</span>
+              : <span title={`Opens when ${it.unlock}`}>⊘ opens at {it.unlock}</span>)}</span>
           <span className="sq-segs sq-jp-meter" aria-hidden="true"><i data-state={itemSeg(it, j.solid)} style={{ flexGrow: Math.max(it.retained, 1) }} /><i data-state="todo" style={{ flexGrow: Math.max(100 - it.retained, 1) }} /></span>
           <span className="sq-jp-pct">{it.open ? `${it.retained}%` : '—'}</span>
           <button className="sq-btn" data-kind="quiet" disabled={!it.open} onClick={() => onStudy(it.tid)} title={it.open ? `A Study session on ${it.name}` : `Locked: opens at ${it.unlock}`}>Drill</button>
@@ -66,12 +73,14 @@ function Items({ g, j, onStudy }: { g: Goal; j: JobPrep; onStudy: (tid: string) 
 
 function ExamDomains({ j }: { j: JobPrep }) {
   if (!j.exam) return null;
+  const lever = biggestGain(j.domains), top = j.domains.find(d => d.n === lever);
   return (
     <>
       <span className="sq-label">{j.exam.code} domains · by the real exam’s weight</span>
+      {top && <p className="sq-jp-lever" role="note"><b>◎ Biggest gain: {top.n}. {top.name}</b><span>{top.weight}% of the exam, {top.retained} of {top.fixed} fixed questions retained. Practice here moves your score the most.</span></p>}
       <div className="sq-rows" role="list" aria-label="Exam domains">
         {j.domains.map(d => (
-          <div key={d.n} role="listitem" className="sq-jp-item sq-jp-dom" data-open={d.measured}>
+          <div key={d.n} role="listitem" className="sq-jp-item sq-jp-dom" data-open={d.measured} data-lever={d.n === lever || undefined}>
             <span className="sq-jp-name"><b>{d.n}. {d.name}</b>
               <span>{!d.measured ? 'Unmeasured: no questions here yet' : `${d.retained} of ${d.fixed} fixed questions retained${d.generated ? ` · ${d.generated} generated sets in the current app` : ''}`}</span>
             </span>

@@ -129,6 +129,54 @@
 .sq-m-sweep { animation: sq-sweep var(--sq-dur-5) var(--sq-ease-out) backwards; }
 .sq-dial > b { grid-area: 1 / 1; font: 700 .78em/1 var(--sq-font-mono); color: var(--sq-text); }
 
+/* ---------- V3: celebrations for real progress (motion/hooks.ts useMilestones sets data-celebrate for ~1.4 s) ----------
+   Same rules as everything above: overlays rest at opacity 0 and stay inside their host, nothing is held with
+   `forwards`, only transform and opacity move. In Calm the attribute is set and nothing plays. */
+@keyframes sq-burst { 0% { opacity: .95; transform: scale(.94); } 100% { opacity: 0; transform: none; } }
+@keyframes sq-travel { 0% { opacity: 0; transform: translateX(-100%); } 12% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; transform: translateX(300%); } }
+@keyframes sq-fillup { from { transform: scaleY(.19); } }
+@keyframes sq-scanline { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 1; transform: translateX(290%); } }
+@keyframes sq-stamp { 0% { opacity: 0; transform: scale(1.35) rotate(-7deg); } 55% { opacity: 1; transform: scale(.95) rotate(1deg); } }
+@keyframes sq-tick { from { opacity: .35; transform: translateY(-3px); } }
+@keyframes sq-ring-burst { 0% { opacity: .9; transform: scale(.82); } 100% { opacity: 0; transform: scale(1.12); } }
+
+/* Today: a step that just turned done. Its mark springs and a ring blooms from the card edge inward-out. */
+.sq-dstep { position: relative; }
+.sq-dstep::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  border: 2px solid var(--sq-ok); background: var(--sq-ok-soft); }
+.sq-dstep[data-celebrate]::after { animation: sq-burst var(--sq-dur-5) var(--sq-ease-out); }
+.sq-dstep[data-celebrate] .sq-mark { animation: sq-lock var(--sq-dur-4) var(--sq-ease-spring); }
+
+/* A dock strip that moved forward (Today's loop) or is on a combo (Study, Drill): a pulse travels along it. .sq-segs
+   already clips (overflow: hidden), so the pulse never leaves the strip. */
+.sq-segs { position: relative; }
+.sq-segs::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 34%; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sq-accent) 55%, transparent) 70%, var(--sq-accent) 92%, transparent); }
+.sq-segs[data-celebrate]::after { animation: sq-travel var(--sq-dur-5) var(--sq-ease-in-out); }
+.sq-segs[data-combo]::after { width: 22%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sq-ok) 50%, transparent) 75%, var(--sq-ok) 94%, transparent);
+  animation: sq-travel var(--sq-dur-4) var(--sq-ease-out); }
+/* the streak strip grew: today's cell fills up from the baseline as the pulse passes */
+.sq-dstrip[data-celebrate] i:last-child { animation: sq-fillup var(--sq-dur-5) var(--sq-ease-spring) var(--sq-dur-3) backwards; }
+
+/* Hands-on: VERIFIED sends one accent scanline across the lab's header. overflow: clip (not hidden: no scroll box) with
+   a margin, so the VERIFIED badge's own pulse (4px outside it) still shows while the line is cut at the edge. */
+.sq-m-scanhost { position: relative; }
+.sq-m-scanhost[data-celebrate] { overflow: clip; overflow-clip-margin: 6px; }
+.sq-m-scanhost::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 36%; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sq-accent) 18%, transparent) 80%, transparent);
+  border-right: 2px solid var(--sq-accent); }
+.sq-m-scanhost[data-celebrate]::before { animation: sq-scanline var(--sq-dur-5) var(--sq-ease-in-out); }
+
+/* Guide: the READ badge is stamped; the area's "n/m read" counter ticks and holds the ok color while it celebrates */
+.sq-m-stamp[data-celebrate] { animation: sq-stamp var(--sq-dur-4) var(--sq-ease-spring); }
+.sq-m-count { display: inline-block; transition: color var(--sq-dur-3); }
+.sq-m-count[data-celebrate] { color: var(--sq-ok); animation: sq-tick var(--sq-dur-3) var(--sq-ease-out); }
+
+/* A finished run (drill, PBQ, exam) or a full day: the dial's arc sweeps to its value, then one ring blooms out of it */
+.sq-dial::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0; border: 2px solid var(--tone); }
+.sq-dial[data-celebrate]::after { animation: sq-ring-burst var(--sq-dur-5) var(--sq-ease-out) var(--sq-dur-4) backwards; }
+
 /* ---------- ambient: asleep unless something just happened ---------- */
 [data-motion="full"][data-ambient="awake"] .sq-orbs { animation-play-state: running; }
 [data-motion="full"][data-ambient="awake"] .sq-stage::before { opacity: 1; animation-play-state: running; }

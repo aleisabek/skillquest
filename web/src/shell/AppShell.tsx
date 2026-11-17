@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode, type SVGProps } from 'react';
 import { useGlide } from '../motion/hooks';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
+import { FieldKit } from '../ref/FieldKit';
 
 /** a number as two digits (01, 02, ...): step and task counters across the screens */
 export const pad = (n: number) => String(n).padStart(2, '0');
@@ -20,7 +21,7 @@ export const SCREENS = [
 export type ScreenId = (typeof SCREENS)[number]['id'];
 
 /** The sky behind the glass looks. Pure CSS; the matte family hides it with --sq-sky-display. */
-const Sky = () => <div className="sq-sky" aria-hidden="true"><i className="sq-orbs" /><i className="sq-planet" /><i className="sq-ring" /></div>;
+const Sky = () => <><div className="sq-sky" aria-hidden="true"><i className="sq-orbs" /><i className="sq-planet" /><i className="sq-ring" /></div><div className="sq-motif" aria-hidden="true"><i className="sq-motif-a" /><i className="sq-motif-b" /></div></>;
 
 export interface Stat { label: string; value: string; tone?: 'ok' | 'bad'; priority?: 1 | 2 }
 
@@ -36,6 +37,8 @@ interface ShellProps {
   dock?: ReactNode;
   navOpen: boolean;
   onNavOpen: (open: boolean) => void;
+  /** true while a practice exam is running: the Field kit is closed book, as the real exam is */
+  kitClosed?: boolean;
 }
 
 /* THE APP SHELL: five regions (nav, telemetry, stage, evidence, dock) in a fixed order. The grid in styles/shell.css
@@ -44,7 +47,7 @@ interface ShellProps {
    The menu button means "open the nav" in every layout that has one, and the CSS decides what that is: on a wide
    screen the rail widens and the stage reflows beside it; on a phone a drawer slides in over a scrim. Either way the
    nav never sits on top of the card undimmed. */
-export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stage, evidencePanel, dock, navOpen, onNavOpen }: ShellProps) {
+export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stage, evidencePanel, dock, navOpen, onNavOpen, kitClosed = false }: ShellProps) {
   const scrim = useRef<HTMLButtonElement>(null);
   /* One active marker for the whole nav. It glides from the screen you were on to the one you chose. */
   const navlist = useRef<HTMLDivElement>(null);
@@ -91,6 +94,7 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
               </button>
             ))}
           </div>
+          <FieldKit closed={kitClosed} />
           <ThemeSwitcher />
         </nav>
 

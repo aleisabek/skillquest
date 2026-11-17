@@ -1,6 +1,8 @@
-/* MOTION, the React side: four hooks over styles/motion.css and motion.ts. None of them holds state or causes a render. */
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+/* MOTION, the React side: hooks over styles/motion.css and motion.ts. Only useMilestones holds state (which key is celebrating). */
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { risen } from './milestones';
 import { flip, motionOn, wakeAmbient } from './motion';
+export { trailingRight } from './milestones';
 
 /** The whole-container entrances in motion.css ([data-enter]). */
 export type Enter = 'rise' | 'fade' | 'next' | 'prev' | 'flip';
@@ -75,4 +77,30 @@ export function useGlide<T extends HTMLElement>(container: RefObject<HTMLElement
 /** Wakes the ambient layers (sky drift, scan line) whenever one of `deps` changes; they settle again a few seconds later. */
 export function useAmbient(...deps: unknown[]): void {
   useEffect(() => { wakeAmbient(); }, deps);   // the caller's values ARE the dependency list (always the same number of them)
+}
+
+/* ---------- milestones: what just went UP, for one celebration ---------- */
+/* The last value seen for each scope:key, for this page's life. A screen that re-mounts (you finish Learn in Study,
+   then come back to Today) still sees the rise. The FIRST sighting of a key is only remembered, never celebrated, so
+   opening the app on a finished day plays nothing. Nothing here is saved: a reload starts quiet. */
+const seenMilestones = new Map<string, number>();
+const CELEBRATE_MS = 1400;
+
+/**
+ * Which of `values` rose since this page last saw them. A key is in the returned set for about 1.4 s after its value
+ * goes up, then drops out; put `data-celebrate` on the element while it is in. In Calm, motion.css plays nothing, so
+ * the attribute is harmless there. Values that fall (a new day, a review going overdue) are recorded quietly.
+ */
+export function useMilestones(scope: string, values: Record<string, number>): ReadonlySet<string> {
+  const [live, setLive] = useState<ReadonlySet<string>>(() => new Set());
+  const sig = Object.entries(values).map(([k, v]) => `${k}=${v}`).join('&');
+  useEffect(() => {
+    const rose = risen(seenMilestones, scope, values);
+    if (!rose.length) return;
+    setLive(prev => new Set([...prev, ...rose]));
+    const t = setTimeout(() => setLive(prev => { const next = new Set(prev); for (const k of rose) next.delete(k); return next; }), CELEBRATE_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `sig` is `values`, flattened so a new object of the same numbers is not a change
+  }, [scope, sig]);
+  return live;
 }

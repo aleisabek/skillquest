@@ -1,3 +1,4 @@
+import { trailingRight, useMilestones } from '../motion/hooks';
 import { pad } from '../shell/AppShell';
 import type { Session } from './useSession';
 
@@ -5,23 +6,28 @@ import type { Session } from './useSession';
 function Progress({ session }: { session: Session }) {
   const { state: s } = session;
   const at = Math.min(s.i + 1, s.items.length);
+  /* three or more right in a row: the strip's leading edge shimmers once per new right answer (motion.css) */
+  const combo = trailingRight(s.results);
+  const hot = useMilestones('study-combo', { combo: combo >= 3 ? combo : 0 }).has('combo');
   return (
     <div className="sq-progress" role="img"
       aria-label={`Item ${at} of ${s.items.length}. ${session.right} right, ${session.assisted} with a hint, ${session.wrong} missed.`}>
       <span className="sq-count"><b>{pad(at)}</b>/{pad(s.items.length)}</span>
-      <div className="sq-segs">
+      <div className="sq-segs" data-combo={hot || undefined}>
         {s.items.map((_, n) => <i key={n} data-state={s.results[n] ?? (n === s.i ? 'now' : 'todo')} />)}
       </div>
     </div>
   );
 }
 
-interface DockProps { session: Session; evidenceShown: boolean; onEvidence: () => void; onRestart: () => void }
+interface DockProps { session: Session; evidenceShown: boolean; onEvidence: () => void; onRestart: () => void;
+  /** where this session was started from (Job prep, Review, Today): a finished session offers the way back */
+  back?: { label: string; on: () => void } }
 
 /* THE DOCK. Progress, then three slots that never move: [Why] | [secondary] [primary]. What a slot does changes with
    the state of the card, but its place on screen (and under the thumb) does not. Only the primary slot is filled with
    the accent color, so there is always exactly one obvious next step. */
-export function Dock({ session, evidenceShown, onEvidence, onRestart }: DockProps) {
+export function Dock({ session, evidenceShown, onEvidence, onRestart, back }: DockProps) {
   const { state: s, item, done, dispatch } = session;
   const card = item?.kind === 'card';
 
@@ -29,6 +35,8 @@ export function Dock({ session, evidenceShown, onEvidence, onRestart }: DockProp
      a shortcut shows the same look through pressKey() (motion/motion.ts), which finds the button by this attribute. */
   let secondary = <button className="sq-btn" data-key="h" disabled={done || s.revealed || s.hinted} onClick={() => dispatch({ type: 'hint' })}>Hint <kbd>H</kbd></button>;
   let primary = <button className="sq-btn" data-kind="primary" onClick={onRestart}>New session</button>;
+  /* finished, and started from another screen: the secondary slot (Hint, disabled by now) becomes the way back */
+  if (done && back) secondary = <button className="sq-btn" onClick={back.on} title={`Back to ${back.label}`}>‹ {back.label}</button>;
   if (!done && card && !s.revealed) primary = <button className="sq-btn" data-kind="primary" data-key="space enter" onClick={() => dispatch({ type: 'flip' })}>Flip <kbd>Space</kbd></button>;
   if (!done && card && s.revealed) {
     secondary = <button className="sq-btn" data-key="1" onClick={() => dispatch({ type: 'rate', good: false })}>↺ Again <kbd>1</kbd></button>;

@@ -817,6 +817,31 @@ checklist in `V2_UPGRADE_STATE.md`.
   exam-focus tile on Today; `reviewsFirst()`.
 - **Shared helpers.** `pad()` lives in `shell/AppShell.tsx`. The Classic nav strip fades the edge that has more to scroll.
 
+## 13c. V3 polish (2026-11-17)
+
+Reasons and reverts: `AUTONOMOUS_DECISIONS.md` V3-1 to V3-12. Checklist: `V3_POLISH_STATE.md`.
+
+- **Exam dock: 4 slots.** `[✕ End] [⚑ Flag] | [‹ Prev] [Next ›]` (`data-slots="4"`); ✕ End answers Esc and asks once
+  when anything is answered. The count (`01/20 ▴`) opens the question grid (also G); B jumps to the next blank. The
+  `.sq-count` element holds only the count text: the layout check reads it.
+- **Pace** is pure (`drill/pace.ts`): the question you are on keeps its allowance (exam seconds ÷ questions). The exam
+  also expires on tab wake, not only on its timer.
+- **Motifs** (`styles/motifs.css`): one per look, the look's tokens painted through SVG masks, two layers
+  (`--sq-mo-a*`, `--sq-mo-b*`), between the page and the panels. Planet only on Warp and Aurora. Still every look dark.
+- **Celebrations** (`useMilestones` in `motion/hooks.ts`, pure parts in `motion/milestones.ts`): `data-celebrate`
+  for ~1.4 s when a real value RISES (never on first sight). Overlays rest at opacity 0 inside their host (section 14's
+  rules hold). Places: Today steps/dock/streak/dial, lab VERIFIED scanline, Guide READ stamp and area counter, combo
+  shimmer (3+ right, not in exams), finish-dial ring.
+- **Field kit** (`ref/`): ports, defender commands, cloud audit commands, ATT&CK tactics (defender's view), OWASP
+  risks, keys. `?` or ⌗ Kit. Closed book during a practice exam. Its text must pass the Offensive Security safety scan
+  (`tests/feature-v3-web.js` runs that scanner's own patterns over it).
+- **Job prep:** prerequisite pills on locked levels start a Study session on that track; the exam pane names the
+  biggest-gain domain (`jobprep/lever.ts`). A Study session started from another screen offers "‹ <screen>" when done.
+- **Backups:** Look → Progress on this device. Same format as the vanilla backup; import sanitizes, merges by default,
+  keeps the previous save as `skillquest-web-v1.before-import-<time>` (newest 3), and clears a blocked save.
+- **Tests:** `tests/feature-v3-web.js` imports the pure `.ts` modules directly (Node strips the types). Keep logic you
+  want tested in files with no React, DOM or extensionless imports.
+
 ## 14. Motion system
 
 The whole of it is three places: **tokens** in `styles/tokens.css`, **keyframes and classes** in

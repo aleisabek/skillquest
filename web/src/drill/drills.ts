@@ -46,7 +46,7 @@ export interface SetRun extends Base { kind: 'set'; set: SetKind; title: string;
 export interface TicketRun extends Base { kind: 'ticket'; day: string; sc: number; step: number; score: number; order: number[]; pick: number | null; marks: number[]; mission: string | null; pct: number }
 export interface IvRun extends Base { kind: 'iv'; day: string; notes: string; list: number[]; at: number; revealed: boolean; checked: boolean[]; rated: number | null; mission: string | null; title: string; timer: number | null; ratings: number[] }
 export interface ExamReport { right: number; n: number; pct: number; used: number; byDom: Record<number, { r: number; t: number }>; weakTrack: string | null }
-export interface ExamRun extends Base { kind: 'exam'; cert: LegacyCert; items: ExamItem[]; i: number; secs: number; start: number; confirm: boolean; report: ExamReport | null; review: boolean }
+export interface ExamRun extends Base { kind: 'exam'; cert: LegacyCert; items: ExamItem[]; i: number; secs: number; start: number; confirm: boolean; report: ExamReport | null; review: boolean; quitAsk?: boolean }
 export interface PbqResult { parts: { ok: boolean; text: string }[]; model: string; revealed: boolean; frac: number }
 export interface PbqRun extends Base { kind: 'pbq'; list: PbqTask[]; i: number; vals: Record<number, string>; res: number[]; after: PbqResult | null; confirm: boolean }
 export type Run = SetRun | TicketRun | IvRun | ExamRun | PbqRun;
@@ -240,11 +240,17 @@ export function useDrills() {
   const examEnd = run?.kind === 'exam' && !run.report ? run.start + run.secs * 1000 : null;
   useEffect(() => {
     if (examEnd === null) return;
-    const t = setTimeout(() => {
+    const expire = () => {
       const r = live.current;
-      if (r?.kind === 'exam' && !r.report) commit({ ...r, report: recordExam(r), confirm: false });
-    }, Math.max(0, examEnd - Date.now()));
-    return () => clearTimeout(t);
+      if (r?.kind === 'exam' && !r.report && Date.now() >= r.start + r.secs * 1000) commit({ ...r, report: recordExam(r), confirm: false, quitAsk: false });
+    };
+    const t = setTimeout(expire, Math.max(0, examEnd - Date.now()));
+    /* V3: a laptop that slept through the end, or a background tab whose timer was throttled, fires late. Coming back
+       to the tab checks the wall clock at once, so the exam is never left open past its time. */
+    const onWake = () => { if (document.visibilityState === 'visible') expire(); };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', onWake); window.removeEventListener('focus', onWake); };
   }, [examEnd, commit]);
 
   const start = useMemo(() => ({
@@ -393,9 +399,11 @@ export function useDrills() {
     pick: (k: number) => patch<ExamRun>(r => {
       if (r.report) return r;
       const items = r.items.map((it, j) => (j === r.i ? { ...it, pick: k } : it));
-      return { ...r, items, confirm: false, i: r.i < items.length - 1 ? r.i + 1 : r.i };
+      return { ...r, items, confirm: false, quitAsk: false, i: r.i < items.length - 1 ? r.i + 1 : r.i };
     }),
-    go: (i: number) => patch<ExamRun>(r => (r.report || i < 0 || i >= r.items.length ? r : { ...r, i, confirm: false })),
+    go: (i: number) => patch<ExamRun>(r => (r.report || i < 0 || i >= r.items.length ? r : { ...r, i, confirm: false, quitAsk: false })),
+    /** ✕ End: with any answer in, the first press asks and the second ends (nothing recorded); a blank exam just ends */
+    quit: () => { const r = live.current; if (r?.kind !== 'exam') return; if (r.report || r.quitAsk || !r.items.some(x => x.pick !== null)) { set(null); return; } commit({ ...r, quitAsk: true }); },
     flag: () => patch<ExamRun>(r => (r.report ? r : { ...r, items: r.items.map((it, j) => (j === r.i ? { ...it, flag: !it.flag } : it)) })),
     /** with questions left blank the first press asks; the second submits. `force`: the clock ran out. */
     submit: (force = false) => patch<ExamRun>(r => {
@@ -405,6 +413,13 @@ export function useDrills() {
       return { ...r, report: recordExam(r), confirm: false };
     }),
     review: () => patch<ExamRun>(r => ({ ...r, review: !r.review })),
+    /** B: the next question with no answer yet, after this one (it wraps round); stays put when none is blank */
+    nextBlank: () => patch<ExamRun>(r => {
+      if (r.report) return r;
+      const n = r.items.length;
+      for (let k = 1; k <= n; k++) { const j = (r.i + k) % n; if (r.items[j]!.pick === null && j !== r.i) return { ...r, i: j, confirm: false, quitAsk: false }; }
+      return r;
+    }),
   };
 
   /* ---- a PBQ round (pbq.js) ---- */

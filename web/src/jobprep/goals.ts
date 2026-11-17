@@ -16,7 +16,9 @@ import { tracks } from '../data/model';
 import { CERTS, engine, type LegacyCert } from '../engine/engine';
 import { useProgress } from '../state/store';
 
-export interface GoalItem { tid: string; lv: number; name: string; retained: number; open: boolean; unlock: string }
+/** one track a locked level is waiting on: its Level 1 average now, against the bar it must reach (engine PATH.solid) */
+export interface Prereq { tid: string; name: string; at: number; of: number; met: boolean }
+export interface GoalItem { tid: string; lv: number; name: string; retained: number; open: boolean; unlock: string; needs: Prereq[] }
 export interface Goal { id: string; name: string; status: string; items: GoalItem[]; score: number; kind: 'path' | 'exam' }
 export interface DomainRow { n: number; name: string; weight: number; fixed: number; retained: number; generated: number; measured: boolean }
 
@@ -31,7 +33,9 @@ const trackName = (tid: string) => tracks.find(t => t.id === tid)?.name ?? tid;
 
 function item(tid: string, lv: number): GoalItem {
   const open = engine.trackOpen(tid);
-  return { tid, lv, name: `${trackName(tid)} L${lv}`, retained: engine.mastery(tid, lv), open, unlock: open ? '' : engine.unlockText(tid) };
+  /* floored like unlockText, so 69.6 never reads 70/70 */
+  const needs = open ? [] : (engine.PATH.after[tid] ?? []).map(t => { const at = Math.floor(engine.trackL1Avg(t)), of = engine.PATH.solid; return { tid: t, name: trackName(t), at, of, met: at >= of }; });
+  return { tid, lv, name: `${trackName(tid)} L${lv}`, retained: engine.mastery(tid, lv), open, unlock: open ? '' : engine.unlockText(tid), needs };
 }
 const average = (items: GoalItem[]) => (items.length ? Math.round(items.reduce((a, it) => a + it.retained, 0) / items.length) : 0);
 

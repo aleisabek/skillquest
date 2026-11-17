@@ -98,3 +98,46 @@ export function useProgress(): { S: Progress; version: number; status: SaveStatu
 }
 export const getProgress = (): Progress => engine.getState();
 export const saveStatus = (): SaveStatus => status;
+
+/* ---------- V3: backups, so progress is never trapped in one browser ----------
+   A backup is the progress object as JSON: the SAME format the vanilla app downloads (app.js downloadBackup), so a
+   file from either app opens in the other. Import always goes through the engine's own sanitizeBackup (types,
+   ranges, dates, no __proto__ keys), never straight into the save.
+
+   Import keeps the progress it is about to change: the current save is copied aside first under
+   `skillquest-web-v1.before-import-<time>` (the newest three are kept). MERGE (the default) keeps the best of both
+   (engine.mergeProgress); REPLACE is the backup as it is. An import is also the way out of a blocked save (a save
+   that could not be read): the unreadable copy is already set aside, so a good backup may be saved over it. */
+const BEFORE = `${STORAGE_KEY}.before-import-`;
+
+/** the progress as a backup file's text, and its file name; marks today as the last backup */
+export function backupText(): { name: string; text: string } {
+  const S = engine.getState();
+  const day = engine.dayStr();
+  S.lastBackup = day;
+  save();
+  return { name: `skillquest-backup-${day}.json`, text: JSON.stringify(S, null, 1) };
+}
+
+export type ImportResult = 'merged' | 'replaced' | 'bad' | 'unsaved';
+/** brings a backup in. 'bad': not a SkillQuest backup (nothing changed); 'unsaved': applied but storage refused it */
+export function importBackup(raw: string, mode: 'merge' | 'replace'): ImportResult {
+  let b: Progress | null = null;
+  try { b = engine.sanitizeBackup(JSON.parse(raw)); } catch { b = null; }
+  if (!b) return 'bad';
+  try {
+    const cur = localStorage.getItem(STORAGE_KEY);
+    if (cur) {
+      localStorage.setItem(BEFORE + Date.now(), cur);
+      const old: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k?.startsWith(BEFORE)) old.push(k); }
+      old.sort().slice(0, -3).forEach(k => localStorage.removeItem(k));
+    }
+  } catch { /* no room for the copy: the import still goes ahead; the engine state below is what gets saved */ }
+  const next = mode === 'merge'
+    ? engine.mergeProgress(engine.getState(), b)
+    : engine.recountStreak(engine.migrateQuiz(engine.migrateTerm(Object.assign(fresh(), b))));
+  if (status.blocked) { setStatus({ blocked: false }); engine.setSaveBlocked(false); warned = false; }
+  engine.setState(next);
+  return save() ? (mode === 'merge' ? 'merged' : 'replaced') : 'unsaved';
+}

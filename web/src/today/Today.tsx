@@ -8,6 +8,7 @@
    edge, and the dock's main button is Next up. */
 import { useLayoutEffect, useRef } from 'react';
 import { Dial } from '../motion/primitives';
+import { useMilestones } from '../motion/hooks';
 import { Icon, pad, SCREENS } from '../shell/AppShell';
 import { setExamDate } from '../state/record';
 import { useTheme } from '../theme/ThemeProvider';
@@ -61,14 +62,16 @@ function stepGo(s: LoopStep, t: Today, a: TodayActions) {
 
 function Loop({ t, a }: { t: Today; a: TodayActions }) {
   const nextStep = t.steps.find(s => s.state === 'todo')?.id;
+  /* a step that just turned done bursts once (motion.css, [data-celebrate]); the whole loop at 4/4 bursts the dial */
+  const won = useMilestones('today-steps', { ...Object.fromEntries(t.steps.map(s => [s.id, s.state === 'done' ? 1 : 0])), all: t.full ? 1 : 0 });
   return (
     <div className="sq-dtile sq-dloop" data-span="full">
-      <Dial key={t.doneCount} value={t.doneCount / 4} tone={t.full ? 'ok' : undefined} label={`Today’s loop: ${t.doneCount} of 4 steps done`}>{t.doneCount}/4</Dial>
+      <Dial key={t.doneCount} value={t.doneCount / 4} tone={t.full ? 'ok' : undefined} burst={won.has('all')} label={`Today’s loop: ${t.doneCount} of 4 steps done`}>{t.doneCount}/4</Dial>
       <p className="sq-dnext"><span className="sq-label">Next up</span><b>{t.full ? 'Done for today ✓ · ' : ''}{t.next.label}</b></p>
       <div className="sq-dsteps" role="list" aria-label="Today’s loop">
         {t.steps.map(s => (
           <div key={s.id} role="listitem">
-            <button className="sq-dstep" data-step={s.id} data-state={s.state} data-next={s.id === nextStep || undefined} onClick={() => stepGo(s, t, a)} title={s.detail}>
+            <button className="sq-dstep" data-step={s.id} data-state={s.state} data-next={s.id === nextStep || undefined} data-celebrate={won.has(s.id) || undefined} onClick={() => stepGo(s, t, a)} title={s.detail}>
               <span className="sq-mark" aria-hidden="true">{STEP_MARK[s.state]}</span>
               <span className="sq-dsteptext"><b>{s.name}</b><span>{s.detail}</span></span>
               <span className="sr-only">{STEP_SAYS[s.state]}</span>
@@ -109,13 +112,14 @@ function Focus({ t, a }: { t: Today; a: TodayActions }) {
 }
 
 function Streak({ t }: { t: Today }) {
+  const grew = useMilestones('today-streak', { streak: t.streak }).has('streak');
   const n = { full: 0, part: 0, miss: 0, today: 0 };
   for (const c of t.strip) n[c.cell]++;
   return (
     <div className="sq-dtile" data-priority="2">
       <span className="sq-label">Streak · last 14 days</span>
       <span className="sq-dnum">{t.streak}<small> day{t.streak === 1 ? '' : 's'} · best {t.best}</small></span>
-      <div className="sq-segs sq-dstrip" role="img" aria-label={`Last 14 days: ${n.full} full, ${n.part} partly done, ${n.miss} with nothing done`}>
+      <div className="sq-segs sq-dstrip" data-celebrate={grew || undefined} role="img" aria-label={`Last 14 days: ${n.full} full, ${n.part} partly done, ${n.miss} with nothing done`}>
         {t.strip.map(c => <i key={c.day} data-state={CELL[c.cell]} title={`${c.day}: ${CELL_SAYS[c.cell]}`} />)}
       </div>
       <span className="sq-dsmall">A streak day needs the whole loop: learn, practice, apply, reviews.</span>
@@ -213,12 +217,13 @@ export function TodayDock({ today: t, actions }: { today: Today; actions: TodayA
     if (n.kind === 'lesson') actions.onLesson(n.id); else if (n.kind === 'practice') actions.onPractice(); else if (n.kind === 'apply') actions.onApply();
     else if (n.kind === 'study') actions.onStudy(n.trackId); else actions.onReview();
   };
+  const stepped = useMilestones('today-dock', { done: t.doneCount }).has('done');
   return (
     <footer className="sq-dock sq-panel" data-complete={t.full || undefined}>
       <div className="sq-dockrow">
         <div className="sq-progress" role="img" aria-label={`Today’s loop: ${t.doneCount} of 4 steps done`}>
           <span className="sq-count"><b>{pad(t.doneCount)}</b>/04</span>
-          <div className="sq-segs">
+          <div className="sq-segs" data-celebrate={stepped || undefined}>
             {(t.steps.length ? t.steps : [null, null, null, null]).map((s, i) =>
               <i key={s?.id ?? i} data-state={s?.state === 'done' ? 'right' : s && s.id === nextStep ? 'now' : 'todo'} />)}
           </div>

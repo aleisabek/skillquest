@@ -12,7 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Lesson } from '../data/model';
 import { engine } from '../engine/engine';
-import { useEnter } from '../motion/hooks';
+import { useEnter, useMilestones } from '../motion/hooks';
 import { FlowLink } from '../motion/primitives';
 import { Icon, pad, SCREENS } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
@@ -36,6 +36,11 @@ function LessonList({ guide }: { guide: Guide }) {
     if (r.top < b.top) list.scrollTop -= b.top - r.top + 8; else if (r.bottom > b.bottom) list.scrollTop += r.bottom - b.bottom + 8;
   }, [chosen, guide.area]);
   const groups = guide.areas.filter(a => guide.area === 'all' || a.name === guide.area);
+  const areaRead = (name: string) => guide.lessons.filter(l => l.area === name && guide.readOn(l.id)).length;
+  /* an area's "n/m read" counter ticks up once when a lesson in it is finished (counted over every lesson, not the filter) */
+  const areaUp = useMilestones('guide-areas', Object.fromEntries(guide.areas.map(a => [a.name, areaRead(a.name)])));
+  /* Finish records the read and moves on to the next lesson, so the lesson just read is stamped where it still shows: its ✓ in this list */
+  const rowUp = useMilestones('guide-rows', Object.fromEntries(guide.lessons.map(l => [l.id, guide.readOn(l.id) ? 1 : 0])));
   let n = 0;
   return (
     <div ref={box} className="sq-wb-list">
@@ -48,7 +53,7 @@ function LessonList({ guide }: { guide: Guide }) {
       </label>
       {groups.map(a => (
         <section key={a.name} className="sq-ls-group" aria-label={a.name}>
-          <span className="sq-label">{a.name} · {guide.shown.filter(l => l.area === a.name && guide.readOn(l.id)).length}/{a.count} read</span>
+          <span className="sq-label sq-m-count" data-celebrate={areaUp.has(a.name) || undefined}>{a.name} · {areaRead(a.name)}/{a.count} read</span>
           {/* rows arrive one after another; only the first dozen wait their turn, so a list of 102 is not three seconds of entrance */}
           <div className="sq-rows sq-m-stagger" role="list">
             {guide.shown.filter(l => l.area === a.name).map(l => {
@@ -58,7 +63,7 @@ function LessonList({ guide }: { guide: Guide }) {
                 <div key={l.id} role="listitem" style={{ '--i': Math.min(n++, 11) }}>
                   <button className="sq-opt sq-row" data-lesson={l.id} data-state={on ? 'picked' : 'idle'} data-progress={read ? 'done' : 'new'}
                     aria-current={on ? 'true' : undefined} onClick={() => guide.select(l.id)}>
-                    <span className="sq-mark sq-rowmark" aria-hidden="true">{read ? '✓' : ''}</span>
+                    <span className="sq-mark sq-rowmark sq-m-stamp" aria-hidden="true" data-celebrate={rowUp.has(l.id) || undefined}>{read ? '✓' : ''}</span>
                     <span className="sq-rowtext"><b>{l.name}</b><span>{!open ? '⊘ locked · preview only' : read ? `read ${read}` : 'not read yet'}</span></span>
                     <span className="sq-pill">{levelsOf(l)}</span>
                     <span className="sr-only">{says}</span>
@@ -255,6 +260,8 @@ function LessonPane({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson
   const { kind, page, pages, sub, parts } = guide;
   const read = guide.readOn(lesson.id);
   const [status] = engine.skillStatus(lesson.id);
+  /* finishing the last page stamps the READ badge once (per lesson: opening one read last week plays nothing) */
+  const stamped = useMilestones(`lesson:${lesson.id}`, { read: guide.readToday ? 1 : 0 }).has('read');
   // The page slides in from the side it was asked from, and rises for a new lesson. The container stays mounted
   // (it holds the aria-live line), so the entrance is restarted on it (motion/hooks.ts).
   const pageBox = useRef<HTMLDivElement>(null);
@@ -266,7 +273,7 @@ function LessonPane({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson
           <span className="sq-label">{lesson.area} · {levelsOf(lesson)} · practice score {engine.skillScore(lesson.id)}% ({status})</span>
           <h2 className="sq-wb-title">{lesson.name}</h2>
         </div>
-        <span className="sq-pill" data-tone={guide.locked ? 'warn' : read ? 'ok' : undefined}>
+        <span className="sq-pill sq-m-stamp" data-tone={guide.locked ? 'warn' : read ? 'ok' : undefined} data-celebrate={stamped || undefined}>
           {guide.locked ? <>⊘ <b>preview</b></> : read ? <>✓ <span className="sq-pillword">read</span> <b>{read}</b></> : <>○ <b>not read</b></>}
         </span>
       </div>

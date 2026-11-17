@@ -52,10 +52,12 @@ export function VerifyBadge({ verified = false, state = verified ? 'verified' : 
  * Honest labels (spec rule 7): what feeds this is a practice score or a count. Never caption it mastery or readiness,
  * and never draw it from a number the engine did not give you.
  */
-export function Dial({ value, tone, children, label }: { value: number; tone?: 'ok' | 'warn'; children?: ReactNode; label: string }) {
+export function Dial({ value, tone, children, label, burst }: { value: number; tone?: 'ok' | 'warn'; children?: ReactNode; label: string; burst?: boolean }) {
   const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
+  /* burst: one ring that blooms out of the dial as its arc lands (a finished run, a full loop). It is an overlay that
+     rests invisible, so in Calm, or once it has played, the dial is exactly the same. */
   return (
-    <span className="sq-dial" data-tone={tone} role="img" aria-label={label} style={{ '--pct': pct }}>
+    <span className="sq-dial" data-tone={tone} data-celebrate={burst || undefined} role="img" aria-label={label} style={{ '--pct': pct }}>
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <circle className="sq-dial-track" cx="18" cy="18" r="15.5" />
         {pct > 0 && <circle className="sq-dial-arc sq-m-sweep" cx="18" cy="18" r="15.5" pathLength={100} />}

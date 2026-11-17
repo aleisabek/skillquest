@@ -17,7 +17,7 @@ import { ReviewDock, ReviewStage } from './review/Review';
 import { useReview } from './review/journal';
 import { TodayDock, TodayStage, type TodayActions } from './today/Today';
 import { useToday } from './today/loop';
-import { AppShell, type ScreenId, type Stat } from './shell/AppShell';
+import { AppShell, SCREENS, type ScreenId, type Stat } from './shell/AppShell';
 import { ToastHost } from './shell/Toast';
 import { useProgress } from './state/store';
 import { Dock } from './study/Dock';
@@ -72,7 +72,10 @@ export default function App() {
   const toggleEvidence = useCallback(() => setPin({ at: pinKey, mode: evidenceShown ? 'closed' : 'open' }), [pinKey, evidenceShown]);
   const changeTrack = (id: string) => { setTrackId(id); session.restart(id); setPin(null); };
   /* the quick launches on Today, Review and Job prep: a Study session on one track, a lesson, the Review screen */
-  const studyTrack = (id: string) => { changeTrack(tracks.some(t => t.id === id) ? id : trackId); setScreen('study'); };
+  /* V3: a session started from another screen (a prerequisite pill on Job prep, Review's Drill, Today's weakest
+     track) remembers where it came from, and the finished session's dock offers the way back */
+  const [studyFrom, setStudyFrom] = useState<ScreenId | null>(null);
+  const studyTrack = (id: string) => { changeTrack(tracks.some(t => t.id === id) ? id : trackId); setStudyFrom(screen === 'study' ? null : screen); setScreen('study'); };
   const actions: TodayActions = {
     onLesson: id => { guide.select(id); setScreen('guide'); }, onReview: () => setScreen('review'), onStudy: studyTrack, onLab: openLab,
     onPractice: () => drills.start.mix('today'), onApply: () => drills.start.apply('today'),
@@ -91,6 +94,12 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
+      /* Esc inside a drill's own answer box (Terminal, SQL) still reaches ✕ End: Esc types nothing there */
+      if (drill && e.key === 'Escape' && el?.closest('.sq-drill input, .sq-drill textarea')) {
+        const b = document.querySelector<HTMLButtonElement>('.sq-dock [data-key="escape"]');
+        if (b && !b.disabled) { e.preventDefault(); pressKey('escape'); b.click(); }
+        return;
+      }
       if (el?.closest('input, textarea, select, [contenteditable], [popover]')) return;     // typing, or the look picker
       const k = e.key.toLowerCase();
       if (k === 't') { nextTheme(); return; }
@@ -105,6 +114,8 @@ export default function App() {
         if (k >= '1' && k <= '9') press(`.sq-drill .sq-opt[data-key="${k}"]`, k);
         else if (k === 'h') press('.sq-dock [data-key="h"]', 'h');
         else if (k === 'n') press('.sq-drill [data-key="n"]', 'n');                       // an exam's "Next flagged"
+        else if (k === 'escape') press('.sq-dock [data-key="escape"]', 'escape');          // ✕ End (an exam asks first)
+        else if (k === 'b' && drill.kind === 'exam' && !drill.report) drills.exam.nextBlank();   // the next unanswered question
         else if (k === 'enter') { e.preventDefault(); press('.sq-dock [data-kind="primary"]', 'enter'); }
         return;
       }
@@ -176,7 +187,8 @@ export default function App() {
   return (
     <>
     <AppShell
-      screen={screen} onScreen={setScreen} navOpen={navOpen} onNavOpen={setNavOpen}
+      screen={screen} onScreen={id => { setStudyFrom(null); setScreen(id); }} navOpen={navOpen} onNavOpen={setNavOpen}
+      kitClosed={drills.run?.kind === 'exam' && !drills.run.report}
       stats={stats}
       telemetryEnd={studying && (
         <label className="flex items-center gap-2">
@@ -197,7 +209,8 @@ export default function App() {
       evidencePanel={studying ? <Evidence session={session} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}
       dock={drill ? <DrillDock drills={drills} actions={{ onStudy: studyTrack }} />
         : consoleKind ? <ConsoleDock kind={consoleKind} drills={drills} onLabs={() => setHandsTab('labs')} />
-        : studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)} />
+        : studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)}
+            back={studyFrom ? { label: SCREENS.find(x => x.id === studyFrom)?.label ?? '', on: () => { setScreen(studyFrom); setStudyFrom(null); } } : undefined} />
         : onLabs ? <HandsOnDock bench={bench} /> : onGuide ? <GuideDock guide={guide} /> : onToday ? <TodayDock today={today} actions={actions} />
           : onReview ? <ReviewDock review={review} onStudy={studyTrack} /> : <JobPrepDock jobprep={jobs} onStudy={studyTrack} />}
     />

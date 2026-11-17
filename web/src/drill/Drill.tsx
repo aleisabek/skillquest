@@ -6,21 +6,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { fromContent, plain } from '../data/model';
 import { DB, IV, PBQ_STATION, SCEN, type Cell } from '../engine/engine';
-import { useEnter, type Enter } from '../motion/hooks';
+import { trailingRight, useEnter, useMilestones, type Enter } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
 import { Icon, pad, SCREENS } from '../shell/AppShell';
 import { hasArtifact, Rich } from '../study/StudyStage';
 import { useFit } from '../study/fit';
 import { useTheme } from '../theme/ThemeProvider';
+import { examLeft, examPace } from './pace';
 import { IV_CATS, IV_SECS, type Drills, type ExamRun, type IvRun, type Outcome, type PbqRun, type Run, type SetRun, type TicketRun } from './drills';
 
-/** pace against 60 s a question: the time the answered questions were worth, minus the time used */
+/** pace: drill/pace.ts (the question you are on keeps its allowance, so question 1 never starts "behind") */
 export const EXAM_PACE = 60;
 function paceText(r: ExamRun, now: number) {
-  const used = Math.floor((now - r.start) / 1000), answered = r.items.filter(x => x.pick !== null).length;
-  const diff = answered * EXAM_PACE - used;
-  if (Math.abs(diff) < 10) return 'on pace';
-  return `${clock(Math.abs(diff))} ${diff > 0 ? 'ahead' : 'behind'}`;
+  const p = examPace((now - r.start) / 1000, r.items.filter(x => x.pick !== null).length, r.items.length, r.secs);
+  return p.state === 'on' ? 'on pace' : `${clock(p.secs)} ${p.state}`;
 }
 const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${pad(Math.max(0, s) % 60)}`;
 /* 24px stroke icons (the shell's set) for the mode badge: how you answer this card */
@@ -208,7 +207,7 @@ function TicketBody({ r, d }: { r: TicketRun; d: Drills }) {
     return (
       <div className="grid gap-[.9em] content-center">
         <div className="sq-zone" data-align="center"><span className="sq-label sq-kicker">Ticket closed</span><p className="sq-front m-0">{sc.title}</p></div>
-        <div className="sq-dr-score"><Dial key={r.pct} value={r.pct / 100} tone={r.pct >= 90 ? 'ok' : undefined} label={`Practice score ${r.pct} of 100`}>{r.pct}%</Dial>
+        <div className="sq-dr-score"><Dial key={r.pct} value={r.pct / 100} tone={r.pct >= 90 ? 'ok' : undefined} burst label={`Practice score ${r.pct} of 100`}>{r.pct}%</Dial>
           <p className="m-0">{r.pct >= 90 ? 'Ticket handled like a pro. This is exactly the thinking interviewers listen for.' : r.pct >= 70 ? 'Solid work. Re-read the feedback on the steps where you lost points, then play it again.' : 'Good practice. Play it again tomorrow; the order of the choices changes each time.'}</p></div>
         <p className="sq-dsmall m-0">A practice score: your best is kept. Interview tip: retell this as a “how would you handle…” answer.{r.mission ? ' Today’s Apply step is done.' : ''}</p>
       </div>
@@ -328,7 +327,7 @@ function ExamReport({ r, d }: { r: ExamRun; d: Drills }) {
           <div className="sq-zone"><span className="sq-label">Partial practice results</span>
             <h2 className="sq-wb-title">{rep.right} / {rep.n} on what this practice covers</h2>
             <span className="sq-dsmall">Time used: {Math.floor(rep.used / 60)} min {rep.used % 60} s of {Math.round(r.secs / 60)} min</span></div>
-          <Dial key={rep.pct} value={rep.pct / 100} tone={rep.pct >= 85 ? 'ok' : undefined} label={`Practice score ${rep.pct} of 100 on the covered domains. Not a CompTIA score.`}>{rep.pct}%</Dial>
+          <Dial key={rep.pct} value={rep.pct / 100} tone={rep.pct >= 85 ? 'ok' : undefined} burst label={`Practice score ${rep.pct} of 100 on the covered domains. Not a CompTIA score.`}>{rep.pct}%</Dial>
         </div>
         <p className="sq-wb-goal">{rep.pct >= 85 ? 'Strong on what was tested.' : rep.pct >= 75 ? 'Good on what was tested. Drill your weakest domain.' : 'Keep building. Read the lessons for your weakest domain and drill it before the next attempt.'} This measures only the covered domains, with questions you may have seen before, and no performance-based questions. It does not predict a CompTIA score.</p>
         <p className="sq-dsmall m-0">{plain(fromContent(d.coverage(r.cert)))}</p>
@@ -367,7 +366,7 @@ function PbqBody({ r, d }: { r: PbqRun; d: Drills }) {
     const pct = Math.round(r.res.reduce((a, b) => a + b, 0) / Math.max(1, r.res.length) * 100);
     return (
       <div className="sq-dr-pbq sq-dr-pane" data-done>
-        <div className="sq-dr-score"><Dial key={pct} value={pct / 100} tone={pct === 100 ? 'ok' : undefined} label={`Practice score ${pct} of 100`}>{pct}%</Dial>
+        <div className="sq-dr-score"><Dial key={pct} value={pct / 100} tone={pct === 100 ? 'ok' : undefined} burst label={`Practice score ${pct} of 100`}>{pct}%</Dial>
           <p className="m-0"><b>Station status.</b> {pct}% of items right across {r.res.length} tasks: a practice score, not an exam score.</p></div>
         <ul className="sq-dr-list">
           {r.list.map((t, i) => { const v = r.res[i] ?? 0, sys = PBQ_STATION[t.title]?.[0] ?? t.title;
@@ -444,7 +443,7 @@ function cardFor(r: Run, d: Drills, now: number): Card {
   if (r.kind === 'exam') {
     if (r.report) return { size: 'wide', mode: 'exam', says: 'Exam results', crumbs: ['Job prep', r.cert.code, 'Results'], view: r.review ? 'lab' : 'list',
       pills: <span className="sq-pill" data-tone={r.report.pct >= 85 ? 'ok' : undefined}><b>{r.report.pct}%</b></span>, body: <ExamReport r={r} d={d} />, fit: false, key: 'report', enter: 'rise' };
-    const left = r.secs - Math.floor((now - r.start) / 1000), flagged = r.items.filter(x => x.flag).length;
+    const left = examLeft(r.start, r.secs, now), flagged = r.items.filter(x => x.flag).length;
     return { size: 'focal', mode: 'exam', says: 'Practice exam: pick one option, no feedback until you submit', crumbs: ['Job prep', r.cert.code],
       /* the flagged count stays on every screen size (it is what you come back to before submitting); pace is
          60 s a question, the content's "up to 90 questions in 90 minutes" (src/exam.js) */
@@ -490,10 +489,10 @@ export function DrillStage({ drills: d }: { drills: Drills }) {
 }
 
 /* ---------- the dock: progress, then [quiet] | [secondary] [main], the same three slots for every run ---------- */
-interface Slot { label: ReactNode; on?: () => void; disabled?: boolean; dataKey?: string; pressed?: boolean; title?: string }
+interface Slot { label: ReactNode; aria?: string; on?: () => void; disabled?: boolean; dataKey?: string; pressed?: boolean; title?: string }
 const kbd = (k: string) => <kbd>{k}</kbd>;
-function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: number; quiet: Slot; second: Slot; main: Slot; jump?: (i: number) => void } {
-  const end: Slot = { label: '✕ End', on: d.end, title: 'Leave this run. What you did is kept.' };
+function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: number; exit?: Slot; quiet: Slot; second: Slot; main: Slot; jump?: (i: number) => void } {
+  const end: Slot = { label: '✕ End', on: d.end, title: 'Leave this run. What you did is kept. (Esc)', dataKey: 'escape' };
   if (r.kind === 'set') {
     const segs = r.entries.map((_, i) => (i < r.results.length ? SEG[r.results[i]!] : i === r.i && !r.done ? 'now' : 'todo'));
     if (r.done) {
@@ -539,7 +538,9 @@ function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: num
       main: r.report.weakTrack ? { label: <>Drill weakest {kbd('Enter')}</>, on: () => { const t = r.report?.weakTrack; d.end(); if (t) a.onStudy(t); }, dataKey: 'enter', title: 'A Study session on the track of your weakest domain' }
         : { label: <>Done {kbd('Enter')}</>, on: d.end, dataKey: 'enter' } };
     const last = r.i + 1 >= r.items.length, blank = r.items.filter(x => x.pick === null).length;
-    return { segs, at: r.i, jump: (i: number) => d.exam.go(i), quiet: { label: '⚑ Flag', on: d.exam.flag, pressed: !!r.items[r.i]?.flag, title: 'Unsure: it counts as a guess in the practice score' },
+    const exit: Slot = { label: r.quitAsk ? <>✕<span className="sq-endword"> End, discard?</span></> : <>✕<span className="sq-endword"> End</span></>, aria: r.quitAsk ? 'End the exam and discard it' : 'End the exam', on: d.exam.quit, dataKey: 'escape', pressed: r.quitAsk,
+      title: r.quitAsk ? 'Press again (or Esc) to end. Nothing from this exam is recorded.' : 'End this exam (Esc). Asks first once you have answered anything.' };
+    return { segs, at: r.i, exit, jump: (i: number) => d.exam.go(i), quiet: { label: '⚑ Flag', on: d.exam.flag, pressed: !!r.items[r.i]?.flag, title: 'Unsure: it counts as a guess in the practice score' },
       second: { label: '‹ Prev', on: () => d.exam.go(r.i - 1), disabled: r.i === 0 },
       main: last || r.confirm ? { label: <>{r.confirm ? 'Submit anyway' : `Submit${blank ? ` (${blank} blank)` : ''}`} {kbd('Enter')}</>, on: () => d.exam.submit(), dataKey: 'enter' }
         : { label: <>Next › {kbd('Enter')}</>, on: () => d.exam.go(r.i + 1), dataKey: 'enter' } };
@@ -554,19 +555,58 @@ function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: num
 export interface DrillActions { onStudy: (trackId: string) => void }
 export function DrillDock({ drills: d, actions }: { drills: Drills; actions: DrillActions }) {
   const r = d.run!, s = slotsFor(r, d, actions);
+  const [grid, setGrid] = useState(false);
+  const jump = s.jump;
+  /* a combo (3+ right in a row) shimmers the strip's leading edge; never in an exam, which gives no feedback until you submit */
+  const combo = r.kind === 'exam' ? 0 : trailingRight(s.segs);
+  const hot = useMilestones('drill-combo', { combo: combo >= 3 ? combo : 0 }).has('combo');
+  useEffect(() => { if (!jump) setGrid(false); }, [jump]);
+  /* G toggles the grid, Esc closes it before it ever reaches ✕ End (App.tsx leaves both keys to this dock while it is open) */
+  useEffect(() => {
+    if (!jump) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable]')) return;
+      if (e.key.toLowerCase() === 'g') { e.preventDefault(); setGrid(g => !g); }
+      else if (e.key === 'Escape' && grid) { e.preventDefault(); e.stopImmediatePropagation(); setGrid(false); }
+    };
+    /* a tap or click anywhere outside the grid (and its count button) closes it */
+    const onDown = (e: PointerEvent) => { if (grid && !(e.target as HTMLElement | null)?.closest('.sq-jumpgrid, .sq-countbtn')) setGrid(false); };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onDown, true);
+    return () => { window.removeEventListener('keydown', onKey, true); window.removeEventListener('pointerdown', onDown, true); };
+  }, [jump, grid]);
   const btn = (x: Slot, kind?: 'quiet' | 'primary') => (
-    <button className="sq-btn" data-kind={kind} data-key={x.dataKey} disabled={x.disabled || !x.on} onClick={x.on} aria-pressed={x.pressed} title={x.title}>{x.label}</button>
+    <button className="sq-btn" data-kind={kind} data-key={x.dataKey} disabled={x.disabled || !x.on} onClick={x.on} aria-pressed={x.pressed} aria-label={x.aria} title={x.title}>{x.label}</button>
   );
+  const exam = r.kind === 'exam' && !r.report ? r : null;
   return (
     <footer className="sq-dock sq-panel">
+      {grid && exam && jump && (
+        <div className="sq-jumpgrid sq-m-rise" role="dialog" aria-label="Jump to a question">
+          <div className="sq-jumpgrid-head"><span className="sq-label">Jump to</span>
+            <span className="sq-jumpgrid-key"><i data-state="seen" />answered <i data-state="assisted" />flagged <i data-state="todo" />blank <i data-state="now" />here</span></div>
+          <div className="sq-jumpgrid-cells">
+            {exam.items.map((x, i) => {
+              const st = i === exam.i ? 'now' : x.flag ? 'assisted' : x.pick !== null ? 'seen' : 'todo';
+              return <button key={i} type="button" data-state={st} aria-current={i === exam.i ? 'true' : undefined}
+                aria-label={`Question ${i + 1}: ${x.flag ? 'flagged' : x.pick !== null ? 'answered' : 'blank'}`}
+                onClick={() => { jump(i); setGrid(false); }}>{x.flag ? '⚑' : ''}{i + 1}</button>;
+            })}
+          </div>
+        </div>
+      )}
       <div className="sq-dockrow">
-        <div className="sq-progress" role="img" aria-label={`${Math.min(s.at, s.segs.length)} of ${s.segs.length} done`}>
-          <span className="sq-count"><b>{pad(Math.min(s.at + (s.at < s.segs.length ? 1 : 0), s.segs.length))}</b>/{pad(s.segs.length)}</span>
-          {/* in an exam each segment is a jump target (mouse; the keyboard has Prev/Next and N for the next flagged) */}
-          <div className="sq-segs" data-jump={s.jump ? '' : undefined}>{s.segs.slice(0, s.jump ? 90 : 60).map((st, i) => <i key={i} data-state={st}
+        <div className="sq-progress" role={exam ? "group" : "img"} aria-label={`${Math.min(s.at, s.segs.length)} of ${s.segs.length} done`}>
+          {exam
+            ? <button type="button" className="sq-countbtn" aria-expanded={grid} aria-label={`Question grid, question ${Math.min(s.at + 1, s.segs.length)} of ${s.segs.length}`} onClick={() => setGrid(g => !g)} title="Question grid (G)"><span className="sq-count"><b>{pad(Math.min(s.at + 1, s.segs.length))}</b>/{pad(s.segs.length)}</span><span aria-hidden="true"> ▴</span></button>
+            : <span className="sq-count"><b>{pad(Math.min(s.at + (s.at < s.segs.length ? 1 : 0), s.segs.length))}</b>/{pad(s.segs.length)}</span>}
+          {/* in an exam each segment is a jump target (mouse; the keyboard has Prev/Next, N for the next flagged, G for the grid) */}
+          <div className="sq-segs" data-jump={s.jump ? '' : undefined} data-combo={hot || undefined}>{s.segs.slice(0, s.jump ? 90 : 60).map((st, i) => <i key={i} data-state={st}
             onClick={s.jump ? () => s.jump!(i) : undefined} title={s.jump ? `Question ${i + 1}` : undefined} />)}</div>
         </div>
-        <div className="sq-actions">{btn(s.quiet, 'quiet')}{btn(s.second)}{btn(s.main, 'primary')}</div>
+        <div className="sq-actions" data-slots={s.exit ? 4 : undefined}>
+          {s.exit && btn(s.exit, 'quiet')}{btn(s.quiet, 'quiet')}{btn(s.second)}{btn(s.main, 'primary')}
+        </div>
       </div>
     </footer>
   );

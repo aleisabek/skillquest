@@ -1,0 +1,97 @@
+/* THE FIELD KIT: ports, defender commands, ATT&CK tactics and OWASP risks, and the keyboard, one search box over all
+   of it. A native popover like the Look picker (Esc and a click outside close it, focus goes back to the button).
+   Opened by its nav button or "?". CLOSED BOOK during a running practice exam: the button is disabled and "?" does
+   nothing, because the real exam has no reference sheet. Content: ref/reference.ts. */
+import { useEffect, useRef, useState } from 'react';
+import { COMMANDS, KEYS, matches, PORTS, RISKS, TACTICS } from './reference';
+
+type Tab = 'ports' | 'cmds' | 'attack' | 'keys';
+const TABS: [Tab, string][] = [['ports', 'Ports'], ['cmds', 'Commands'], ['attack', 'ATT&CK · OWASP'], ['keys', 'Keys']];
+
+export function FieldKit({ closed }: { closed: boolean }) {
+  const pop = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<Tab>('ports');
+  const [q, setQ] = useState('');
+  /* "?" opens it from anywhere that is not a text box; an exam starting closes it */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || closed) return;
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return;
+      e.preventDefault(); pop.current?.showPopover();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [closed]);
+  useEffect(() => { if (closed && pop.current?.matches(':popover-open')) pop.current.hidePopover(); }, [closed]);
+  /* the native toggle event (React's onToggle does not reach popovers in every engine): opening focuses the search box */
+  useEffect(() => {
+    const el = pop.current; if (!el) return;
+    const on = (e: Event) => { if ((e as ToggleEvent).newState === 'open') input.current?.focus(); };
+    el.addEventListener('toggle', on);
+    return () => el.removeEventListener('toggle', on);
+  }, []);
+
+  const ports = PORTS.filter(p => matches(q, p.port, p.name, p.note, p.insecure ?? ''));
+  const cmds = COMMANDS.map(g => ({ ...g, items: g.items.filter(c => matches(q, c.cmd, c.does, g.group)) })).filter(g => g.items.length);
+  const tactics = TACTICS.filter(t => matches(q, t.id, t.name, t.catch)), risks = RISKS.filter(r => matches(q, r.name, r.prevent));
+  const keys = KEYS.map(k => ({ ...k, keys: k.keys.filter(([a, b]) => matches(q, a, b, k.where)) })).filter(k => k.keys.length);
+  const count: Record<Tab, number> = { ports: ports.length, cmds: cmds.reduce((n, g) => n + g.items.length, 0), attack: tactics.length + risks.length, keys: keys.reduce((n, k) => n + k.keys.length, 0) };
+
+  return (
+    <>
+      <button className="sq-btn sq-kitbtn" data-kind="quiet" popoverTarget="sq-kit" disabled={closed}
+        title={closed ? 'Closed book during a practice exam, as on the real one' : 'Field kit: ports, commands, ATT&CK, OWASP, keys (?)'}>
+        ⌗ <span>Kit</span>
+      </button>
+      <div ref={pop} id="sq-kit" popover="auto" className="sq-popover sq-panel sq-kit" aria-label="Field kit">
+        <div className="sq-kit-head">
+          <input ref={input} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search: 445, ssh, ldap, lateral…" aria-label="Search the field kit" spellCheck={false} />
+          <div className="sq-seg sq-kit-tabs" role="tablist" aria-label="Section">
+            {TABS.map(([id, name]) => (
+              <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+                {name}{q && <b className="sq-kit-n"> {count[id]}</b>}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="sq-kit-body" role="tabpanel">
+          {tab === 'ports' && (
+            <table className="sq-kit-table">
+              <thead><tr><th>Port</th><th>Protocol</th><th>What it is</th></tr></thead>
+              <tbody>{ports.map(p => (
+                <tr key={p.port + p.name} data-secure={p.secure || undefined}>
+                  <td><b>{p.port}</b><small>{p.proto}</small></td>
+                  <td>{p.name}{p.secure && <small className="sq-kit-tls">encrypted</small>}</td>
+                  <td>{p.note}{p.insecure && <small> · replaces {p.insecure}</small>}</td>
+                </tr>))}
+              </tbody>
+            </table>
+          )}
+          {tab === 'cmds' && cmds.map(g => (
+            <section key={g.group} className="sq-kit-group">
+              <span className="sq-label">{g.group}</span>
+              <dl>{g.items.map(c => <div key={c.cmd}><dt><code>{c.cmd}</code></dt><dd>{c.does}</dd></div>)}</dl>
+            </section>
+          ))}
+          {tab === 'attack' && <>
+            <section className="sq-kit-group">
+              <span className="sq-label">MITRE ATT&CK tactics · what a defender watches for</span>
+              <dl>{tactics.map(t => <div key={t.id}><dt><b>{t.name}</b> <small>{t.id}</small></dt><dd>{t.catch}</dd></div>)}</dl>
+            </section>
+            <section className="sq-kit-group">
+              <span className="sq-label">OWASP Top 10 risks · first line of prevention</span>
+              <dl>{risks.map(r => <div key={r.name}><dt><b>{r.name}</b></dt><dd>{r.prevent}</dd></div>)}</dl>
+            </section>
+          </>}
+          {tab === 'keys' && keys.map(k => (
+            <section key={k.where} className="sq-kit-group">
+              <span className="sq-label">{k.where}</span>
+              <dl className="sq-kit-keys">{k.keys.map(([a, b]) => <div key={a}><dt><kbd>{a}</kbd></dt><dd>{b}</dd></div>)}</dl>
+            </section>
+          ))}
+          {count[tab] === 0 && <p className="sq-dsmall">Nothing here matches “{q}”.{(Object.keys(count) as Tab[]).filter(t => count[t]).map(t => <> <button key={t} className="sq-linkbtn" onClick={() => setTab(t)}>{TABS.find(x => x[0] === t)![1]} has {count[t]}</button></>)}</p>}
+        </div>
+      </div>
+    </>
+  );
+}
