@@ -196,6 +196,9 @@
 /* a hairline separates "look something up" (Why) from "act on the card" (the two slots) */
 .sq-actions > .sq-btn[data-kind="quiet"] { position: relative; min-height: 2.75rem; margin-right: .55rem; }
 .sq-actions > .sq-btn[data-kind="quiet"]::after { content: ""; position: absolute; right: calc(-.55rem - 1px); top: 22%; bottom: 22%; width: 1px; background: var(--sq-border-strong); opacity: .6; }
+/* the dock is not inside the card, so the card's rule that drops a button's extra words (.sq-pillword) never reached
+   it: a long track name on Review's Drill button pushed the main button out of a phone's dock */
+@container sq-dock (max-width: 30rem) { .sq-actions .sq-pillword { display: none; } }
 @container sq-dock (min-width: 40rem) {
   .sq-dockrow { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.25rem; }
   .sq-actions { grid-template-columns: auto 9.5rem 12.5rem; }
@@ -631,6 +634,103 @@
 }
 /* a section that has been opened: a full, solid, neutral box (to come = the low line; showing = the hollow box) */
 .sq-segs i[data-state="seen"] { transform: none; background: var(--sq-border-strong); }
+
+/* ---------- Today: a dashboard of tiles in one wide card (today/Today.tsx) ---------- */
+/* The grid fills the card and its size comes from the card, never from the tiles, so it can be a size container: on a
+   short card the tiles marked data-priority="2" drop out first, then the small print. Scrolling inside the grid is the
+   last resort. Tiles are level 3 (spec 5.1); only the Next up step has the accent edge. */
+.sq-dash {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; container: sq-dash / size;
+  display: grid; gap: .6em; align-content: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  padding: clamp(.6rem, 2.2cqi, 1rem); font-size: .9375rem;
+}
+.sq-dtile {
+  display: grid; gap: .45em; align-content: start; min-width: 0; padding: .75em;
+  background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1);
+}
+.sq-dtile[data-span="full"] { grid-column: 1 / -1; }
+.sq-dnum { font: 700 1.5em/1.1 var(--sq-font-mono); color: var(--sq-text); overflow-wrap: anywhere; }
+.sq-dnum small { font: 500 .52em/1 var(--sq-font-body); color: var(--sq-text-muted); }
+.sq-dnum[data-tone="warn"] { color: var(--sq-warn); } .sq-dnum[data-tone="ok"] { color: var(--sq-ok); }
+.sq-dsmall { margin: 0; font-size: .8em; line-height: 1.4; color: var(--sq-text-muted); }
+.sq-dtitle { font-weight: 650; line-height: 1.3; }
+.sq-dtile > .sq-btn { justify-self: start; min-height: 2rem; padding: .2rem .65rem; font-size: .85em; }
+.sq-dstrip { flex: none; height: 1.25rem; }
+.sq-dloop { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 1em; }
+.sq-dloop > .sq-dial { grid-row: span 2; }
+.sq-dnext { margin: 0; display: flex; align-items: baseline; gap: .6em; min-width: 0; }
+.sq-dnext > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 1.05em/1.3 var(--sq-font-display); }
+.sq-dsteps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: .4em; }
+.sq-dstep {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5em; padding: .4em .55em;
+  background: var(--sq-well); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-s); box-shadow: inset 0 1px 2px var(--sq-lo);
+}
+.sq-dstep[data-next] { border-color: color-mix(in srgb, var(--sq-accent) 55%, var(--sq-border)); box-shadow: inset 3px 0 0 var(--sq-accent); }
+.sq-dstep .sq-mark { color: var(--sq-text-muted); }
+.sq-dstep[data-state="done"] .sq-mark { color: var(--sq-inset); background: var(--sq-ok); border-color: var(--sq-ok); }
+.sq-dstep[data-next] .sq-mark { color: var(--sq-accent); border-color: var(--sq-accent); }
+.sq-dstep[data-state="off"] { border-style: dashed; box-shadow: none; }
+.sq-dstep[data-state="off"] .sq-mark { border-style: dashed; }
+.sq-dsteptext { display: grid; gap: .1em; min-width: 0; }
+.sq-dsteptext > b { font-size: .9em; font-weight: 650; }
+.sq-dsteptext > span { font-size: .74em; line-height: 1.3; color: var(--sq-text-muted); }
+.sq-dchips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .3em; min-width: 0; }
+.sq-dchips > .sq-btn { min-height: 1.9rem; max-width: 100%; padding: .2rem .6rem; font-size: .8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sq-dlist { display: grid; gap: .35em; }
+.sq-dlist > .sq-row { min-height: 2.6em; }
+.sq-dform { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; }
+.sq-dform input {
+  min-width: 0; padding: .3rem .45rem; font: inherit; font-size: .85em; color: var(--sq-text); color-scheme: dark;
+  background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s);
+}
+.sq-dform > .sq-btn { min-height: 2rem; padding: .2rem .6rem; font-size: .85em; }
+@container sq-dash (max-height: 30rem) { .sq-dtile[data-priority="2"] { display: none; } }
+@container sq-dash (max-height: 22rem) { .sq-dash .sq-dsmall, .sq-dchips { display: none; } }
+
+/* ---------- Review: the mistake journal (review/Review.tsx). The same two panes as the workbench. ---------- */
+/* the four honest counts as one bar, each part as wide as its share, in the dock's segment shapes */
+.sq-mbar {
+  display: grid; gap: .4em; min-width: 0; padding: .6em .7em;
+  background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1);
+}
+.sq-mbar-segs { height: .9rem; gap: 2px; }
+.sq-mbar-segs > i { flex-basis: 0; }
+.sq-mlegend { display: flex; flex-wrap: wrap; gap: .2em .9em; font-size: .75rem; color: var(--sq-text-muted); }
+.sq-mlegend b { color: var(--sq-text); font-family: var(--sq-font-mono); }
+.sq-mlegend [data-part="retained"] > span { color: var(--sq-ok); } .sq-mlegend [data-part="fading"] > span { color: var(--sq-warn); }
+.sq-mlegend [data-part="learning"] > span { color: var(--sq-accent); }
+/* the filter: one segment per list, the chosen one under a pill that glides to it */
+.sq-rv-filter { position: relative; display: flex; }
+.sq-rv-filter > button { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; padding: .4rem .3rem; white-space: nowrap; }
+.sq-rv-filter > button[aria-pressed="true"] { background: none; box-shadow: inset 0 -2px 0 var(--sq-accent); }
+.sq-rv-filter > button b { font-family: var(--sq-font-mono); color: var(--sq-text); }
+/* row marks: ✕ open (bad ring), ◐ due or fading (warn ring), ✓ cleared (the shared solid ok disc) */
+.sq-row[data-progress="open"] .sq-rowmark { color: var(--sq-bad); background: none; border-color: var(--sq-bad); }
+.sq-row[data-progress="due"] .sq-rowmark { color: var(--sq-warn); background: none; border-color: var(--sq-warn); }
+.sq-rv-item > .sq-zone { flex: none; }
+.sq-rv-item > .sq-answer, .sq-rv-item > .sq-note, .sq-rv-item > .sq-opts, .sq-rv-item > .sq-verdict { flex: none; }
+.sq-rv-item > .sq-note { font-size: .88em; line-height: 1.45; }
+.sq-rv-item code { font-family: var(--sq-font-mono); overflow-wrap: anywhere; }
+
+/* ---------- Job prep: goals and the exam (jobprep/JobPrep.tsx). The same two panes as the workbench. ---------- */
+.sq-jp-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(3rem, 7rem) 3.2em auto; align-items: center; gap: .6em;
+  padding: .45em .6em; font-size: .88em; min-width: 0;
+  background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1);
+}
+.sq-jp-item[data-open="false"] { border-style: dashed; box-shadow: none; }
+.sq-jp-item.sq-jp-dom { grid-template-columns: minmax(0, 1fr) auto; }
+.sq-jp-name { display: grid; gap: .1em; min-width: 0; }
+.sq-jp-name > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sq-jp-name > b { font-weight: 600; }
+.sq-jp-name > span { font-size: .82em; color: var(--sq-text-muted); }
+.sq-jp-meter { height: .7rem; }
+.sq-jp-pct { font: 600 .92em/1 var(--sq-font-mono); text-align: right; }
+.sq-jp-item > .sq-btn { min-height: 1.9rem; padding: .2rem .6rem; font-size: .9em; }
+@container sq-card (max-width: 30rem) {
+  .sq-jp-meter { display: none; }
+  .sq-jp-item { grid-template-columns: minmax(0, 1fr) 3.2em auto; }
+}
 
 /* the scene's own picture (guide/Scene.tsx). The classes are the vanilla scenes' (../../src/scenes.js); the colors are tokens. */
 .sq-scene { display: block; width: 100%; height: 100%; min-height: 0; font-family: var(--sq-font-body); }

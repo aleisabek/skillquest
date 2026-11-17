@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { counts, tracks } from './data/model';
+import { tracks } from './data/model';
 import { engine } from './engine/engine';
 import { GuideDock, GuideStage } from './guide/Guide';
 import { useGuide } from './guide/lessons';
@@ -7,14 +7,18 @@ import { HandsOnDock, HandsOnStage } from './handson/HandsOn';
 import { useLabs } from './handson/labs';
 import { useAmbient } from './motion/hooks';
 import { pressKey } from './motion/motion';
-import { MotionSample } from './motion/MotionSamples';
-import { AppShell, SCREENS, type ScreenId, type Stat } from './shell/AppShell';
+import { JobPrepDock, JobPrepStage } from './jobprep/JobPrep';
+import { useJobPrep } from './jobprep/goals';
+import { ReviewDock, ReviewStage } from './review/Review';
+import { useReview } from './review/journal';
+import { TodayDock, TodayStage, type TodayActions } from './today/Today';
+import { useToday } from './today/loop';
+import { AppShell, type ScreenId, type Stat } from './shell/AppShell';
 import { ToastHost } from './shell/Toast';
 import { useProgress } from './state/store';
 import { Dock } from './study/Dock';
 import { Evidence } from './study/Evidence';
 import { evidenceMode, type EvidenceMode } from './study/evidenceMode';
-import { useFit } from './study/fit';
 import { StudyStage } from './study/StudyStage';
 import { useSession } from './study/useSession';
 import { useTheme } from './theme/ThemeProvider';
@@ -22,36 +26,9 @@ import { useTheme } from './theme/ThemeProvider';
 /** From 900px the evidence is a column beside the stage, in both layouts; under that it is a sheet over the bottom of it (styles/shell.css). */
 const isColumn = () => matchMedia('(min-width: 900px)').matches;
 
-/* A screen that is not built yet. It says so, and it carries the live sample of the motion primitives its real
-   version will use (motion/MotionSamples.tsx), fitted like any other card. */
-function NotBuilt({ screen }: { screen: ScreenId }) {
-  const { prefs } = useTheme();
-  const label = SCREENS.find(s => s.id === screen)?.label ?? screen;
-  const { ref, density } = useFit<HTMLDivElement>(`${screen}:${prefs.textSize}`);
-  return (
-    <section className="sq-frame sq-panel" aria-label={label}>
-      <header className="sq-framehead">
-        <span className="sq-crumbs sq-label"><span>{label}</span></span>
-        <span className="sq-pill">not built</span>
-      </header>
-      <div ref={ref} className="sq-fit text-center" data-density={density}>
-        <div className="sq-zone" data-align="center">
-          <span className="sq-label sq-kicker">Preview</span>
-          <p className="sq-front m-0">{label} isn't in this preview</p>
-        </div>
-        <p className="sq-secondary m-0 text-[.75em] text-muted">
-          This build has the theme engine, the app shell, the Study screen, the Hands-on labs, the Guide lessons and the motion system. The rest is specified in DESIGN_AND_BUILD_SPEC.md.
-          Content loaded from the current app: {counts.cards} cards, {counts.questions} questions, {counts.lessons} lessons.
-        </p>
-        <MotionSample screen={screen} />
-      </div>
-    </section>
-  );
-}
-
 export default function App() {
   const { prefs, layout, nextTheme } = useTheme();
-  const [screen, setScreen] = useState<ScreenId>('study');
+  const [screen, setScreen] = useState<ScreenId>('today');
   const [trackId, setTrackId] = useState('sec');
   const [navOpen, setNavOpen] = useState(false);
   const session = useSession(trackId);
@@ -66,6 +43,11 @@ export default function App() {
   const onGuide = screen === 'guide';
   const openLab = useCallback((id: string) => { bench.select(id); setScreen('handson'); }, [bench.select]);
   const { S, status } = useProgress();
+  /* Today, Review and Job prep. Their state is held here too, so a filter or a chosen goal survives a trip to Study. */
+  const onToday = screen === 'today', onReview = screen === 'review', onJobs = screen === 'jobprep';
+  const today = useToday(onToday);
+  const review = useReview();
+  const jobs = useJobPrep();
 
   /* THE EVIDENCE DRAWER starts every item closed, so the card has the stage to itself. study/evidenceMode.ts says
      what opens it (a hint, a flip, an answer). Why and ✕ are the learner's own choice: a "pin", remembered only for
@@ -78,6 +60,11 @@ export default function App() {
   const evidenceShown = evidence === 'open' || (evidence === 'auto' && isColumn());
   const toggleEvidence = useCallback(() => setPin({ at: pinKey, mode: evidenceShown ? 'closed' : 'open' }), [pinKey, evidenceShown]);
   const changeTrack = (id: string) => { setTrackId(id); session.restart(id); setPin(null); };
+  /* the quick launches on Today, Review and Job prep: a Study session on one track, a lesson, the Review screen */
+  const studyTrack = (id: string) => { changeTrack(tracks.some(t => t.id === id) ? id : trackId); setScreen('study'); };
+  const actions: TodayActions = {
+    onLesson: id => { guide.select(id); setScreen('guide'); }, onReview: () => setScreen('review'), onStudy: studyTrack, onLab: openLab,
+  };
 
   // The sky and the scan line move for a few seconds after any of these change, then go still (motion/motion.ts).
   useAmbient(screen, s.i, s.revealed, navOpen, prefs.theme, layout, guide.key, guide.step);
@@ -90,6 +77,14 @@ export default function App() {
       const k = e.key.toLowerCase();
       if (k === 't') { nextTheme(); return; }
       if (onLabs && k === 'h') { pressKey('h'); bench.hint(); return; }
+      if (onToday && k === 'enter' && !el?.closest('button, input')) { pressKey('enter'); document.querySelector<HTMLButtonElement>('.sq-dock [data-kind="primary"]')?.click(); return; }
+      if (onJobs && k === 'enter' && !el?.closest('button')) { pressKey('enter'); if (jobs.weakest) studyTrack(jobs.weakest.tid); return; }
+      if (onReview) {
+        if (el?.closest('button') && (k === 'enter' || k === ' ')) return;                  // let the focused control act
+        if (review.retry && !review.retry.answered && k >= '1' && k <= '9') { pressKey(k); review.pick(Number(k) - 1); }
+        else if (k === 'enter') { pressKey('enter'); document.querySelector<HTMLButtonElement>('.sq-dock [data-kind="primary"]:not(:disabled)')?.click(); }
+        return;
+      }
       if (onGuide) {
         if ((k === 'enter' || k === ' ') && el?.closest('button, summary')) return;           // let the focused control act
         if (k === 'enter' || k === 'arrowright') { pressKey(k); guide.main(); }
@@ -109,7 +104,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [studying, onLabs, onGuide, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
+  }, [studying, onLabs, onGuide, onToday, onReview, onJobs, review, jobs.weakest, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
 
   /* The strip shows the session's own counts, then what is SAVED (reviews due and XP come from the engine). The daily
      loop, the streak and the exam countdown arrive with the Today screen. */
@@ -127,7 +122,21 @@ export default function App() {
     { label: 'Lessons', value: `${guide.readCount}/${guide.lessons.length} read`, tone: guide.readCount ? 'ok' : undefined },
     { label: 'Today', value: `${guide.readTodayCount} read`, priority: 2 },
     { label: 'XP', value: String(S.xp), priority: 2 },
-  ] : [{ label: 'Screen', value: screen }];
+  ] : onToday ? [
+    { label: 'Loop', value: `${today.doneCount}/4`, tone: today.full ? 'ok' : undefined },
+    { label: 'Due', value: String(today.due), tone: today.due ? 'bad' : 'ok' },
+    { label: 'Streak', value: `${today.streak} (best ${today.best})`, priority: 2 },
+    { label: 'SY0-801', value: today.examDays === null ? 'no date' : today.examDays >= 0 ? `T-${today.examDays}d` : 'passed', priority: 2 },
+  ] : onReview ? [
+    { label: 'Due', value: String(review.counts.due), tone: review.counts.due ? 'bad' : 'ok' },
+    { label: 'Fading', value: String(review.counts.fading), priority: 2 },
+    { label: 'Open', value: String(review.counts.open) },
+    { label: 'Cleared', value: String(review.counts.cleared), tone: review.counts.cleared ? 'ok' : undefined, priority: 2 },
+  ] : [
+    { label: 'Goals', value: String(jobs.goals.length) },
+    { label: 'Security L1', value: `${jobs.goals[0]?.items[0]?.retained ?? 0}% retained`, priority: 2 },
+    { label: 'XP', value: String(S.xp), priority: 2 },
+  ];
   /* A save that did not reach storage is never silent (README, "Progress safety"): it leads the strip until it is fixed. */
   if (status.blocked || status.failed) stats.unshift({ label: 'Save', value: status.blocked ? '⚠ blocked' : '⚠ not saved', tone: 'bad' });
 
@@ -146,10 +155,12 @@ export default function App() {
       )}
       evidence={evidence}
       stage={studying ? <StudyStage session={session} evidence={evidence} /> : onLabs ? <HandsOnStage bench={bench} />
-        : onGuide ? <GuideStage guide={guide} onLab={openLab} /> : <NotBuilt key={screen} screen={screen} />}
+        : onGuide ? <GuideStage guide={guide} onLab={openLab} /> : onToday ? <TodayStage today={today} actions={actions} />
+          : onReview ? <ReviewStage review={review} /> : <JobPrepStage jobprep={jobs} onStudy={studyTrack} />}
       evidencePanel={studying ? <Evidence session={session} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}
       dock={studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)} />
-        : onLabs ? <HandsOnDock bench={bench} /> : onGuide ? <GuideDock guide={guide} /> : undefined}
+        : onLabs ? <HandsOnDock bench={bench} /> : onGuide ? <GuideDock guide={guide} /> : onToday ? <TodayDock today={today} actions={actions} />
+          : onReview ? <ReviewDock review={review} onStudy={studyTrack} /> : <JobPrepDock jobprep={jobs} onStudy={studyTrack} />}
     />
     <ToastHost />
     </>

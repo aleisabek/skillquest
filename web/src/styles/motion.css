@@ -129,15 +129,6 @@
 .sq-m-sweep { animation: sq-sweep var(--sq-dur-5) var(--sq-ease-out) backwards; }
 .sq-dial > b { grid-area: 1 / 1; font: 700 .78em/1 var(--sq-font-mono); color: var(--sq-text); }
 
-/* ---------- a labelled sample tile (the not-yet-built screens show one each, so the primitives above are seen working) ---------- */
-.sq-sample {
-  display: grid; gap: .65em; min-width: 0; padding: .65em .8em .8em; text-align: left;
-  background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1);
-}
-.sq-samplehead { display: flex; align-items: center; justify-content: space-between; gap: .6em; min-width: 0; }
-.sq-samplehead > .sq-label { min-width: 0; line-height: 1.5; }   /* wraps, never cut short: "not your data" must always be readable */
-.sq-samplerow { display: flex; align-items: center; flex-wrap: wrap; gap: .6em 1.1em; min-width: 0; }
-
 /* ---------- ambient: asleep unless something just happened ---------- */
 [data-motion="full"][data-ambient="awake"] .sq-orbs { animation-play-state: running; }
 [data-motion="full"][data-ambient="awake"] .sq-stage::before { opacity: 1; animation-play-state: running; }

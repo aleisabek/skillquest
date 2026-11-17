@@ -6,6 +6,8 @@ Revised again the same day: the motion system (section 14, new), when the eviden
 recall card's mode badge and anchor strip (section 5.3). **Phase 2 copies motion from section 14; it does not invent any.**
 Revised again the same day: the engine adapter and the store are in (Phase 2 done: Study records progress under
 `skillquest-web-v1`), the Hands-on labs screen is built, and the evidence is a column from 900px in Classic too.
+Revised 2026-11-17: every screen is real. Guide (all lessons, paged, with the six scenes), then Today, Review and Job
+prep; the motion samples are gone (section 14.5). The app opens on Today, as the vanilla app does.
 The working reference is the vertical slice in `web/`. **When this document and the slice disagree, the slice wins;
 fix the document.**
 
@@ -79,19 +81,24 @@ skillquest/
       study/                  StudyStage.tsx, Dock.tsx, Evidence.tsx, evidenceMode.ts, useSession.ts, fit.ts
       handson/                labs.ts (the labs as data, and useLabs: hints, the completion code, verification),
                               HandsOn.tsx (the workbench: list, bench, dock)
+      guide/                  lessons.ts (useGuide: the paged lesson, recall, what is recorded), Guide.tsx, Scene.tsx
+      today/                  loop.ts (useToday: the daily loop, streak strip, reviews, countdown, weakest tracks), Today.tsx
+      review/                 journal.ts (useReview: journal, fading questions, the four counts, a retry), Review.tsx
+      jobprep/                goals.ts (useJobPrep: path goals, the SY0-801 domains), JobPrep.tsx
       motion/                 motion.ts (press, flip, ambient), hooks.ts (useEnter, useFlip, useGlide, useAmbient),
-                              primitives.tsx (TermLines, VerifyBadge, Dial, FlowLink), MotionSamples.tsx (section 14)
+                              primitives.tsx (TermLines, VerifyBadge, Dial, FlowLink)
       styles/                 index.css (Tailwind + token mapping), tokens.css, themes.css, shell.css, motion.css
 ```
 
-Add new screens as folders beside `study/` (`today/`, `handson/`, `review/`, `jobprep/`, `guide/`), shared pieces in
-`ui/`, the engine adapter in `engine/`.
+Screens are folders beside `study/`: a state file (a hook, no markup) and a view file. **On Windows the two names must
+differ by more than case** (`Today.tsx` and `today.ts` are the same file to the resolver), which is why the state files
+are `loop.ts`, `journal.ts`, `goals.ts`, `labs.ts`, `lessons.ts`. Shared pieces go in `ui/`, the engine adapter in `engine/`.
 
 | Command (run in `web/`) | What it does |
 |---|---|
 | `npm run dev` | Dev server |
 | `npm run build` | `tsc --noEmit`, then `check-tokens`, then Vite. Output: `web/dist/index.html` (one file, about 1.5 MB now that the engine and every script in `../src` except `app.js` are loaded) |
-| `npm run check:layout` | Opens the built file in headless Chrome or Edge and walks whole sessions: 7 looks x 2 layouts x 2 text sizes x 5 screen sizes (about 5,200 study steps, about 4 minutes). It also opens the nav in every combination, each not-built screen with its motion sample, and the Hands-on screen for real: in every look and layout one lab is opened, hinted, refused a wrong completion code and passed with the right one (UNVERIFIED, VERIFYING, VERIFIED, and the pass found in the saved progress), so each of the 14 labs is verified once per screen size. Every size starts from an empty save in the check's own browser profile. Every step is measured at rest; section 14.7 lists the motion rules it holds. It reports study steps and sample steps apart, so the last-resort percentage stays comparable (1.7% at 360x640, unchanged by the anchor strip). |
+| `npm run check:layout` | Opens the built file in headless Chrome or Edge and walks whole sessions: 7 looks x 2 layouts x 2 text sizes x 5 screen sizes (about 5,200 study steps, about 4 minutes). It also opens the nav in every combination; walks Today (the loop, the 14-day strip, an exam date saved and removed, Next up leaving the screen), Review (four filters, a row's detail, one retry answered and found in the journal, counted as a review) and Job prep (every goal opened, with its dial; the exam's five domains; no goal labelled readiness); and the Hands-on screen for real: in every look and layout one lab is opened, hinted, refused a wrong completion code and passed with the right one (UNVERIFIED, VERIFYING, VERIFIED, and the pass found in the saved progress), so each of the 14 labs is verified once per screen size. Every size starts from the same small save in the check's own browser profile: one lesson read long ago, one mistake from an earlier day (its retry is due) and one fading question. Every step is measured at rest; section 14.7 lists the motion rules it holds. It reports study steps apart from the other screens' steps, so the last-resort percentage stays comparable (1.7% at 360x640, unchanged by the anchor strip). |
 | `node scripts/check-layout.mjs 360` | The same for one size only (any part of the size's name), for quick runs while working |
 
 The root `npm test` and `npm run build` are untouched and must keep passing.
@@ -461,7 +468,7 @@ doesn't: pick from 5.1 and 5.4.
 | Content | Rule |
 |---|---|
 | Flashcard, question | The fit ladder (`study/fit.ts`): comfortable, compact (87%), dense (76%, tighter padding, `.sq-secondary` parts (the recall card's anchor strip, the hidden-answer panel) and zone kickers hidden, no minimum option height, options in two columns on wide cards), then internal scroll of the body as the last resort. A focal card first grows to the height of the well; the ladder only starts when it still doesn't fit. Measured: internal scroll is needed on 0% of steps at 390x844, 768x800, 1366x768 and 1280x600, and 1.7% at 360x640 (all with the largest text). |
-| Lesson | Paged, never scrolled: one section per page (why, idea, seen, watch it, example, mistakes, spot, say, prevent, detect). Next / Back are the dock's primary / secondary. The frame header shows the section stepper. |
+| Lesson | Paged, never scrolled: one section per page (why, idea, seen, watch it, example, mistakes, spot, say, prevent, detect). Next / Back are the dock's primary / secondary. The frame header shows the section stepper. A section too long for the page is laid out in CSS columns as wide as the page (`.sq-ls-flow`), one showing at a time. **Inside those columns everything is block layout: no grid, no flex, no `<details>`.** Blink can lay out a grid item that does not fit a short column again and again without end (the tab froze and grew past 11 GB at 360x640, larger text, on a Mistakes page), and a closed `<details>` still takes room for what it hides, which shows up as blank pages. Reveal with React state instead; `Paged` recounts its pages on any change to its content. |
 | Animated scene | Sits in the stage body at the frame's size (SVG scales). Back / Play / Next map to the dock. The caption is a fixed-height strip under the picture. |
 | Terminal, SQL console | The frame body is a two-row grid: output (scrolls inside itself, pinned to the bottom) and the input line (fixed). The task text is in the frame header area above, max three lines, the rest in the evidence drawer. |
 | Lists (tracks, skills, journal, labs, exams, resources) | A `wide` card. The list region scrolls inside the card; filters stay fixed in the card's header bar; the dock holds the action for the selected row. On wide Watchfloor, the selected row's detail goes in the evidence column (master and detail). |
@@ -500,7 +507,10 @@ Built in the slice (copy their patterns):
 | `recordCard`, `recordQuiz`, `creditFor`, `buildQueue` | `state/record.ts` | A Study answer as the engine's own sequence of calls; the hinted-answer policy (`creditFor`, Alei's to tune); the queue (due and fading first). |
 | `ToastHost` | `shell/Toast.tsx` | The engine's `toast()` and failed-save warnings, as a status line that never takes a click. |
 | `useLabs`, `HandsOnStage`, `HandsOnDock` | `handson/` | The lab workbench (section 5.6, Labs). |
-| `MotionSample` | `motion/MotionSamples.tsx` | The live samples on the not-built screens. Temporary. |
+| `useGuide`, `GuideStage`, `GuideDock`, `Scene` | `guide/` | The lessons: list and paged lesson, recall page, the six scenes, Finish records the read (`recordLesson`, `countsAsRead` in `state/record.ts`). |
+| `useToday`, `TodayStage`, `TodayDock` | `today/` | The daily loop as tiles: `Dial` (share of the loop done), four steps (Practice and Apply say "not connected in this preview"), the 14-day strip in the dock's segment shapes, reviews due, the SY0-801 countdown with the date input (`setExamDate`), the weakest open tracks (retained share of L1, each a Study launch), a suggested lab. The dock's main button is Next up: a lesson, Reviews, or Study. |
+| `useReview`, `ReviewStage`, `ReviewDock` | `review/` | `MasteryBar` (the four counts over open tracks, L1 and L2), the filter (Due, Fading, Open, Cleared) with a gliding pill, rows with `DecayBadge` pills (`.sq-m-cool` on fading rows), the item's detail, and a retry with Study's option cards, recorded through `recordRetry` (`journalResult`, then `noteReview` on the first retry of the day) or `recordQuiz` for a fading question. The quiet slot drills the item's track in Study. |
+| `useJobPrep`, `JobPrepStage`, `JobPrepDock` | `jobprep/` | Four goals: Security+ SY0-801 and the three path goals of `app.js` `JOBS` (restated in `goals.ts`; keep them in step). A goal's number is the average `mastery()` of its track levels, captioned "retained now", never readiness. Locked levels say `unlockText`. The exam goal lists the five domains with their weights and how many fixed questions are retained (`CERTS`, `examCoverage`). |
 
 Classes to reuse as they are (in `styles/shell.css`): `.sq-stage`, `.sq-frame` (+ `data-size="wide"`),
 `.sq-framehead`, `.sq-mode`, `.sq-tag`, `.sq-crumbs`, `.sq-pill`, `.sq-pillword`, `.sq-fit`, `.sq-zone`, `.sq-kicker`,
@@ -516,7 +526,7 @@ To build (generalize the slice's pieces into `ui/` first: `Frame`, `FrameHead`, 
 |---|---|
 | `Frame` | `.sq-frame` with a size (`focal`, `wide`), header slots (badge, breadcrumb or sub-tabs, pills) and a body mode: `fit`, `list`, `console`, `paged` |
 | `Row`, `Tile` | A selectable list row (the option-card recipe, section 5.4) and a dashboard tile (section 5.6) |
-| `LoopChecklist` | Today's four steps with state glyphs and "Next up" |
+| `LoopChecklist` | Today's four steps with state glyphs and "Next up" (built inside `today/Today.tsx`; extract when a second screen needs it) |
 | `DayStrip` | Last 14 days: full, partial, empty (shape + color) |
 | `MasteryBar` | Four counts: Retained, Fading, Learning, New, as a segmented bar with a legend |
 | `SkillRow`, `TrackCard` | Practice score, status (Strong / Strong once / Fading / New), lock state with the real distance to unlock |
@@ -652,8 +662,7 @@ A screen is done when:
 Work top to bottom. One phase per pull request. Do not start a phase whose prerequisite needs Alei's approval.
 
 **Done before Phase 1: the motion system (section 14).** Tokens, `styles/motion.css`, `motion/`, live in Study and
-in the nav, with a sample of each remaining primitive on the not-built screens. Each phase below **uses** it
-(section 14.5 says which piece goes on which screen) and deletes that screen's sample when the real screen lands.
+in the nav. Every screen now uses it for real (section 14.5 says which piece goes where); the samples are deleted.
 
 **Phase 1: shared pieces (no approval needed)**
 - [ ] Extract `Frame` (sizes `focal` and `wide`), `FrameHead`, `Pill`, `Zone`, `AnswerPanel`, `OptionCard` / `Row`,
@@ -677,11 +686,15 @@ in the nav, with a sample of each remaining primitive on the not-built screens. 
 - [ ] Tracks and Skills lists (master and detail), `MasteryBar`, lock states.
 - [ ] `LessonPager` and `Scene` (six scenes; keep "never autoplays" and the prediction pauses).
 - [ ] Generated questions and typed answers in the Study stage.
-- [ ] Review: due retries, fading questions, journal, progress.
+- [x] Review: due retries, fading questions, journal, the four counts (`review/`). Not yet: the reason a mistake was made
+      (`WHY` in `journal.js`), weak interview answers and acronyms (they need Job prep's interview bank and `acronyms.js`).
+- [x] Guide: every lesson, paged, with the six scenes, recall and Finish (`guide/`).
 
 **Phase 4: Today**
-- [ ] `LoopChecklist`, `DayStrip`, exam date and countdown, suggested lab, Security+ session; telemetry strip shows
-      the real loop, due count, streak and countdown.
+- [x] The loop, the 14-day strip, exam date and countdown, suggested lab, weakest tracks; the telemetry strip on Today
+      shows the real loop, due count, streak and countdown (`today/`).
+- [ ] Still to do on Today: the Security+ session card, backup and sync notices, the outside-practice resource,
+      Practice and Apply (they arrive with generated questions, tickets and interview reps).
 
 **Phase 5: Hands-on and Job prep**
 - [ ] `Console` for Terminal (single tasks and multi-step chains) and SQL (result grading, reason and own result on
@@ -691,7 +704,8 @@ in the nav, with a sample of each remaining primitive on the not-built screens. 
       drawer: the bench needs the room, and the dock keeps one main button for it.
 - [ ] Labs, still to do: pilot evidence import (`pilot.js`) and the unresolved-conflict choice; the sub-screen
       switch (`.sq-seg`: Terminal / SQL / Labs) once there is a second sub-screen to switch to.
-- [ ] Exams, PBQs, acronyms; interview, tickets, job practice.
+- [x] Job practice as path goals and the SY0-801 domains (`jobprep/`).
+- [ ] Exams, PBQs, acronyms; interview, tickets; the job list from `private.js`.
 
 **Phase 6: Guide, backup, polish**
 - [ ] Backup, restore, merge, undo, sync file (File System Access API, Chrome and Edge only).
@@ -761,8 +775,8 @@ in the nav, with a sample of each remaining primitive on the not-built screens. 
 5. `evidenceMode()` in `web/src/study/evidenceMode.ts`: every item starts with the drawer closed, which costs one
    card shift per item on a wide Watchfloor screen once you hint, flip or answer. Keep, or let the column stay
    once it has been opened? The comment in the file says what to change.
-6. The motion samples use the label "Topic" for a card's topic and the dial is captioned "demo". When the engine is
-   connected: what feeds the dial on Today (the practice score, or the share of today's loop that is done)?
+6. ~~What feeds the dial on Today?~~ The share of today's loop that is done (0 to 4 steps), captioned that way. Job
+   prep's dial is the average share retained now. Change `today/Today.tsx` (`Loop`) if you want the practice score.
 
 ## 14. Motion system
 
@@ -848,7 +862,6 @@ to cannot move either.
 | `.sq-m-spot` + `data-spot`, children with `data-on` | The child being explained stays; the others drop to 40% | Layers of a stack, hops of a route. |
 | `.sq-dial`, `.sq-dial-track`, `.sq-dial-arc` | A ring with one arc, `--pct` from 0 to 100 | **The arc needs `pathLength="100"`.** Tone: `data-tone="ok"` or `"warn"`. Use `Dial`. Not `.sq-ring` (that is the sky). |
 | `.sq-m-sweep` | The dial's arc sweeps from empty to its value, 900 ms | On `.sq-dial-arc`. |
-| `.sq-sample`, `.sq-samplehead`, `.sq-samplerow` | The labelled sample tile | For `MotionSamples.tsx` only. Goes when the samples go. |
 
 Keyframes (all in `motion.css`; do not add one anywhere else): `sq-rise`, `sq-fade`, `sq-settle`, `sq-slide-next`,
 `sq-slide-prev`, `sq-flip-in`, `sq-shake`, `sq-pulse`, `sq-lock`, `sq-breathe`, `sq-line`, `sq-draw`, `sq-march`,
@@ -890,8 +903,8 @@ What is wired now:
 
 ### 14.5 Primitives for the screens to come
 
-Each is live on a not-built screen (Guide: flow; Hands-on: terminal and badge; Today, Review, Job prep: dial and
-decay) inside a tile labelled "Sample · not your data". Copy the markup; the classes are in 14.3.
+Each is live on a real screen now (Guide: flow; Hands-on: terminal and badge; Today and Job prep: dial; Review: decay
+and the gliding filter). Copy the markup from there; the classes are in 14.3.
 
 **Diagram and packet flow** (lessons, `Scene`):
 
@@ -970,7 +983,8 @@ screen's own "something happened" values if `App.tsx` does not already cover the
 - fails if the card, an option, a dock button or the evidence drawer still has a `transform` (rules 1 and 2);
 - in Calm, fails if any animation or transition was started at all;
 - holds the evidence drawer to the table in section 5, and fails if the evidence column covers the card;
-- opens each not-built screen, plays its sample, and holds the card to the zero-scroll rules;
+- walks Today, Review and Job prep and holds them to the same rules (panes never run out of the card or sideways, the
+  header and dock are never clipped, one main button, nothing holds a transform at rest);
 - on the Hands-on screen, fails if the badge shows no working state while a code is checked (Calm has none: there
   the answer is immediate), or if the badge or a row still has a `transform` once it has locked in.
 

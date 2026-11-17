@@ -11,7 +11,9 @@
 //     is a column in both layouts and never covers the card
 //   - motion: every step is measured AT REST (running entrances are jumped to their end first), nothing that entered
 //     keeps a transform afterwards, and in Calm nothing animates at all
-// The screens that are not built yet carry the motion samples; each is opened and its sample played, same rules.
+// The app opens on Today. Today, Review and Job prep are walked in every look and layout: Today's loop, strip and
+// exam date (set, saved, removed); Review's four filters, a row's detail, and one retry answered and recorded (each size
+// starts with one mistake from an earlier day and one fading question); Job prep's goals, each opened.
 // The Hands-on screen is walked for real in every look and layout: a lab is opened, a hint is taken, a wrong completion
 // code is refused in words, and the right one goes UNVERIFIED -> VERIFYING -> VERIFIED and lands in the saved progress.
 // The Guide screen is walked for real too: in every look and layout lessons are opened and pressed through to the end,
@@ -85,6 +87,14 @@ const SCENE_IDS = [...fs.readFileSync(path.join(here, '..', '..', 'src', 'scenes
 /* one lesson is saved as read on an earlier day, so its recall page is walked */
 /* a lesson in a track that is open from the start (Security+): a locked track's lesson is a preview, with no recall page */
 const OLD_READ = { id: LESSON_IDS.find(id => id.startsWith('quiz:sec:')) ?? LESSON_IDS[0], day: '2026-01-05' };
+/* what every size starts from: that lesson, one mistake from an earlier day (its retry is due: question 0), and one
+   question last answered right long ago, on two different days (it is fading: question 1) */
+const SEED = {
+  lessons: { [OLD_READ.id]: OLD_READ.day },
+  miss: { q0: true }, missAt: { q0: OLD_READ.day },
+  journal: [{ id: 'mcheck', key: 'quiz|check', kind: 'quiz', at: OLD_READ.day, count: 1, hits: [], done: false, why: null, d: ['sec', 1, 'check', [], 0, ''], your: '', sid: null, qi: 0 }],
+  quiz: { q1: '2026-01-05' }, qfirst: { q1: '2026-01-01' },
+};
 
 /* Runs inside the page. Drives the real UI and returns { problems, steps, scrolled, ... }. */
 const WALK = async (LABS, GUIDE) => {
@@ -95,11 +105,15 @@ const WALK = async (LABS, GUIDE) => {
   // through a slide is not a layout problem, and waiting for each one would turn four minutes into forty.
   const frame = async () => { await twoFrames(); for (const a of running()) { try { a.finish(); } catch { /* already over */ } } };
   const problems = [], seen = new Set();
-  let steps = 0, scrolled = 0, sampleSteps = 0, sampleScrolled = 0, labSteps = 0, labsPassed = 0, bench = 0;
+  let steps = 0, scrolled = 0, dashSteps = 0, dashScrolled = 0, retries = 0, labSteps = 0, labsPassed = 0, bench = 0;
   const walkedIds = new Set();   // a lesson visited again opens where it was left, not on its first section
   let guideSteps = 0, lessonsRead = 0, lessonsWalked = 0, scenesWalked = 0, pagesSplit = 0, stripScrolled = 0, lessonAt = GUIDE.start, recallSeen = 0;
   const saved = () => { try { return JSON.parse(localStorage.getItem('skillquest-web-v1') ?? '{}'); } catch { return {}; } };
   const lookBtn = text => [...document.querySelectorAll('#sq-looks .sq-seg button')].find(b => b.textContent.trim().startsWith(text));
+  const navTo = async name => { [...document.querySelectorAll('.sq-navitem')].find(b => b.textContent.trim() === name).click(); await frame(); };
+  // the app opens on Today (as the vanilla app does); the walk starts in Study
+  if (document.querySelector('.sq-navitem[aria-current="page"]')?.textContent.trim() !== 'Today') problems.push('the app did not open on Today');
+  await navTo('Study');
   let select = document.querySelector('.sq-telemetry select');   // re-read after visiting another screen (it is re-made)
   const tracks = [...select.options].map(o => o.value);
   let combo = 0;
@@ -187,24 +201,137 @@ const WALK = async (LABS, GUIDE) => {
           else primary.click();
         }
       }
-      // The screens that are not built yet each show a motion sample (motion/MotionSamples.tsx). Open each one, play
-      // its sample, and hold it to the same rules, at the larger text size this layout was just left in.
+      // TODAY, REVIEW and JOB PREP (today/, review/, jobprep/), at the larger text size this layout was just left in.
       const navItems = () => [...document.querySelectorAll('.sq-navitem')];
-      for (const name of navItems().map(b => b.textContent.trim()).filter(t => t !== 'Study' && t !== 'Hands-on' && t !== 'Guide')) {
-        navItems().find(b => b.textContent.trim() === name).click(); await frame();
-        const say = msg => { const k = `${tile.dataset.theme} / ${layout} / ${name}: ${msg}`; if (!seen.has(k)) { seen.add(k); problems.push(k); } };
-        for (const play of [null, ...document.querySelectorAll('.sq-sample button')]) {
-          if (play) { play.click(); await frame(); }
-          sampleSteps++;
-          const de = document.documentElement, fit = document.querySelector('.sq-fit');
-          if (de.scrollHeight > innerHeight + 1 || de.scrollWidth > innerWidth + 1) say('the page scrolls');
-          const well = document.querySelector('.sq-stage').getBoundingClientRect(), cardBox = document.querySelector('.sq-frame').getBoundingClientRect();
-          if (cardBox.left < well.left - 0.5 || cardBox.right > well.right + 0.5 || cardBox.top < well.top - 0.5 || cardBox.bottom > well.bottom + 0.5) say('the card is outside the stage well');
-          if (fit.dataset.density === '3') sampleScrolled++;
-          else if (fit.scrollHeight > fit.clientHeight + 1) say(`card body clipped at density ${fit.dataset.density}`);
-          if (fit.scrollWidth > fit.clientWidth + 1) say('card body overflows sideways');
+      {
+        const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+        const visible = el => !!el && el.getClientRects().length > 0;
+        const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+        const primary = () => q('.sq-dock [data-kind="primary"]');
+        const sayAs = name => msg => { const k = `${tile.dataset.theme} / ${layout} / ${name}: ${msg}`; if (!seen.has(k)) { seen.add(k); problems.push(k); } };
+        const rules = (say, step) => {
+          dashSteps++;
+          const de = document.documentElement, W = innerWidth, H = innerHeight;
+          if (de.scrollHeight > H + 1 || document.body.scrollHeight > H + 1) say(`the page scrolls up/down (${step})`);
+          if (de.scrollWidth > W + 1) say(`the page scrolls sideways (${step})`);
+          const well = q('.sq-stage').getBoundingClientRect(), card = q('.sq-frame').getBoundingClientRect();
+          if (card.left < well.left - 0.5 || card.right > well.right + 0.5 || card.top < well.top - 0.5 || card.bottom > well.bottom + 0.5) say(`the card is outside the stage well (${step})`);
+          const panes = qa('.sq-wb-list, .sq-wb-lab, .sq-dash').filter(visible);
+          if (!panes.length) say(`the card shows nothing (${step})`);
+          for (const p of panes) {
+            if (p.scrollWidth > p.clientWidth + 1) say(`a pane overflows sideways (${step})`);
+            const r = p.getBoundingClientRect();
+            if (r.bottom > card.bottom + 0.5 || r.right > card.right + 0.5) say(`a pane runs out of the card (${step})`);
+            if (p.classList.contains('sq-dash') && p.scrollHeight > p.clientHeight + 1) dashScrolled++;
+          }
+          /* an option card's scrollWidth counts its confirmation-pulse overlay, which rests invisible 4px outside it on purpose
+             (motion.css, .sq-opt::after): for those, a real child box must cross the card's edge */
+          const spills = el => { const b = el.getBoundingClientRect(); return [...el.querySelectorAll('*')].some(c => { const r = c.getBoundingClientRect(); return r.width > 0 && (r.right > b.right + 0.5 || r.left < b.left - 0.5); }); };
+          for (const el of qa('.sq-dtile, .sq-row, .sq-jp-item, .sq-mbar')) if (visible(el) && (el.matches('.sq-opt') ? spills(el) : el.scrollWidth > el.clientWidth + 1)) say(`"${el.textContent.trim().slice(0, 24)}" overflows sideways (${step})`);
+          const head = q('.sq-framehead').getBoundingClientRect();
+          for (const el of q('.sq-framehead').children) { const r = el.getBoundingClientRect();
+            if (r.width && r.right > head.right + 0.5) say(`clipped in the card header: "${el.textContent.trim().slice(0, 20)}" (${step})`); }
+          const dock = q('.sq-dock').getBoundingClientRect();
+          for (const el of qa('.sq-dock button, .sq-dock .sq-count, .sq-telemetry .sq-stat')) { const r = el.getBoundingClientRect();
+            if (r.width && (r.top < -0.5 || r.left < -0.5 || r.bottom > H + 0.5 || r.right > W + 0.5)) say(`off screen: "${el.textContent.trim().slice(0, 20)}" (${step})`);
+            if (r.width && el.closest('.sq-dock') && (r.right > dock.right + 0.5 || r.left < dock.left - 0.5)) say(`clipped inside the dock: "${el.textContent.trim().slice(0, 20)}" (${step})`); }
+          if (q('.sq-dock .sq-segs') && q('.sq-dock .sq-segs').getBoundingClientRect().width < 40) say(`the progress bar has no room (${step})`);
+          if (qa('.sq-dock [data-kind="primary"]').length !== 1) say(`the dock does not have exactly one main button (${step})`);
+          for (const el of qa('.sq-frame, .sq-row, .sq-opt, .sq-dock .sq-btn, .sq-dtile')) if (getComputedStyle(el).transform !== 'none') say(`${el.className.split(' ')[0]} still has a transform at rest (${step})`);
+        };
+        const typeIn = async (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await frame(); };
+        const backToList = async (say, what) => { const back = q('.sq-wb-back'); if (visible(back)) { back.click(); await frame(); rules(say, `${what}: back to the list`); } };
+
+        /* TODAY: the loop's four steps, the 14-day strip, the dial, one main button; the exam date is saved and removed */
+        {
+          const say = sayAs('Today');
+          await navTo('Today');
+          rules(say, 'opened');
+          if (qa('.sq-dstep').length !== 4) say(`the loop shows ${qa('.sq-dstep').length} steps, not 4`);
+          if (qa('.sq-dstrip i').length !== 14) say(`the day strip shows ${qa('.sq-dstrip i').length} days, not 14`);
+          if (!q('.sq-dloop .sq-dial')) say('the loop has no dial');
+          if (!primary()?.textContent.startsWith('Next up')) say(`the main button says "${primary()?.textContent.trim()}"`);
+          if (qa('.sq-dstep[data-next]').length > 1) say('more than one step is marked Next up');
+          const date = q('#sq-examdate');
+          if (visible(date)) {
+            await typeIn(date, '2027-03-01');
+            if (saved().goal?.exam !== '2027-03-01') say('the exam date was not saved');
+            rules(say, 'exam date set');
+            const remove = qa('.sq-dform .sq-btn').find(b => b.textContent.includes('Remove'));
+            if (!remove) say('a set exam date cannot be removed');
+            else { remove.click(); await frame(); if (saved().goal?.exam !== '') say('the exam date was not removed'); }
+          }
+          rules(say, 'exam date removed');
+          // Next up goes somewhere real: another screen
+          primary().click(); await frame();
+          if (q('.sq-navitem[aria-current="page"]')?.textContent.trim() === 'Today') say('Next up did not leave Today');
         }
-        if (!document.querySelector('.sq-sample')) say('no motion sample on this screen');
+
+        /* REVIEW: the four filters, a row's detail, and one retry answered and recorded */
+        {
+          const say = sayAs('Review');
+          await navTo('Review');
+          rules(say, 'opened');
+          const filters = qa('.sq-rv-filter button');
+          if (filters.length !== 4) say(`${filters.length} filters, not 4`);
+          if (!q('.sq-mbar .sq-segs i')) say('the mastery bar is empty');
+          for (const f of filters) {
+            await backToList(say, 'filter');
+            f.click(); await frame();
+            const name = f.textContent.trim();
+            if (f.getAttribute('aria-pressed') !== 'true') say(`the "${name}" filter did not take`);
+            const n = Number(f.querySelector('b')?.textContent ?? -1), rows = qa('.sq-rv-filter ~ .sq-rows .sq-row');
+            if (rows.length !== n) say(`the "${name}" filter counts ${n} but lists ${rows.length}`);
+            rules(say, `filter ${name}`);
+            if (/^Fading/.test(name) && rows.length && !rows[0].querySelector('.sq-m-cool')) say('a fading row has no cooling pulse');
+            if (rows.length) {
+              rows[rows.length - 1].click(); await frame(); rules(say, `${name}: a row opened`);
+              if (!visible(q('.sq-rv-item'))) say('a row was opened but its detail is not shown');
+            }
+          }
+          // a retry: from the Due list, when something is due (each size starts with one, from an earlier day)
+          await backToList(say, 'retry');
+          filters[0].click(); await frame();
+          if (!primary().disabled && primary().textContent.startsWith('Retry')) {
+            const id = q('.sq-rv-filter ~ .sq-rows .sq-row')?.dataset.row;
+            primary().click(); await frame(); rules(say, 'retry shown');
+            const opts = qa('.sq-rv-item .sq-opt');
+            if (!opts.length) say('a retry shows no options');
+            else {
+              if (!primary().disabled) say('Answer is offered before an option is picked');
+              opts[0].click(); await frame();
+              primary().click(); await frame(); rules(say, 'retry answered');
+              if (!q('.sq-rv-item .sq-verdict')) say('an answered retry has no verdict');
+              const e = (saved().journal ?? []).find(x => x.id === id);
+              if (!e || e.tried !== today) say('the retry was not recorded in the journal');
+              else retries++;
+              if (!(saved().days?.[today]?.reviews > 0)) say('the first retry of the day did not count as a review');
+              primary().click(); await frame(); rules(say, 'after the retry');
+            }
+          }
+        }
+
+        /* JOB PREP: every goal opened, with its dial and its track levels; Next goal moves on */
+        {
+          const say = sayAs('Job prep');
+          await navTo('Job prep');
+          rules(say, 'opened');
+          const ids = qa('.sq-row').map(r => r.dataset.goal);
+          if (ids.length !== 4) say(`${ids.length} goals, not 4`);
+          for (const id of ids) {
+            await backToList(say, id);
+            qa('.sq-row').find(r => r.dataset.goal === id)?.click(); await frame();
+            if (!q('.sq-wb-lab .sq-dial')) say(`the ${id} goal has no dial`);
+            if (!qa('.sq-wb-lab .sq-jp-item').length) say(`the ${id} goal lists no track levels`);
+            if (id === 'exam' && qa('.sq-jp-dom').length !== 5) say(`the exam lists ${qa('.sq-jp-dom').length} domains, not 5`);
+            if (/readiness|ready/i.test(q('.sq-wb-lab').textContent.replace(/not a readiness score/i, ''))) say('a goal is labelled as readiness');
+            rules(say, `goal ${id}`);
+          }
+          const before = q('.sq-row[aria-current="true"]')?.dataset.goal;
+          qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Next goal'))?.click(); await frame();
+          if (q('.sq-row[aria-current="true"]')?.dataset.goal === before) say('Next goal did not move');
+          rules(say, 'next goal');
+        }
       }
       // THE HANDS-ON SCREEN (handson/HandsOn.tsx), at the larger text size this layout was just left in. A different
       // lab in every look and layout, so across the run every lab is opened, hinted, refused once and passed once.
@@ -442,7 +569,7 @@ const WALK = async (LABS, GUIDE) => {
       select = document.querySelector('.sq-telemetry select');
     }
   }
-  return { problems, steps, scrolled, sampleSteps, sampleScrolled, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen };
+  return { problems, steps, scrolled, dashSteps, dashScrolled, retries, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen };
 };
 
 async function main() {
@@ -513,16 +640,17 @@ async function main() {
       await send('Page.navigate', { url: pathToFileURL(html).href });
       await within(load, 30000, 'page load'); await sleep(300);
       // start every size from an empty save, so the walk is the same each run (this profile's copy of the React app's own keys)
-      await send('Runtime.evaluate', { expression: `localStorage.setItem('skillquest-web-v1', ${JSON.stringify(JSON.stringify({ lessons: { [OLD_READ.id]: OLD_READ.day } }))}); localStorage.removeItem('skillquest-web:labs')` });
+      await send('Runtime.evaluate', { expression: `localStorage.setItem('skillquest-web-v1', ${JSON.stringify(JSON.stringify(SEED))}); localStorage.removeItem('skillquest-web:labs')` });
       const again = new Promise(r => { loaded = r; });
       await send('Page.reload');
       await within(again, 30000, 'page reload'); await sleep(300);
       const res = await send('Runtime.evaluate', { expression: `(${WALK})(${JSON.stringify(LABS)}, ${JSON.stringify(guide)})`, awaitPromise: true, returnByValue: true }, SIZE_TIMEOUT_MS);
       if (res.result.exceptionDetails) { bad++; console.log('FAIL', size.name, res.result.exceptionDetails.exception?.description ?? res.result.exceptionDetails.text); continue; }
-      const { problems, steps, scrolled, sampleSteps, sampleScrolled, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen } = res.result.result.value;
+      const { problems, steps, scrolled, dashSteps, dashScrolled, retries, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen } = res.result.result.value;
       if (!recallSeen) { bad++; console.log(`FAIL ${size.name}: the recall page was never shown`); }
+      if (!retries) { bad++; console.log(`FAIL ${size.name}: no mistake retry was answered and recorded`); }
       for (const p of problems) { bad++; console.log(`FAIL ${size.name}: ${p}`); }
-      console.log(`${problems.length ? 'bad ' : 'ok  '} ${size.name.padEnd(22)} ${steps} study steps checked, ${scrolled} needed the last-resort scroll (${(100 * scrolled / steps).toFixed(1)}%); ${sampleSteps} sample steps, ${sampleScrolled} scrolled; ${labSteps} lab steps, ${labsPassed}/${LABS.length} labs verified; ${guideSteps} guide steps, ${lessonsWalked} lessons walked (${lessonsRead} finished and saved, ${scenesWalked} scenes), ${pagesSplit} steps on a split section, ${stripScrolled} scene captions scrolled`);
+      console.log(`${problems.length ? 'bad ' : 'ok  '} ${size.name.padEnd(22)} ${steps} study steps checked, ${scrolled} needed the last-resort scroll (${(100 * scrolled / steps).toFixed(1)}%); ${dashSteps} Today/Review/Job prep steps (${dashScrolled} with the dashboard scrolled, ${retries} retries recorded); ${labSteps} lab steps, ${labsPassed}/${LABS.length} labs verified; ${guideSteps} guide steps, ${lessonsWalked} lessons walked (${lessonsRead} finished and saved, ${scenesWalked} scenes), ${pagesSplit} steps on a split section, ${stripScrolled} scene captions scrolled`);
     }
     for (const e of errors) { bad++; console.log('FAIL console error:', e); }
     ws.close();

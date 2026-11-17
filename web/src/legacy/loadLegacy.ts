@@ -89,8 +89,38 @@ export interface LegacyEngine {
   oneJournalPerId(list: unknown[]): unknown[];
   mergeProgress(a: Progress, b: Progress): Progress; sanitizeBackup(x: unknown): Progress | null;
   hasProgress(st?: Progress): boolean; examDays(): number | null; isFullDay(day: DayRecord | undefined): boolean;
+  /* ---- the daily loop, the streak and reviews (Today) ---- */
+  REVIEW_CAP: number; STEP_KEYS: string[];
+  dailyPlan(): DailyPlan; todaySteps(): TodaySteps; checkReviews(): void;
+  /* ---- honest mastery and the mistake journal (Review, Job prep) ---- */
+  /** the share (0 to 100) of a track level's cards and questions that are retained right now */
+  mastery(tid: string, lv?: number): number;
+  levelStats(tid: string, lv: number): LevelStats;
+  fadingQuiz(): number[];
+  journal(): JournalEntry[]; isDue(e: JournalEntry): boolean; isOpen(e: JournalEntry): boolean;
+  /** a retry of a journal entry; true when it was the first retry of that entry today (that one counts as a review) */
+  journalResult(id: string, ok: boolean): boolean;
+  PATH: { name: string; weights: Record<string, number>; solid: number; after: Record<string, string[]> };
+  trackL1Avg(tid: string): number;
+  examCoverage(cert: LegacyCert): { n: number; of: number; w: number; missing: LegacyCertDomain[]; thin: LegacyCertDomain[] };
   getState(): Progress; setState(next: Progress): void; setSaveBlocked(blocked: boolean): void;
 }
+export interface DailyPlan { day: string; ids: string[]; runs?: Record<string, number>; apply?: { kind: 'ticket' | 'iv'; i: number } }
+export interface TodaySteps {
+  plan: DailyPlan; day: DayRecord;
+  /** today's lessons: read today, still to read, or skipped because the skill is healthy */
+  lessons: { id: string; state: 'read' | 'todo' | 'skip' }[];
+  practice: boolean[]; learn: boolean; practiced: boolean; applied: boolean; reviewed: boolean;
+}
+export interface LevelStats { retained: number; fading: number; learning: number; new: number; total: number }
+/** A mistake journal entry (../src/journal.js). `d` is the question row for a quiz mistake; term, sql and lab notes carry task and model. */
+export interface JournalEntry {
+  id: string; key: string; kind: 'quiz' | 'term' | 'sql' | 'lab' | string; at: string; count: number; hits: string[]; done: boolean;
+  doneAt?: string; tried?: string; why?: string | null; d?: LegacyQuiz; your?: string; qi?: number | null; sid?: string | null; task?: string; model?: string;
+}
+export interface LegacyCertDomain { n: number; name: string; w: number; qs: number[]; gens: [string, string][] }
+export interface LegacyCert { id: string; name: string; code: string; real: string; note: string; domains: LegacyCertDomain[] }
+
 export interface LegacyGlobals {
   TRACKS: LegacyTrack[];
   CARD_TOPICS: Record<string, string>;
@@ -103,6 +133,8 @@ export interface LegacyGlobals {
   /** lesson id -> its animated scene (six lessons have one) */
   SCENES: Record<string, LegacyScene>;
   SCENE_REPLY: { right: string; wrong: string };
+  /** the certification exams (../src/exam.js): domains, weights and which questions sit in each */
+  CERTS: LegacyCert[];
   engine: LegacyEngine;
 }
 
@@ -110,11 +142,13 @@ export interface LegacyGlobals {
 export interface LegacyHost { save: () => boolean; toast: (msg: string) => void; header: () => void }
 export const host: LegacyHost = { save: () => true, toast: () => {}, header: () => {} };
 
-const NAMES = ['TRACKS', 'CARD_TOPICS', 'CARDS', 'QUIZ', 'BOX_DAYS', 'LESSONS', 'LABS', 'LAB_INSTALL', 'SCENES', 'SCENE_REPLY'] as const satisfies readonly (keyof LegacyGlobals)[];
+const NAMES = ['TRACKS', 'CARD_TOPICS', 'CARDS', 'QUIZ', 'BOX_DAYS', 'LESSONS', 'LABS', 'LAB_INSTALL', 'SCENES', 'SCENE_REPLY', 'CERTS'] as const satisfies readonly (keyof LegacyGlobals)[];
 const ENGINE = ['DEFAULT', 'QUIZ_FADE', 'NEW_PER_DAY', 'dayStr', 'addDays', 'cardId', 'quizId', 'cardDue', 'cardStatus', 'newToday', 'rateCard', 'quizRight',
   'quizStatus', 'noteReview', 'dueReviewCount', 'addXP', 'rankOf', 'addMistake', 'recordSkill', 'skillById', 'skillScore', 'skillStatus', 'completeLab',
   'allSkills', 'lessonLinks', 'labForLesson', 'trackOpen', 'unlockText', 'afterStep', 'sceneState',
-  'migrateTerm', 'migrateQuiz', 'recountStreak', 'oneJournalPerId', 'mergeProgress', 'sanitizeBackup', 'hasProgress', 'examDays', 'isFullDay'] as const satisfies readonly (keyof LegacyEngine)[];
+  'migrateTerm', 'migrateQuiz', 'recountStreak', 'oneJournalPerId', 'mergeProgress', 'sanitizeBackup', 'hasProgress', 'examDays', 'isFullDay',
+  'REVIEW_CAP', 'STEP_KEYS', 'dailyPlan', 'todaySteps', 'checkReviews', 'mastery', 'levelStats', 'fadingQuiz', 'journal', 'isDue', 'isOpen', 'journalResult',
+  'PATH', 'trackL1Avg', 'examCoverage'] as const satisfies readonly (keyof LegacyEngine)[];
 
 /* The five names the engine expects from the page (see the top of ../src/engine.js). */
 const PRELUDE = `var S, saveBlocked = false;

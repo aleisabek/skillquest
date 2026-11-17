@@ -92,6 +92,24 @@ export function recordLesson(id: string): void {
   save();
 }
 
+/* ---------- the mistake journal (the Review screen) ---------- */
+/**
+ * A retry of a journal entry was answered: the vanilla app's own sequence (app.js, the quiz step of a journal run).
+ * journalResult() keeps the rule: cleared after right answers on two different days, and a miss resets that count.
+ * The first retry of an entry on a day counts as one review; a right answer earns 10 XP.
+ * A hinted answer is not offered on a retry, so creditFor() has nothing to decide here.
+ */
+export function recordRetry(entryId: string, ok: boolean): void {
+  if (engine.journalResult(entryId, ok)) engine.noteReview();
+  if (ok) engine.addXP(10); else save();
+}
+
+/** The exam date for the countdown (S.goal, as the vanilla Today screen saves it). '' removes it. */
+export function setExamDate(day: string): void {
+  engine.getState().goal = { exam: day, set: engine.dayStr() };
+  save();
+}
+
 /* ---------- the session queue: what needs you comes first ---------- */
 const byLevel = (a: StudyItem, b: StudyItem) => a.level - b.level;
 /* 0 = due (seen before and due again), 1 = new, 2 = not due yet (practice only) */

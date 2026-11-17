@@ -4,9 +4,10 @@
 
    Do not call the engine before state/store.ts has loaded the saved progress into it. Views get that for free by
    importing from state/ (store.ts and record.ts), which import this file. */
-import { legacy, type CardRecord, type LegacyEngine, type LegacyLab, type LegacyQuiz, type Progress } from '../legacy/loadLegacy';
+import { legacy, type CardRecord, type JournalEntry, type LegacyCert, type LegacyEngine, type LegacyLab, type LegacyQuiz, type LevelStats, type Progress, type TodaySteps } from '../legacy/loadLegacy';
 
-export type { CardRecord, LegacyLab, Progress };
+export type { CardRecord, JournalEntry, LegacyCert, LegacyLab, LevelStats, Progress, TodaySteps };
+export const CERTS: readonly LegacyCert[] = legacy.CERTS;
 export const engine: LegacyEngine = legacy.engine;
 export const BOX_DAYS: readonly number[] = legacy.BOX_DAYS;
 export const quizRow = (i: number): LegacyQuiz | undefined => legacy.QUIZ[i];

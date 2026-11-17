@@ -1,0 +1,196 @@
+/* THE REVIEW SCREEN: the mistake journal and the fading questions. The state and the rules are in review/review.ts
+   (useReview); this file only draws them. One wide card with two panes, as on Hands-on and Guide: the list (with the
+   four honest counts above it and the Due / Fading / Open / Cleared filter), and the chosen item, which is where a
+   retry runs, with the same option cards as Study.
+
+   The filter sits at the top of the list pane, not in the card's header bar: at 360px the header has no room for four
+   segments next to the badge and the count, and a clipped header is a layout failure. */
+import { useRef } from 'react';
+import { useGlide } from '../motion/hooks';
+import { Icon, SCREENS } from '../shell/AppShell';
+import { Rich } from '../study/StudyStage';
+import { FILTERS, type Counts, type Review, type Row } from './journal';
+
+const ICON = SCREENS.find(s => s.id === 'review')?.d ?? '';
+const pad = (n: number) => String(n).padStart(2, '0');
+const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
+const SAYS: Record<Row['progress'], string> = { open: 'Open mistake.', due: 'Due now.', done: 'Cleared.' };
+const EMPTY: Record<Review['filter'], string> = {
+  due: 'Nothing is due. A missed question comes back the day after the miss.',
+  fading: 'Nothing is fading. A question fades 30 days after your last right answer.',
+  open: 'No open mistakes. A wrong answer in Study lands here.',
+  cleared: 'Nothing cleared yet. A mistake clears after right answers on two different days.',
+};
+
+/* THE FOUR COUNTS as one bar, in the dock's segment shapes (retained solid, fading half filled, learning hollow,
+   new a low line), each part as wide as its share, with a legend that says the numbers in words. */
+const PARTS: { id: keyof Omit<Counts, 'total'>; label: string; seg: string; glyph: string }[] = [
+  { id: 'retained', label: 'Retained', seg: 'right', glyph: '■' }, { id: 'fading', label: 'Fading', seg: 'assisted', glyph: '◐' },
+  { id: 'learning', label: 'Learning', seg: 'now', glyph: '□' }, { id: 'new', label: 'New', seg: 'todo', glyph: '▁' },
+];
+function MasteryBar({ c }: { c: Counts }) {
+  return (
+    <div className="sq-mbar">
+      <span className="sq-label">Every open track, Levels 1 and 2 · {c.total} cards and questions</span>
+      <div className="sq-segs sq-mbar-segs" role="img" aria-label={PARTS.map(p => `${c[p.id]} ${p.label.toLowerCase()}`).join(', ')}>
+        {PARTS.map(p => c[p.id] > 0 && <i key={p.id} data-state={p.seg} style={{ flexGrow: c[p.id] }} />)}
+      </div>
+      <div className="sq-mlegend">
+        {PARTS.map(p => <span key={p.id} data-part={p.id}><span aria-hidden="true">{p.glyph}</span> {p.label} <b>{c[p.id]}</b></span>)}
+      </div>
+    </div>
+  );
+}
+
+function List({ r }: { r: Review }) {
+  const seg = useRef<HTMLDivElement>(null);
+  const glide = useGlide(seg, '[aria-pressed="true"]', r.filter);
+  return (
+    <div className="sq-wb-list">
+      <MasteryBar c={r.total} />
+      <div ref={seg} className="sq-seg sq-rv-filter" role="group" aria-label="Show">
+        <span ref={glide} className="sq-navpill sq-m-glide" aria-hidden="true" />
+        {FILTERS.map(f => (
+          <button key={f.id} aria-pressed={r.filter === f.id} onClick={() => r.setFilter(f.id)}>
+            {f.label} <b>{r.counts[f.id]}</b>
+          </button>
+        ))}
+      </div>
+      {r.rows.length ? (
+        <div className="sq-rows sq-m-stagger" role="list" aria-label={`${FILTERS.find(f => f.id === r.filter)?.label} items`}>
+          {r.rows.map((row, n) => {
+            const on = row.key === r.row?.key;
+            return (
+              <div key={row.key} role="listitem" style={{ '--i': Math.min(n, 11) }}>
+                <button className="sq-opt sq-row" data-row={row.key} data-state={on ? 'picked' : 'idle'} data-progress={row.progress}
+                  aria-current={on ? 'true' : undefined} onClick={() => r.select(row.key)}>
+                  <span className="sq-mark sq-rowmark" aria-hidden="true">{MARK[row.progress]}</span>
+                  <span className="sq-rowtext"><b>{row.title}</b><span>{row.sub}</span></span>
+                  <span className={'sq-pill' + (row.badge.cool ? ' sq-m-cool' : '')} data-tone={row.badge.tone}>{row.badge.text}</span>
+                  <span className="sr-only">{SAYS[row.progress]}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : <p className="sq-dsmall">{EMPTY[r.filter]}</p>}
+    </div>
+  );
+}
+
+/* What is saved about the item: the question, your answer, the right one and why. */
+function Detail({ row }: { row: Row }) {
+  const e = row.entry, q = row.question;
+  const right = q?.options.find(o => o.right);
+  return (
+    <>
+      <div className="sq-zone">
+        <span className="sq-label sq-kicker">{row.kind === 'fading' ? 'Fading question' : e?.kind === 'quiz' ? 'Mistake' : 'Note'}</span>
+        {q ? <Rich html={q.prompt} className="sq-question" /> : <p className="sq-question m-0">{row.title}</p>}
+      </div>
+      {e?.your && <div className="sq-note" data-tone="bad"><span className="sq-label">✕ Your answer</span><span>{e.your}</span></div>}
+      {right && <div className="sq-answer" data-state="shown"><span className="sq-label">✓ Right answer</span><Rich html={right.html} /></div>}
+      {!q && e?.model && <div className="sq-answer" data-state="shown"><span className="sq-label">Model answer</span><code>{e.model}</code></div>}
+      {q && <div className="sq-note"><span className="sq-label">Why</span><Rich html={q.explain} /></div>}
+      <p className="sq-dsmall">
+        {row.kind === 'fading' ? 'Answer it again to keep it counted as retained. It counts as one review, right or wrong.'
+          : e?.done ? `Cleared on ${e.doneAt ?? 'an earlier day'}: right on two different days.`
+            : e?.kind === 'quiz' ? `Clears after right answers on two different days (${e.hits.length} so far). ${row.canRetry ? 'A retry is due now.' : 'The next retry is due from tomorrow.'}`
+              : 'Clears when the skill’s practice score reaches 70%.'}
+      </p>
+    </>
+  );
+}
+
+/* A retry: the question with Study's own option cards (keycaps 1-9, marks at the end, settle or shake on the answer). */
+function RetryCard({ r }: { r: Review }) {
+  const { retry, row } = r;
+  if (!retry || !row?.question) return null;
+  return (
+    <>
+      <div className="sq-zone">
+        <span className="sq-label sq-kicker">{row.kind === 'fading' ? 'Fading · answer again' : 'Retry'}</span>
+        <Rich html={row.question.prompt} className="sq-question" />
+      </div>
+      <div className="sq-opts sq-m-stagger" role="radiogroup" aria-label="Answer options">
+        {retry.options.map((o, n) => {
+          const st = !retry.answered ? (n === retry.picked ? 'picked' : 'idle') : o.right ? 'right' : n === retry.picked ? 'wrong' : 'rest';
+          return (
+            <button key={n} className="sq-opt" role="radio" aria-checked={retry.picked === n} data-state={st} data-key={n + 1}
+              disabled={retry.answered} onClick={() => r.pick(n)}>
+              <span className="sq-key" aria-hidden="true">{n + 1}</span>
+              <Rich html={o.html} />
+              <span className="sq-mark" aria-hidden="true">{st === 'picked' ? '●' : st === 'right' ? '✓' : st === 'wrong' ? '✕' : ''}</span>
+              {st === 'right' && <span className="sr-only">Right answer.</span>}
+              {st === 'wrong' && <span className="sr-only">Your pick. Wrong.</span>}
+            </button>
+          );
+        })}
+      </div>
+      {retry.answered && (
+        <p className="sq-verdict m-0 sq-m-rise" data-tone={r.right ? 'ok' : 'bad'} aria-live="polite">
+          <span className="sq-mark" aria-hidden="true">{r.right ? '✓' : '✕'}</span>
+          {r.right ? (row.kind === 'fading' ? 'Right. It counts as retained again.' : 'Right. Recorded: one more day toward clearing it.') : 'Not this time. Recorded: it comes back tomorrow.'}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function ReviewStage({ review: r }: { review: Review }) {
+  const { row } = r;
+  return (
+    <section className="sq-frame sq-panel" data-size="wide" data-view={r.view === 'item' ? 'lab' : 'list'} data-enter="rise" aria-label="Review">
+      <header className="sq-framehead">
+        <span className="sq-mode" data-mode="review" role="img" aria-label="Review: retry what you missed, before it fades" title="Review: retry what you missed, before it fades">
+          <Icon d={ICON} /><span>Review</span>
+        </span>
+        <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => { r.cancel(); r.setView('list'); }}>‹ List</button>
+        <span className="sq-crumbs sq-label"><span>Review</span><i aria-hidden="true">›</i><span>Mistake journal</span></span>
+        <span className="sq-pill" data-tone={r.counts.due + r.counts.fading ? 'warn' : 'ok'}>
+          {r.counts.due + r.counts.fading ? '◐' : '✓'}<span className="sq-pillword">due</span><b>{r.counts.due + r.counts.fading}</b>
+        </span>
+      </header>
+      <div className="sq-wb">
+        <List r={r} />
+        <div className="sq-wb-lab sq-rv-item" aria-live="polite">
+          {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
+            : <p className="sq-dsmall">{EMPTY[r.filter]}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* THE DOCK: one segment per item in the list, then [Drill track] | [Back] [Retry / Answer / Next]. */
+export function ReviewDock({ review: r, onStudy }: { review: Review; onStudy: (trackId: string) => void }) {
+  const { row, retry } = r;
+  const at = row ? r.rows.findIndex(x => x.key === row.key) : -1;
+  let primary = <button className="sq-btn" data-kind="primary" data-key="enter" disabled={!row?.canRetry} onClick={r.start}
+    title={row && !row.canRetry ? 'Not due for a retry yet' : undefined}>Retry <kbd>Enter</kbd></button>;
+  if (retry && !retry.answered) primary = <button className="sq-btn" data-kind="primary" data-key="enter" disabled={retry.picked === null} onClick={r.answer}>Answer <kbd>Enter</kbd></button>;
+  else if (retry) primary = r.hasNext
+    ? <button className="sq-btn" data-kind="primary" data-key="enter" onClick={r.next}>Next retry → <kbd>Enter</kbd></button>
+    : <button className="sq-btn" data-kind="primary" data-key="enter" onClick={r.cancel}>Done <kbd>Enter</kbd></button>;
+  const track = row?.track;
+  return (
+    <footer className="sq-dock sq-panel">
+      <div className="sq-dockrow">
+        <div className="sq-progress" role="img" aria-label={`${r.rows.length} items in this list`}>
+          <span className="sq-count"><b>{pad(at + 1)}</b>/{pad(r.rows.length)}</span>
+          <div className="sq-segs">
+            {r.rows.length ? r.rows.slice(0, 60).map(x => <i key={x.key} data-state={x.key === row?.key ? 'now' : x.progress === 'done' ? 'right' : x.progress === 'due' ? 'assisted' : 'todo'} />)
+              : <i data-state="todo" />}
+          </div>
+        </div>
+        <div className="sq-actions">
+          <button className="sq-btn" data-kind="quiet" disabled={!track} onClick={() => track && onStudy(track.id)} title={track ? `A Study session on ${track.name}` : undefined}>
+            ▸ Drill{track ? <span className="sq-pillword"> {track.name}</span> : null}
+          </button>
+          <button className="sq-btn" disabled={!retry} onClick={r.cancel}>‹ Back</button>
+          {primary}
+        </div>
+      </div>
+    </footer>
+  );
+}
