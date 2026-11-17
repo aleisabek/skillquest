@@ -33,15 +33,39 @@ function dayStrip(): { day: string; cell: DayCell }[] {
 }
 
 /** Should Next up send you to REVIEWS before today's PRACTICE and APPLY? `due`: reviews due now; `cap`: how many
-    reviews a day counts (engine.REVIEW_CAP).
+    reviews a day counts (engine.REVIEW_CAP); `examDays`: days to the exam date, or null when none is set.
     The trade-off: reviews are on a forgetting clock (an overdue card is decaying while you do something else), while
-    practice is new learning that is best done while the lesson is fresh. The vanilla app always goes lesson → practice →
-    apply → reviews, so the default below keeps that order.
-    TODO(Alei): your call. Some options: never (as now); when `due` reaches `cap` (a full day's worth is waiting); when
-    `due` is past some share of it; or never on a day before the exam date. Lessons always come first either way. */
-export function reviewsFirst(due: number, cap: number): boolean {
-  void due; void cap;
-  return false;
+    practice is new learning that is best done while the lesson is fresh. Lessons always come first either way.
+    The rule (AUTONOMOUS_DECISIONS.md, V2 decision 1): reviews jump the queue when a full day's worth is waiting
+    (due >= cap), or when the exam is 14 days away or less and half a day's worth is waiting (due >= cap / 2): close to
+    the exam, keeping what you already know beats adding new material. Otherwise the vanilla order stands. */
+export const REVIEWS_EXAM_WINDOW = 14;
+export function reviewsFirst(due: number, cap: number, examDays: number | null = null): boolean {
+  if (due <= 0) return false;
+  if (due >= cap) return true;
+  return examDays !== null && examDays >= 0 && examDays <= REVIEWS_EXAM_WINDOW && due >= Math.ceil(cap / 2);
+}
+
+/** THE EXAM-FOCUS SESSION, ported from the vanilla app (src/app.js sessionStops): while an SY0-801 exam date is set
+    and not past, Today shows it first. Stops: a PBQ round, the weakest Security+ skill, and a 20-question practice
+    exam when none was taken in the last three days. Done-ness is read from saved data only (the day's sPbq flag, the
+    skill's last practice day, the exam history); nothing new is saved. The vanilla acronyms round is left out: web/
+    has no acronyms drill yet (decision logged). */
+export type FocusStop = { k: 'pbq' | 'weak' | 'exam'; name: string; mins: number; done: boolean; skillId?: string };
+export function weakSecSkill() {
+  const list = engine.allSkills().filter(s => s.id.startsWith('quiz:sec:') && !/acron/i.test(s.id));
+  return list.slice().sort((a, b) => engine.skillScore(a.id) - engine.skillScore(b.id) || a.id.localeCompare(b.id))[0];
+}
+export function focusStops(): FocusStop[] {
+  const S = engine.getState() as unknown as { days: Record<string, Record<string, unknown> | undefined>; exams?: { cert: string; date: string }[]; mastery?: Record<string, { last?: string }> };
+  const day = engine.dayStr(), rec = S.days[day] ?? {};
+  const ex = (S.exams ?? []).filter(e => e.cert === 'secplus8');
+  const examToday = ex.some(e => e.date === day), examRecent = ex.some(e => e.date < day && e.date >= engine.addDays(day, -2));
+  const w = weakSecSkill(), M = S.mastery ?? {};
+  const stops: FocusStop[] = [{ k: 'pbq', name: 'PBQ round', mins: 12, done: !!rec.sPbq }];
+  if (w) stops.push({ k: 'weak', name: `Weakest Security+ skill: ${w.sk}`, mins: 8, done: M[w.id]?.last === day, skillId: w.id });
+  if (!examRecent) stops.push({ k: 'exam', name: 'Practice exam, 20 questions', mins: 20, done: examToday });
+  return stops;
 }
 
 /** `active`: Today is the screen showing. Its open-time checks (which may save) run only then. */
@@ -85,7 +109,7 @@ export function useToday(active: boolean) {
      Once the loop is done, a Study session on the weakest track. */
   const firstLesson = todo[0];
   const next: NextUp = firstLesson ? { kind: 'lesson', id: firstLesson.id, label: `Lesson: ${lessonName(firstLesson.id)}` }
-    : st && !st.reviewed && due > 0 && reviewsFirst(due, engine.REVIEW_CAP) ? { kind: 'review', label: `Reviews first (${due} due)` }
+    : st && !st.reviewed && due > 0 && reviewsFirst(due, engine.REVIEW_CAP, engine.examDays()) ? { kind: 'review', label: `Reviews first (${due} due)` }
     : st && pLeft ? { kind: 'practice', label: `Mixed practice (${pLeft * engine.PRACTICE_N} + older skills)` }
       : st && !st.applied ? { kind: 'apply', label: rep?.kind === 'ticket' ? 'Apply: ticket' : 'Apply: interview rep' }
         : st && !st.reviewed && due > 0 ? { kind: 'review', label: `Reviews (${due} due)` }
@@ -104,6 +128,8 @@ export function useToday(active: boolean) {
     lessons: st?.lessons.map(l => ({ ...l, name: lessonName(l.id) })) ?? [],
     weak, lab, strip, streak: liveStreak, best: S.best || 0,
     examDate: goal?.exam || '', examDays: engine.examDays(),
+    /* the exam-focus card: only while a date is set and not past */
+    focus: (() => { const n = engine.examDays(); return n !== null && n >= 0 && st ? focusStops() : null; })(),
   };
 }
 export type Today = ReturnType<typeof useToday>;

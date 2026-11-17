@@ -1,4 +1,4 @@
-# Every push and pull request runs the full suite: the Node checks (content, generators, daily loop,
+# Every push and pull request runs the full suite: the Node checks, the web/ build (content, generators, daily loop,
 # progress safety...) and every break-and-fix lab end to end on a real Ubuntu machine.
 name: tests
 on:
@@ -20,6 +20,25 @@ jobs:
           python-version: '3.12'
       - name: Node checks (npm test)
         run: npm test
+  web:
+    # the React app in web/: type check, the per-look colour-contrast gate (check-tokens.mjs) and the offline build.
+    # check:layout is not here: it needs a desktop Chrome or Edge and minutes per screen size (run it by hand).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install (lockfile only)
+        run: npm ci
+      - name: Build (tsc, token contrast check, vite)
+        run: npm run build
   labs:
     runs-on: ubuntu-latest
     timeout-minutes: 20

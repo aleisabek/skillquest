@@ -3,7 +3,8 @@
    (option-card rows), and the chosen goal (a dial, its track levels, and for the exam its domains by weight).
 
    Every percentage here is "retained now" from the engine and is captioned that way (spec rule 7). */
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { useGlide } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
 import { Icon, SCREENS } from '../shell/AppShell';
 import type { Goal, GoalItem, JobPrep } from './goals';
@@ -15,9 +16,11 @@ const itemSeg = (it: GoalItem, solid: number) => (!it.open ? 'todo' : it.retaine
 
 export type JobList = 'goals' | 'practice';
 function GoalList({ j, list, onList, practice }: { j: JobPrep; list: JobList; onList: (l: JobList) => void; practice: ReactNode }) {
+  const seg = useRef<HTMLSpanElement>(null), glide = useGlide<HTMLSpanElement>(seg, '[aria-pressed="true"]', list);
   return (
     <div className="sq-wb-list" data-list={list}>
-      <span className="sq-seg sq-dr-tabs" role="group" aria-label="Show">
+      <span ref={seg} className="sq-seg sq-dr-tabs sq-glidetabs" role="group" aria-label="Show">
+      <span ref={glide} className="sq-navpill sq-m-glide" aria-hidden="true" />
         <button type="button" aria-pressed={list === 'goals'} data-tab="goals" onClick={() => onList('goals')}>Goals</button>
         <button type="button" aria-pressed={list === 'practice'} data-tab="practice" onClick={() => onList('practice')}>Practice</button>
       </span>

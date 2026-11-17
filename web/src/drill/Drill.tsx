@@ -15,6 +15,14 @@ import { useTheme } from '../theme/ThemeProvider';
 import { IV_CATS, IV_SECS, type Drills, type ExamRun, type IvRun, type Outcome, type PbqRun, type Run, type SetRun, type TicketRun } from './drills';
 
 const pad = (n: number) => String(n).padStart(2, '0');
+/** pace against 60 s a question: the time the answered questions were worth, minus the time used */
+export const EXAM_PACE = 60;
+function paceText(r: ExamRun, now: number) {
+  const used = Math.floor((now - r.start) / 1000), answered = r.items.filter(x => x.pick !== null).length;
+  const diff = answered * EXAM_PACE - used;
+  if (Math.abs(diff) < 10) return 'on pace';
+  return `${clock(Math.abs(diff))} ${diff > 0 ? 'ahead' : 'behind'}`;
+}
 const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${pad(Math.max(0, s) % 60)}`;
 /* 24px stroke icons (the shell's set) for the mode badge: how you answer this card */
 const MODE = {
@@ -285,9 +293,16 @@ function IvBody({ r, d }: { r: IvRun; d: Drills }) {
 }
 
 /* ---------- a practice exam ---------- */
+/** the next flagged question after this one, wrapping round; null when no other question is flagged */
+export function nextFlagged(r: ExamRun): number | null {
+  const n = r.items.length;
+  for (let k = 1; k < n; k++) { const j = (r.i + k) % n; if (r.items[j]!.flag) return j; }
+  return null;
+}
 function ExamBody({ r, d }: { r: ExamRun; d: Drills }) {
   if (r.report) return null;   // the report is a wide card of its own (ExamReport)
   const it = r.items[r.i]!, q = it.d, blank = r.items.filter(x => x.pick === null).length;
+  const nextFlag = nextFlagged(r);
   return (
     <div className="sq-ask">
       <div className="sq-zone">
@@ -299,6 +314,7 @@ function ExamBody({ r, d }: { r: ExamRun; d: Drills }) {
           {it.order.filter(k => q[3][k] !== undefined).map((k, n) => <Opt key={k} n={n} html={q[3][k]!} state={it.pick === k ? 'picked' : 'idle'} disabled={false} onPick={() => d.exam.pick(k)} />)}
         </div>
         {it.flag && <p className="sq-dsmall m-0" data-tone="warn">⚑ Flagged as unsure: it counts as a guess in the skill’s practice score.</p>}
+        {nextFlag !== null && <button className="sq-btn sq-nextflag" data-kind="quiet" data-key="n" onClick={() => d.exam.go(nextFlag)} title="Jump to the next flagged question (N)">⚑ Next flagged: {nextFlag + 1} <kbd>N</kbd></button>}
         {r.confirm && <p className="sq-verdict m-0" data-tone="warn" role="alert"><span className="sq-mark" aria-hidden="true">◐</span>{blank} question{blank === 1 ? ' is' : 's are'} unanswered. Submit anyway?</p>}
       </div>
     </div>
@@ -431,8 +447,10 @@ function cardFor(r: Run, d: Drills, now: number): Card {
       pills: <span className="sq-pill" data-tone={r.report.pct >= 85 ? 'ok' : undefined}><b>{r.report.pct}%</b></span>, body: <ExamReport r={r} d={d} />, fit: false, key: 'report', enter: 'rise' };
     const left = r.secs - Math.floor((now - r.start) / 1000), flagged = r.items.filter(x => x.flag).length;
     return { size: 'focal', mode: 'exam', says: 'Practice exam: pick one option, no feedback until you submit', crumbs: ['Job prep', r.cert.code],
-      pills: <>{flagged > 0 && <span className="sq-pill" data-priority="2" data-tone="warn">⚑ <b>{flagged}</b></span>}
-        <span className="sq-pill" data-tone={left <= 60 ? 'warn' : undefined} role="timer" aria-label={`${Math.max(0, left)} seconds left`}>{left <= 60 ? '◐' : '⏱'} <b>{clock(left)}</b></span></>,
+      /* the flagged count stays on every screen size (it is what you come back to before submitting); pace is
+         60 s a question, the content's "up to 90 questions in 90 minutes" (src/exam.js) */
+      pills: <>{flagged > 0 && <span className="sq-pill" data-tone="warn" aria-label={`${flagged} flagged`}>⚑ <b>{flagged}</b></span>}
+        <span className="sq-pill" data-tone={left <= 60 ? 'warn' : undefined} role="timer" aria-label={`${Math.max(0, left)} seconds left. ${paceText(r, now)}`}>{left <= 60 ? '◐' : '⏱'} <b>{clock(left)}</b><span className="sq-pillword sq-pace"> {paceText(r, now)}</span></span></>,
       body: <ExamBody r={r} d={d} />, fit: true, key: `${r.i}`, enter: null };
   }
   const t = r.list[r.i];
@@ -475,7 +493,7 @@ export function DrillStage({ drills: d }: { drills: Drills }) {
 /* ---------- the dock: progress, then [quiet] | [secondary] [main], the same three slots for every run ---------- */
 interface Slot { label: ReactNode; on?: () => void; disabled?: boolean; dataKey?: string; pressed?: boolean; title?: string }
 const kbd = (k: string) => <kbd>{k}</kbd>;
-function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: number; quiet: Slot; second: Slot; main: Slot } {
+function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: number; quiet: Slot; second: Slot; main: Slot; jump?: (i: number) => void } {
   const end: Slot = { label: '✕ End', on: d.end, title: 'Leave this run. What you did is kept.' };
   if (r.kind === 'set') {
     const segs = r.entries.map((_, i) => (i < r.results.length ? SEG[r.results[i]!] : i === r.i && !r.done ? 'now' : 'todo'));
@@ -522,7 +540,7 @@ function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: num
       main: r.report.weakTrack ? { label: <>Drill weakest {kbd('Enter')}</>, on: () => { const t = r.report?.weakTrack; d.end(); if (t) a.onStudy(t); }, dataKey: 'enter', title: 'A Study session on the track of your weakest domain' }
         : { label: <>Done {kbd('Enter')}</>, on: d.end, dataKey: 'enter' } };
     const last = r.i + 1 >= r.items.length, blank = r.items.filter(x => x.pick === null).length;
-    return { segs, at: r.i, quiet: { label: '⚑ Flag', on: d.exam.flag, pressed: !!r.items[r.i]?.flag, title: 'Unsure: it counts as a guess in the practice score' },
+    return { segs, at: r.i, jump: (i: number) => d.exam.go(i), quiet: { label: '⚑ Flag', on: d.exam.flag, pressed: !!r.items[r.i]?.flag, title: 'Unsure: it counts as a guess in the practice score' },
       second: { label: '‹ Prev', on: () => d.exam.go(r.i - 1), disabled: r.i === 0 },
       main: last || r.confirm ? { label: <>{r.confirm ? 'Submit anyway' : `Submit${blank ? ` (${blank} blank)` : ''}`} {kbd('Enter')}</>, on: () => d.exam.submit(), dataKey: 'enter' }
         : { label: <>Next › {kbd('Enter')}</>, on: () => d.exam.go(r.i + 1), dataKey: 'enter' } };
@@ -545,7 +563,9 @@ export function DrillDock({ drills: d, actions }: { drills: Drills; actions: Dri
       <div className="sq-dockrow">
         <div className="sq-progress" role="img" aria-label={`${Math.min(s.at, s.segs.length)} of ${s.segs.length} done`}>
           <span className="sq-count"><b>{pad(Math.min(s.at + (s.at < s.segs.length ? 1 : 0), s.segs.length))}</b>/{pad(s.segs.length)}</span>
-          <div className="sq-segs">{s.segs.slice(0, 60).map((st, i) => <i key={i} data-state={st} />)}</div>
+          {/* in an exam each segment is a jump target (mouse; the keyboard has Prev/Next and N for the next flagged) */}
+          <div className="sq-segs" data-jump={s.jump ? '' : undefined}>{s.segs.slice(0, s.jump ? 90 : 60).map((st, i) => <i key={i} data-state={st}
+            onClick={s.jump ? () => s.jump!(i) : undefined} title={s.jump ? `Question ${i + 1}` : undefined} />)}</div>
         </div>
         <div className="sq-actions">{btn(s.quiet, 'quiet')}{btn(s.second)}{btn(s.main, 'primary')}</div>
       </div>

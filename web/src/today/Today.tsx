@@ -11,7 +11,7 @@ import { Dial } from '../motion/primitives';
 import { Icon, SCREENS } from '../shell/AppShell';
 import { setExamDate } from '../state/record';
 import { useTheme } from '../theme/ThemeProvider';
-import type { DayCell, LoopStep, StepState, Today } from './loop';
+import type { DayCell, FocusStop, LoopStep, StepState, Today } from './loop';
 
 const ICON = SCREENS.find(s => s.id === 'today')?.d ?? '';
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -49,7 +49,7 @@ const countdown = (n: number | null) => (n === null ? 'no date' : n > 0 ? `T-${n
 
 export interface TodayActions {
   onLesson: (id: string) => void; onReview: () => void; onStudy: (trackId: string) => void; onLab: (id: string) => void;
-  onPractice: () => void; onApply: () => void;
+  onPractice: () => void; onApply: () => void; onFocus: (stop: FocusStop) => void;
 }
 
 /** what pressing a step does: the step's own work, whether or not it is done (practice and reps can always be done again) */
@@ -87,6 +87,24 @@ function Loop({ t, a }: { t: Today; a: TodayActions }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** THE EXAM-FOCUS SESSION (vanilla sessionCard(true)): first on Today while an SY0-801 date is set and not past. It
+    replaces nothing in the loop; it is the first tile, and it never drops out of the ladder (no data-priority). */
+function Focus({ t, a }: { t: Today; a: TodayActions }) {
+  const stops = t.focus; if (!stops) return null;
+  const left = stops.filter(x => !x.done), mins = left.reduce((n, x) => n + x.mins, 0), first = left[0];
+  return (
+    <div className="sq-dtile sq-dfocus" data-span="full">
+      <span className="sq-label">Security+ exam focus · first while your exam date is ahead · {left.length ? `about ${mins} min left` : 'done today ✓'}</span>
+      <div className="sq-dfocusrow">
+        <ol className="sq-dfocusstops" aria-label="Exam-focus stops">
+          {stops.map(x => <li key={x.k} data-state={x.done ? 'done' : 'todo'}>{x.done ? '✓ ' : ''}{x.name}</li>)}
+        </ol>
+        {first && <button className="sq-btn" data-kind="quiet" onClick={() => a.onFocus(first)}>{stops.some(x => x.done) ? 'Continue' : 'Start'}: {first.name.replace(/^Weakest Security\+ skill: /, 'weakest skill')} →</button>}
+      </div>
     </div>
   );
 }
@@ -164,7 +182,7 @@ function Lab({ t, a }: { t: Today; a: TodayActions }) {
 export function TodayStage({ today: t, actions }: { today: Today; actions: TodayActions }) {
   const { prefs } = useTheme();
   /* measured again when what the tiles say changes, or the text size does (the grid's box may stay the same size) */
-  const dash = useDashFit(`${t.ready}:${t.doneCount}:${t.due}:${t.examDate}:${t.lessons.length}:${t.lab?.id}:${t.weak.length}:${prefs.textSize}`);
+  const dash = useDashFit(`${t.ready}:${t.focus?.map(x => +x.done).join('')}:${t.doneCount}:${t.due}:${t.examDate}:${t.lessons.length}:${t.lab?.id}:${t.weak.length}:${prefs.textSize}`);
   return (
     <section className="sq-frame sq-panel" data-size="wide" data-enter="rise" aria-label="Today">
       <header className="sq-framehead">
@@ -175,6 +193,7 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
       </header>
       {t.ready ? (
         <div ref={dash} className="sq-dash sq-m-stagger">
+          <Focus t={t} a={actions} />
           <Loop t={t} a={actions} />
           <Streak t={t} />
           <Reviews t={t} a={actions} />
@@ -196,7 +215,7 @@ export function TodayDock({ today: t, actions }: { today: Today; actions: TodayA
     else if (n.kind === 'study') actions.onStudy(n.trackId); else actions.onReview();
   };
   return (
-    <footer className="sq-dock sq-panel">
+    <footer className="sq-dock sq-panel" data-complete={t.full || undefined}>
       <div className="sq-dockrow">
         <div className="sq-progress" role="img" aria-label={`Today’s loop: ${t.doneCount} of 4 steps done`}>
           <span className="sq-count"><b>{pad(t.doneCount)}</b>/04</span>

@@ -265,11 +265,13 @@ const WALK = async (LABS, GUIDE) => {
             await typeIn(date, '2027-03-01');
             if (saved().goal?.exam !== '2027-03-01') say('the exam date was not saved');
             rules(say, 'exam date set');
+            if (!q('.sq-dfocus')) say('a set exam date shows no exam-focus card');
             const remove = qa('.sq-dform .sq-btn').find(b => b.textContent.includes('Remove'));
             if (!remove) say('a set exam date cannot be removed');
             else { remove.click(); await frame(); if (saved().goal?.exam !== '') say('the exam date was not removed'); }
           }
           rules(say, 'exam date removed');
+          if (q('.sq-dfocus')) say('the exam-focus card stays after the date is removed');
           // Next up goes somewhere real: another screen, or a drill on Today's card (practice, or the Apply rep)
           primary().click(); await frame();
           if (q('.sq-drill')) {
@@ -433,6 +435,15 @@ const WALK = async (LABS, GUIDE) => {
             const n = Number(q('.sq-dock .sq-count')?.textContent.split('/')[1] ?? 0);
             for (let i = 0; i < n - 1; i++) { if (i === 2) qa('.sq-dock .sq-btn').find(b => b.textContent.includes('Flag'))?.click(); pick(); await frame(); }
             await at('exam answered but one');
+            /* V2: the flagged count shows at every size; Next flagged and a dock segment both jump */
+            const shown = el => !!el && el.getClientRects().length > 0, kicker = () => q('.sq-drill .sq-kicker')?.textContent ?? '';
+            if (!shown(qa('.sq-drill .sq-pill').find(p => p.textContent.includes('⚑')))) say('the flagged count is hidden during the exam');
+            const nf = q('.sq-drill [data-key="n"]');
+            if (!nf) say('no Next flagged button while a question is flagged');
+            else { nf.click(); await frame(); if (!kicker().startsWith('Question 3 of')) say(`Next flagged went to "${kicker()}"`); }
+            qa('.sq-dock .sq-segs i')[n - 1]?.click(); await frame();
+            if (!kicker().startsWith(`Question ${n} of`)) say(`a dock segment did not jump (${kicker()})`);
+            await at('exam jumped');
             if (q('.sq-drill .sq-opt[data-state="right"], .sq-drill .sq-opt[data-state="wrong"]')) say('the exam showed right or wrong before it was submitted');
             primary().click(); await at('exam submit asked');
             if (!/anyway/.test(primary().textContent)) say('submitting with a blank question did not ask first');

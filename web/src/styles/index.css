@@ -67,3 +67,6 @@
       border-color var(--sq-dur-2) var(--sq-ease-out) !important;
   }
 }
+
+/* themed scrollbars: the last-resort scroll areas use the look's own tokens instead of the OS gray */
+* { scrollbar-color: var(--sq-border-strong) transparent; scrollbar-width: thin; }

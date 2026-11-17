@@ -103,3 +103,35 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
 - **Assumed 60 s per question**, the content's own "up to 90 questions in 90 minutes" (`src/exam.js:61`), over the
   prompt's 90 s. Checked only inside the repo; CompTIA's page was not re-read tonight.
 - Nothing was built; only the report and these doc corrections were committed.
+
+
+# V2 upgrade (MASTER_V2_UPGRADE_AND_AUTO_RESUME.md, 2026-11-17)
+
+## V2-1. reviewsFirst() threshold
+- **What came up:** when should Today's Next up send you to reviews before Practice and Apply?
+- **Chose:** reviews first when `due >= REVIEW_CAP` (a full day's worth waiting), or when the exam date is 14 days away
+  or less and `due >= ceil(REVIEW_CAP / 2)`. Lessons always stay first. Close to the exam, keeping what you know beats
+  adding new material; far from it, practice while the lesson is fresh matters more.
+- **Files:** `web/src/today/loop.ts` (`reviewsFirst`, `REVIEWS_EXAM_WINDOW`).
+- **Tweak/revert:** change `REVIEWS_EXAM_WINDOW` or the two comparisons; `return false` restores the vanilla order.
+
+## V2-2. Exam pace and navigation
+- **Chose:** pace at 60 s a question (the content's "up to 90 questions in 90 minutes"), shown as "1:40 ahead" /
+  "behind" / "on pace" inside the clock pill; the words hide on narrow cards (`.sq-pillword`) but stay in the timer's
+  aria-label. Dock segments jump on click (any width; on phones they are thin, so "Next flagged" + the N key is the
+  phone and keyboard path). The dock shows up to 90 segments in an exam (60 elsewhere).
+- **Files:** `web/src/drill/Drill.tsx`, `web/src/App.tsx` (N key), `web/src/styles/shell.css`, `web/scripts/check-layout.mjs` (asserts).
+- **Revert:** `EXAM_PACE` in `Drill.tsx`; drop `jump` from the exam's slots.
+
+## V2-3. Exam-focus port without the acronyms round
+- **What came up:** the vanilla session has four stops; web/ has no acronyms drill.
+- **Chose:** port the other three (PBQ round, weakest Security+ skill, 20-question exam when none in the last 3 days),
+  done-ness read from saved data only. The weak-skill stop counts as done when that skill was practiced today
+  (`mastery[id].last`), instead of the vanilla `sWeak` flag, so web/ saves nothing new.
+- **Files:** `web/src/today/loop.ts` (`focusStops`), `web/src/today/Today.tsx` (`Focus`), `web/src/App.tsx` (`onFocus`).
+- **Revert:** remove `<Focus>` from `TodayStage`.
+
+## V2-4. CI for web/
+- **Chose:** a separate `web` job: `npm ci && npm run build` (tsc, the per-look contrast check, vite). check:layout
+  stays manual: it needs a desktop browser and minutes per size.
+- **Files:** `.github/workflows/test.yml`.

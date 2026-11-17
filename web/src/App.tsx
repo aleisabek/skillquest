@@ -76,6 +76,12 @@ export default function App() {
   const actions: TodayActions = {
     onLesson: id => { guide.select(id); setScreen('guide'); }, onReview: () => setScreen('review'), onStudy: studyTrack, onLab: openLab,
     onPractice: () => drills.start.mix('today'), onApply: () => drills.start.apply('today'),
+    /* the exam-focus stops: a PBQ round and a practice exam live on Job prep (their home), the weak skill on Today */
+    onFocus: stop => {
+      if (stop.k === 'weak' && stop.skillId) drills.start.skill(stop.skillId, 'today');
+      else if (stop.k === 'pbq') { if (drills.start.pbq()) setScreen('jobprep'); }
+      else if (stop.k === 'exam') { if (drills.start.exam('secplus8', 20)) setScreen('jobprep'); }
+    },
   };
 
   // The sky and the scan line move for a few seconds after any of these change, then go still (motion/motion.ts).
@@ -98,6 +104,7 @@ export default function App() {
         const press = (sel: string, key: string) => { const b = document.querySelector<HTMLButtonElement>(sel); if (b && !b.disabled) { pressKey(key); b.click(); } };
         if (k >= '1' && k <= '9') press(`.sq-drill .sq-opt[data-key="${k}"]`, k);
         else if (k === 'h') press('.sq-dock [data-key="h"]', 'h');
+        else if (k === 'n') press('.sq-drill [data-key="n"]', 'n');                       // an exam's "Next flagged"
         else if (k === 'enter') { e.preventDefault(); press('.sq-dock [data-kind="primary"]', 'enter'); }
         return;
       }

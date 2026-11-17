@@ -1,6 +1,7 @@
 /* THE MENUS that start a drill: the Terminal and SQL consoles on Hands-on, and the practice list on Job prep.
    Each row is one button that starts one run (drill/drills.ts); the run then takes the screen's card until it ends. */
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import { useGlide } from '../motion/hooks';
 import { CERTS, SCEN, SGEN, TGEN } from '../engine/engine';
 import { Icon } from '../shell/AppShell';
 import { examHistory, ivCategories, PBQ_ROUND, solvedCount, ticketBest, type Drills } from './drills';
@@ -10,8 +11,10 @@ export type HandsTab = 'labs' | 'term' | 'sql';
 
 /** the switch in the Hands-on card's header: the labs bench, or one of the two consoles */
 export function HandsTabs({ tab, onTab }: { tab: HandsTab; onTab: (t: HandsTab) => void }) {
+  const seg = useRef<HTMLSpanElement>(null), glide = useGlide<HTMLSpanElement>(seg, '[aria-pressed="true"]', tab);
   return (
-    <span className="sq-seg sq-dr-tabs" role="group" aria-label="Hands-on">
+    <span ref={seg} className="sq-seg sq-dr-tabs sq-glidetabs" role="group" aria-label="Hands-on">
+      <span ref={glide} className="sq-navpill sq-m-glide" aria-hidden="true" />
       {([['labs', 'Labs'], ['term', 'Terminal'], ['sql', 'SQL']] as const).map(([id, name]) =>
         <button key={id} type="button" aria-pressed={tab === id} data-tab={id} onClick={() => onTab(id)}>{name}</button>)}
     </span>
