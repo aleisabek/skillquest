@@ -28,6 +28,18 @@ interface DockProps { session: Session; evidenceShown: boolean; onEvidence: () =
    the state of the card, but its place on screen (and under the thumb) does not. Only the primary slot is filled with
    the accent color, so there is always exactly one obvious next step. */
 export function Dock({ session, evidenceShown, onEvidence, onRestart, back }: DockProps) {
+  /* the slot stays; its words say what it opens for this item: the reason for an answered question, a card's history */
+  const it = session.item, rv = session.state.revealed;
+  /* the three labels share one cell, so the slot is always as wide as the longest: changing words never moves the dock */
+  const which = it?.kind === 'quiz' && rv ? 'why' : it?.kind === 'card' && rv ? 'card' : 'ev';
+  const whyLabel = (
+    <span className="sq-slotwords">
+      {/* a narrow dock (sq-endword's own threshold) uses the short words, so the other two slots keep their room */}
+      <span data-on={which === 'ev' || undefined}><span className="sq-endword">Evidence</span><span className="sq-shortword">Why</span></span>
+      <span data-on={which === 'why' || undefined}>Why<span className="sq-endword"> this answer</span>?</span>
+      <span data-on={which === 'card' || undefined}>Card<span className="sq-endword"> history</span></span>
+    </span>
+  );
   const { state: s, item, done, dispatch } = session;
   const card = item?.kind === 'card';
 
@@ -51,7 +63,7 @@ export function Dock({ session, evidenceShown, onEvidence, onRestart, back }: Do
      <div className="sq-dockrow">
       <Progress session={session} />
       <div className="sq-actions">
-        <button className="sq-btn" data-kind="quiet" aria-pressed={evidenceShown} onClick={onEvidence} title="Why, history and decay for this item (E)">◧ Why</button>
+        <button className="sq-btn" data-kind="quiet" aria-pressed={evidenceShown} onClick={onEvidence} title="Why, history and decay for this item (E)" aria-label={which === 'why' ? 'Why this answer?' : which === 'card' ? 'Card history' : 'Evidence'}>◧ {whyLabel}</button>
         {secondary}
         {primary}
       </div>

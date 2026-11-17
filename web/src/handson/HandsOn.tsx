@@ -115,12 +115,18 @@ function Bench({ bench, lab }: { bench: Labs; lab: Lab }) {
     <div className="sq-wb-lab">
       <div className="sq-wb-head sq-m-scanhost" data-celebrate={swept || undefined}>
         <div className="sq-zone">
-          <span className="sq-label">{lab.level} · {lab.credits.join(' · ')}</span>
+          <span className="sq-label">{lab.level} · Requires Ubuntu (WSL) · {lab.credits.join(' · ')}</span>
           <h2 className="sq-wb-title">{lab.title}</h2>
         </div>
         <VerifyBadge state={state} />
       </div>
       <p className="sq-wb-goal">{lab.summary}</p>
+      {/* the order a lab is done in, with its two copy actions kept apart: the once-only setup, then this lab's own command */}
+      <ol className="sq-labsteps" aria-label="How to do this lab">
+        <li><b>Set up once</b> <span>in PowerShell</span> <button type="button" className="sq-linkbtn" onClick={() => bench.copy(LAB_INSTALL)}>⧉ Copy setup command</button></li>
+        <li><b>Run in Ubuntu</b> <code>sq-lab start {lab.id}</code> <button type="button" className="sq-linkbtn" onClick={() => bench.copy(`sq-lab start ${lab.id}`)}>⧉ Copy lab command</button></li>
+        <li><b>Enter the completion code</b> <span>below, when the lab passes</span></li>
+      </ol>
       <TermLines key={lab.id} ref={term} lines={lines.map(termLine)} from={from} label={`Run sheet for ${lab.title}`} />
       <Hints bench={bench} lab={lab} />
       {bench.passed ? (
@@ -194,7 +200,7 @@ export function HandsOnDock({ bench }: { bench: Labs }) {
           </div>
         </div>
         <div className="sq-actions">
-          <button className="sq-btn" data-kind="quiet" disabled={!lab} onClick={() => lab && bench.copy(`sq-lab start ${lab.id}`)} title="Copy the command that starts this lab">⧉ Copy</button>
+          <button className="sq-btn" data-kind="quiet" disabled={!lab} onClick={() => lab && bench.copy(`sq-lab start ${lab.id}`)} title="Copy the command that starts this lab" aria-label="Copy lab command">⧉ Copy</button>
           <button className="sq-btn" data-key="h" disabled={!lab || bench.hintsShown >= total} onClick={bench.hint}>
             Hint {total > 0 && <b>{bench.hintsShown}/{total}</b>} <kbd>H</kbd>
           </button>

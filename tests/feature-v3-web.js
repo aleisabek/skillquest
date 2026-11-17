@@ -14,7 +14,7 @@ const eq = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(wan
 (async () => {
   const { examPace, examLeft } = await import(web('drill/pace.ts'));
   const { risen, trailingRight } = await import(web('motion/milestones.ts'));
-  const { biggestGain } = await import(web('jobprep/lever.ts'));
+  const { biggestGain, focusDomain, RANK_AFTER } = await import(web('jobprep/lever.ts'));
   const ref = await import(web('ref/reference.ts'));
 
   /* 1. pace on a 20-question, 20-minute exam (60 s a question) */
@@ -60,6 +60,11 @@ const eq = (got, want, what) => { if (JSON.stringify(got) !== JSON.stringify(wan
   eq(biggestGain([D(1, 20, 4, 0), D(2, 40, 4, 2)]), 2, 'a tie goes to the heavier domain');
   eq(biggestGain([D(1, 30, 0, 0, false), D(2, 10, 5, 5)]), null, 'nothing left to gain');
   eq(biggestGain([]), null, 'no domains');
+  /* the pick's label: ranked by retention only with history; before that, by weight, and a generator-only domain counts */
+  const F = (n, weight, fixed, tried, retained, measured = true) => ({ n, weight, fixed, tried, retained, measured });
+  eq(focusDomain([F(1, 12, 5, 0, 0), F(5, 20, 0, 0, 0), F(4, 28, 9, 0, 0)]), { n: 4, basis: 'weight' }, 'fresh: the heaviest practice area, by weight');
+  eq(focusDomain([F(1, 12, 5, 0, 0), F(4, 28, 0, 0, 0, false)]), { n: 1, basis: 'weight' }, 'fresh: a domain with no practice is never the pick');
+  eq(focusDomain([F(1, 12, 5, 5, 0), F(4, 28, 9, RANK_AFTER, 9)]), { n: 1, basis: 'retention' }, 'with history: the gap, not the weight');
 
   /* 6. the Field kit: real ports in order, no repeats, and the same safety rule as the Offensive Security track */
   const portOk = p => /^\d{1,5}([-/]\d{1,5})?$/.test(p) && p.split(/[-/]/).every(x => Number(x) > 0 && Number(x) < 65536);

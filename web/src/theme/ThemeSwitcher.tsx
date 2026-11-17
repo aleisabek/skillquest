@@ -11,7 +11,7 @@ export function ThemeSwitcher() {
   const { prefs, layout, osCalm, set } = useTheme();
   return (
     <>
-      <button className="sq-btn sq-lookbtn" data-kind="quiet" popoverTarget="sq-looks" title="Look, layout, motion and text size (T = next look)">
+      <button className="sq-btn sq-lookbtn" data-kind="quiet" popoverTarget="sq-looks" aria-label="Look and appearance" title="Look, layout, motion and text size (T = next look)">
         ◐ <span>Look</span>
       </button>
       <div id="sq-looks" popover="auto" className="sq-popover sq-panel" aria-label="Look and layout">

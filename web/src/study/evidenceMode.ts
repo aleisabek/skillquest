@@ -2,8 +2,8 @@
 
    The shell knows three modes (data-evidence on .sq-shell, placed by styles/shell.css):
      closed  hidden everywhere: the card has the whole stage and sits in the middle of it
-     auto    shown where it has a column of its own (Watchfloor, 900px and wider); still hidden where it would be a
-             sheet over the card
+     auto    shown where its rail is RESERVED (App.tsx useReservedRail: 1024px and wider, when the card keeps enough
+             room beside it); hidden elsewhere, where the card says the verdict itself and Why opens the rest
      open    shown everywhere: as that column, or as a sheet over the bottom of the stage */
 export type EvidenceMode = 'auto' | 'open' | 'closed';
 
@@ -28,7 +28,7 @@ export interface EvidenceFacts {
  */
 export function evidenceMode({ pinned, kind, hinted, revealed }: EvidenceFacts): EvidenceMode {
   if (pinned) return pinned;
-  if (kind === 'quiz' && revealed) return 'open';
+  /* a verdict is shown inline on the card everywhere (StudyStage InlineVerdict), so it no longer forces a sheet over it */
   if (kind && (hinted || revealed)) return 'auto';
   return 'closed';
 }

@@ -44,14 +44,24 @@ function LessonList({ guide }: { guide: Guide }) {
   let n = 0;
   return (
     <div ref={box} className="sq-wb-list">
-      <label className="sq-ls-filter">
-        <span className="sq-label">Area</span>
-        <select value={guide.area} onChange={e => guide.setArea(e.target.value)}>
-          <option value="all">All areas ({guide.lessons.length})</option>
-          {guide.areas.map(a => <option key={a.name} value={a.name}>{a.name} ({a.count})</option>)}
-        </select>
-      </label>
-      {groups.map(a => (
+      <div className="sq-ls-filters">
+        <label className="sq-ls-filter">
+          <span className="sq-label">Find</span>
+          <input type="search" value={guide.query} onChange={e => guide.setQuery(e.target.value)} placeholder="permissions, dns, iam…" aria-label="Search lessons by topic" spellCheck={false} />
+        </label>
+        <label className="sq-ls-filter">
+          <span className="sq-label">Area</span>
+          <select value={guide.area} onChange={e => guide.setArea(e.target.value)}>
+            <option value="all">All areas ({guide.lessons.length})</option>
+            {guide.areas.map(a => <option key={a.name} value={a.name}>{a.name} ({a.count})</option>)}
+          </select>
+        </label>
+      </div>
+      {guide.shown.length === 0 && (
+        <p className="sq-dsmall m-0" role="status">No lessons match “{guide.query}”{guide.area !== 'all' ? ` in ${guide.area}` : ''}.{' '}
+          <button className="sq-linkbtn" onClick={() => { guide.setQuery(''); guide.setArea('all'); }}>Show all lessons</button></p>
+      )}
+      {groups.filter(a => guide.shown.some(l => l.area === a.name)).map(a => (
         <section key={a.name} className="sq-ls-group" aria-label={a.name}>
           <span className="sq-label sq-m-count" data-celebrate={areaUp.has(a.name) || undefined}>{a.name} · {areaRead(a.name)}/{a.count} read</span>
           {/* rows arrive one after another; only the first dozen wait their turn, so a list of 102 is not three seconds of entrance */}
@@ -176,7 +186,7 @@ function WhatNext({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: 
       )}
       {lab && !locked && (
         <div className="sq-note">
-          <span className="sq-label">Try it for real · optional, in Ubuntu (WSL)</span>
+          <span className="sq-label">Lab · Requires Ubuntu (WSL) · optional</span>
           <code className="sq-ls-cmd">sq-lab start {lab.id}</code>
           <span>{lab.summary}</span>
           <button className="sq-btn sq-ls-go" onClick={() => onLab(lab.id)}>Open in Hands-on →</button>
@@ -184,7 +194,7 @@ function WhatNext({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: 
       )}
       {!locked && (
         <div className="sq-note">
-          <span className="sq-label">Practice · six fresh problems</span>
+          <span className="sq-label">In-browser practice · six fresh problems</span>
           <span>Problems on {lesson.name}, made new each time. Today’s Practice step mixes them with your other skills.</span>
           <button className="sq-btn sq-ls-go" data-practice-lesson={lesson.id} onClick={() => onPractice(lesson.id)} title={`Six fresh problems on ${lesson.name}`}>Practice now →</button>
         </div>
@@ -328,7 +338,7 @@ export function GuideStage({ guide, onLab, onPractice }: { guide: Guide; onLab: 
 /* THE DOCK, same three slots as everywhere: [Lessons] | [Back] [the one main button]. The main button is always the
    next step through the lesson: show what is hidden, the next page, the next section, then Finish. */
 const MAIN: Record<Guide['mainStep'], string> = {
-  open: 'Open lesson →', 'reveal-spot': 'Show answer', 'reveal-say': 'Compare answer', next: 'Next →',
+  open: 'Open lesson →', 'no-match': 'No matching lesson', 'reveal-spot': 'Show answer', 'reveal-say': 'Compare answer', demo: 'Next demo step', next: 'Next →',
   finish: 'Finish ✓', 'next-lesson': 'Next lesson →', done: 'All read ✓',
 };
 export function GuideDock({ guide }: { guide: Guide }) {
@@ -353,7 +363,7 @@ export function GuideDock({ guide }: { guide: Guide }) {
         <div className="sq-actions">
           <button className="sq-btn" data-kind="quiet" onClick={toList} title="The list of lessons">☰ Lessons</button>
           <button className="sq-btn" data-key="arrowleft" disabled={guide.view === 'list' || !guide.canBack} onClick={guide.back}>‹ Back <kbd>←</kbd></button>
-          <button className="sq-btn" data-kind="primary" data-key="enter arrowright" disabled={guide.mainStep === 'done'} onClick={guide.main}>
+          <button className="sq-btn" data-kind="primary" data-key="enter arrowright" disabled={guide.mainStep === 'done' || guide.mainStep === 'no-match'} onClick={guide.main}>
             {MAIN[guide.mainStep]} <kbd>Enter</kbd>
           </button>
         </div>

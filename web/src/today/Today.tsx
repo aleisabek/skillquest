@@ -131,22 +131,29 @@ function Reviews({ t, a }: { t: Today; a: TodayActions }) {
   return (
     <div className="sq-dtile" data-priority="2">
       <span className="sq-label">Reviews due</span>
-      <span className="sq-dnum" data-tone={t.due ? 'warn' : 'ok'}>{t.due ? '◐ ' : '✓ '}{t.due}<small> · {t.doneReviews}/{t.reviewCap} done today</small></span>
-      <span className="sq-dsmall">{t.reviewed ? 'Handled for today.' : 'Clear them, or do ' + t.reviewCap + '.'} Due cards, mistake retries and fading questions.</span>
+      {t.due || t.doneReviews ? <>
+        <span className="sq-dnum" data-tone={t.due ? 'warn' : 'ok'}>{t.due ? '◐ ' : '✓ '}{t.due}<small> · {t.doneReviews}/{t.reviewCap} done today</small></span>
+        <span className="sq-dsmall">{t.reviewed ? 'Handled for today.' : 'Clear them, or do ' + t.reviewCap + '.'} Due cards, mistake retries and fading questions.</span>
+      </> : <>
+        <span className="sq-dnum" data-tone="ok">✓ <small>No reviews due</small></span>
+        <span className="sq-dsmall">An empty queue counts as today’s review step. Cards and questions come due here after you study them.</span>
+      </>}
       <button className="sq-btn" data-kind="quiet" onClick={a.onReview}>Open Review →</button>
     </div>
   );
 }
 
 function Weakest({ t, a }: { t: Today; a: TodayActions }) {
+  /* "weakest" needs a basis: until any open track has an answered or rated item, these are places to start, not gaps */
+  const basis = t.weak.some(w => w.tried);
   return (
     <div className="sq-dtile" data-priority="2">
-      <span className="sq-label">Weakest tracks · retained now, Level 1</span>
+      <span className="sq-label">{basis ? 'Weakest tracks · retained now, Level 1' : 'Tracks to start · Level 1'}</span>
       <div className="sq-dlist">
         {t.weak.map(w => (
           <button key={w.track.id} className="sq-opt sq-row" onClick={() => a.onStudy(w.track.id)} title={`Study ${w.track.name}`}>
             <span className="sq-tag" data-tag={w.track.tag}>{w.track.tag}</span>
-            <span className="sq-rowtext"><b>{w.track.name}</b><span>{w.retained}% of Level 1 retained</span></span>
+            <span className="sq-rowtext"><b>{w.track.name}</b><span>{w.tried ? `${w.retained}% of Level 1 retained` : 'Not practiced yet'}</span></span>
             <span aria-hidden="true">→</span>
           </button>
         ))}

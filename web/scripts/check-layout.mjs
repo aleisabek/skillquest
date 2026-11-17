@@ -7,7 +7,8 @@
 //   - opening the nav never puts it on top of the card: it reflows the stage (640px and wider) or dims it (phones)
 //   - the card body fits its box (or has reached the last-resort step, internal scroll, which is counted and reported)
 //   - the main button has not moved since the previous step
-//   - the evidence drawer is closed on an untouched item, and opens only as study/evidenceMode.ts says; from 900px it
+//   - the evidence rail is reserved from 1024px (study/evidenceMode.ts, App.tsx useReservedRail) and the card never moves
+//     when it fills; elsewhere a verdict is said on the card. (Older wording follows.) From 900px it
 //     is a column in both layouts and never covers the card
 //   - motion: every step is measured AT REST (running entrances are jumped to their end first), nothing that entered
 //     keeps a transform afterwards, and in Calm nothing animates at all
@@ -156,7 +157,7 @@ const WALK = async (LABS, GUIDE) => {
           lookBtn('Full').click(); await frame();
         }
         const cardMax = parseFloat(getComputedStyle(document.documentElement).fontSize) * 50;
-        let home = null;
+        let home = null, stillAt = null;
         for (let n = 0; n < 60; n++) {
           await frame();
           steps++;
@@ -169,9 +170,31 @@ const WALK = async (LABS, GUIDE) => {
           const answered = document.querySelector('.sq-dock [data-kind="primary"]').textContent.startsWith('Next');
           const body = document.querySelector('.sq-fit');
           const engaged = answered || body.dataset.side === 'back' || body.dataset.hinted === 'true';
-          const shown = document.querySelector('.sq-evidence').getClientRects().length > 0;
-          const column = W >= 900;
-          if (shown !== (answered || (column && engaged))) say(`evidence drawer is ${shown ? 'shown' : 'hidden'} (column ${column}, answered ${answered}, engaged ${engaged})`);
+          const ev0 = document.querySelector('.sq-evidence'), shown = ev0.getClientRects().length > 0;
+          const reserved = 'reserve' in shell.dataset, column = W >= 900;
+          /* V4: from 1024px (with room) the rail is reserved: always there, filled once the item is engaged. Elsewhere
+             nothing opens by itself, and an answered question says its verdict on the card, with Why this answer? */
+          if (shown !== reserved) say(`evidence is ${shown ? 'shown' : 'hidden'} (reserved ${reserved}, answered ${answered}, engaged ${engaged})`);
+          if (reserved && engaged && 'idle' in ev0.dataset) say('an engaged item left the reserved evidence rail empty');
+          if (reserved && !engaged && !('idle' in ev0.dataset)) say('an untouched item filled the evidence rail');
+          if (!reserved && answered && body.dataset.side === 'quiz' && !document.querySelector('.sq-inverdict')) say('an answered question shows no verdict on the card');
+          if (!reserved && answered && document.querySelector('.sq-inverdict') && ![...document.querySelectorAll('.sq-inverdict .sq-btn')].some(b => b.textContent.startsWith('Why this answer?'))) say('the verdict on the card has no Why this answer?');
+          if (document.querySelector('.sq-stage p div, .sq-evidence p div')) say('a block (div) sits inside a paragraph');
+          /* once a run: Why this answer? moves the focus into the evidence, and Close gives it back (never the page body) */
+          if (!reserved && answered && !window.__sqEvFocus) {
+            const why = [...document.querySelectorAll('.sq-inverdict .sq-btn')].find(b => b.textContent.startsWith('Why this answer?'));
+            if (why) { window.__sqEvFocus = true; why.focus(); why.click(); await frame(); await frame();
+              if (!document.querySelector('.sq-evidence')?.contains(document.activeElement)) say('Why this answer? left the focus outside the evidence');
+              document.querySelector('.sq-evidence [aria-label="Close evidence"]')?.click(); await frame(); await frame();
+              const a = document.activeElement;
+              if (!a || a === document.body) say('closing the evidence dropped the focus to the page');
+              else if (a !== why) say(`closing the evidence did not return the focus to Why this answer? (${a.textContent.trim().slice(0, 20)})`); }
+          }
+          /* the card holds still while the rail fills: same item, same left edge and width before and after the reveal */
+          { const fb = document.querySelector('.sq-frame').getBoundingClientRect(), key = `${document.querySelector('.sq-frame .sq-framehead')?.textContent}`;
+            if (reserved && stillAt && stillAt.key === key && (Math.abs(stillAt.left - fb.left) > 1 || Math.abs(stillAt.width - fb.width) > 1))
+              say(`the card moved when its evidence filled (${Math.round(stillAt.left)}→${Math.round(fb.left)}, ${Math.round(stillAt.width)}→${Math.round(fb.width)})`);
+            stillAt = reserved && !engaged ? { key, left: fb.left, width: fb.width } : stillAt?.key === key ? stillAt : null; }
           // entrance-only motion: once it has played, nothing is left holding a transform (that would kill hover and press)
           for (const el of document.querySelectorAll('.sq-frame, .sq-opt, .sq-dock .sq-btn, .sq-evidence')) {
             if (getComputedStyle(el).transform !== 'none') say(`${el.className.split(' ')[0]} still has a transform at rest`);
@@ -346,6 +369,59 @@ const WALK = async (LABS, GUIDE) => {
           qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Next goal'))?.click(); await frame();
           if (q('.sq-row[aria-current="true"]')?.dataset.goal === before) say('Next goal did not move');
           rules(say, 'next goal');
+          /* the exam's domains: each row and the summary under them come from one rule (practice exists, fixed or generated) */
+          await backToList(say, 'domains');
+          qa('.sq-row[data-goal]').find(r => r.dataset.goal === 'exam')?.click(); await frame();
+          const doms = qa('.sq-jp-dom'), bare = doms.filter(d => /No practice yet/.test(d.textContent)).length;
+          const sum = qa('.sq-wb-lab .sq-dsmall').map(p => p.textContent).find(t => /Practice available in/.test(t)) ?? '';
+          const m = sum.match(/Practice available in (\d+) of (\d+)/);
+          if (!m) say('the exam domains have no "Practice available in" summary');
+          else if (+m[1] !== doms.length - bare || +m[2] !== doms.length) say(`the summary says ${m[1]} of ${m[2]} domains, the rows say ${doms.length - bare} of ${doms.length}`);
+          if (/Unmeasured/.test(q('.sq-wb-lab').textContent)) say('a domain is still called Unmeasured');
+          /* the exam date, set from Job prep: Today sees the same date (its exam focus appears), and Job prep removes it */
+          const jd = q('#sq-jp-examdate');
+          if (!visible(jd)) say('Job prep offers no exam date control on the exam goal');
+          else {
+            await typeIn(jd, '2027-03-01');
+            if (saved().goal?.exam !== '2027-03-01') say('an exam date set on Job prep was not saved');
+            rules(say, 'exam date set on Job prep');
+            await navTo('Today');
+            if (!q('.sq-dfocus')) say('a date set on Job prep shows no exam focus on Today');
+            await navTo('Job prep');
+            const rm = qa('.sq-jp-date .sq-btn').find(b => b.textContent.includes('Remove'));
+            if (!rm) say('Job prep cannot remove the exam date');
+            else { rm.click(); await frame(); if (saved().goal?.exam !== '') say('Job prep did not remove the exam date'); }
+          }
+          /* Goals / Practice: the switch is in the fixed header, and the dock under Practice only starts practice */
+          if (!q('.sq-framehead [data-tab="practice"]')) say('the Goals / Practice switch is not in the card header');
+          q('[data-tab="practice"]')?.click(); await frame();
+          if (!visible(q('[data-practice="pbq"]'))) say('Practice shows no practice list');
+          const dockText = qa('.sq-dock .sq-btn').map(b => b.textContent).join(' | ');
+          if (/Drill weakest|Next goal/.test(dockText)) say(`under Practice the dock still offers goal actions: ${dockText}`);
+          if (!visible(q('.sq-framehead [data-tab="goals"]'))) say('the Goals tab is not reachable from Practice');
+          rules(say, 'practice list');
+          const startBtn = q('[data-practice="pbq"] .sq-btn');
+          if (!/PBQ/.test(startBtn?.getAttribute('aria-label') ?? '')) say('a Start button does not name its exercise');
+          q('[data-tab="goals"]')?.click(); await frame();
+          if (!qa('.sq-dock .sq-btn').some(b => b.textContent.startsWith('Next goal'))) say('back on Goals, the dock lost its goal actions');
+        }
+
+        /* FIELD KIT: opens inside the viewport with its search focused, and the Ports table never needs a sideways swipe */
+        {
+          const say = sayAs('Field kit');
+          const kb = q('.sq-kitbtn'), kit = q('#sq-kit');
+          if (kb?.getAttribute('aria-label') !== 'Field Kit') say('the kit button is not named Field Kit');
+          if (kb && kit) {
+            kb.click(); await frame();
+            if (!kit.matches(':popover-open')) say('the kit did not open');
+            else {
+              const body = q('.sq-kit-body'), r = kit.getBoundingClientRect();
+              if (body.scrollWidth > body.clientWidth + 1) say(`the Ports list scrolls sideways (${body.scrollWidth} > ${body.clientWidth})`);
+              if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) say('the kit reaches outside the viewport');
+              if (document.activeElement !== q('.sq-kit-head input')) say('opening the kit did not focus its search');
+              kit.hidePopover(); await frame();
+            }
+          }
         }
 
         /* DRILLS (drill/): every kind of run, pressed through its real buttons, checked at every step by the same rules */
@@ -413,6 +489,21 @@ const WALK = async (LABS, GUIDE) => {
 
           // SQL: what a query returns is shown as text, never as markup; the shown answer, typed in, is accepted
           q('[data-tab="sql"]')?.click(); await at('sql menu');
+          /* one-skill drills are reachable at every size: the dock's Browse skills shows them, and ‹ Sets comes back */
+          {
+            const browse = qa('.sq-dock .sq-btn').find(b => /Browse skills/.test(b.textContent));
+            if (!browse) say('the SQL dock has no Browse skills');
+            else {
+              browse.click(); await at('sql skills');
+              const sk = qa('.sq-dr-skillpane .sq-btn').find(visible);
+              if (!sk) say('Browse skills showed no skill to drill');
+              else if (!/^Drill: /.test(sk.getAttribute('aria-label') ?? '')) say('a skill Drill button does not name its skill');
+              const back = qa('.sq-btn').find(b => visible(b) && b.textContent.trim().startsWith('‹ Sets'));
+              if (back) { back.click(); await at('sql sets again'); }
+              if (!visible(q('[data-set="sql:1"]'))) say('the SQL sets are not shown after coming back from the skills');
+            }
+            if (/Ubuntu/.test(q('.sq-telemetry')?.textContent ?? '')) say('the SQL console says it runs in Ubuntu');
+          }
           q('[data-set="sql:1"] .sq-btn')?.click(); await at('sql set');
           const box = q('#sq-sql');
           if (!box) say('the SQL set has no query box');
@@ -538,7 +629,7 @@ const WALK = async (LABS, GUIDE) => {
           if (rows.find(r => r.dataset.lab === l.id)?.dataset.progress !== 'done') lab = l;
         }
         const row = lab && rows.find(r => r.dataset.lab === lab.id);
-        if (!lab) { /* every lab passed at this size already: the walks above covered them */ }
+        if (!lab) { if (labsPassed < LABS.length) say(`every lab row reads done, but only ${labsPassed} were passed by this walk (rows: ${rows.map(r => r.dataset.progress).join(',')}; saved: ${Object.keys(saved().labs ?? {}).length})`); }
         else if (!row) say(`no row for ${lab.id}`);
         else {
           const badge = () => q('.sq-verify')?.dataset.state;
@@ -594,6 +685,33 @@ const WALK = async (LABS, GUIDE) => {
         const visible = el => !!el && el.getClientRects().length > 0;
         navItems().find(b => b.textContent.trim() === 'Guide').click(); await frame();
         const primary = () => q('.sq-dock [data-kind="primary"]');
+        /* once a run, where the list is its own pane: a search with no match disables Open lesson, and a filtered list
+           opens one of its own rows, never the lesson that was showing before the search */
+        if (!window.__sqGuideFind && visible(q('.sq-wb-back'))) {
+          window.__sqGuideFind = true;
+          const was = q('.sq-ls .sq-wb-title')?.textContent ?? '';
+          q('.sq-wb-back').click(); await frame();
+          const find = q('.sq-ls-filters input[type="search"]');
+          const type = async v => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(find, v); find.dispatchEvent(new Event('input', { bubbles: true })); await frame(); };
+          if (!find) say('no lesson search');
+          else {
+            await type('zzqxv');
+            if (!primary().disabled) say(`a search with no matches left the main button enabled ("${primary().textContent.trim()}")`);
+            await type('');
+            const names = qa('.sq-row').map(r => r.querySelector('.sq-rowtext b')?.textContent?.trim() ?? '').filter(t => t && !was.includes(t));
+            const word = (names.find(n => /^[A-Za-z]{4,}/.test(n)) ?? '').split(/\s+/)[0];
+            if (word) {
+              await type(word);
+              const listed = qa('.sq-row').map(r => r.dataset.lesson);
+              primary().click(); await frame();
+              const opened = qa('.sq-row').find(r => r.dataset.state === 'picked')?.dataset.lesson;
+              if (!listed.includes(opened)) say(`Open lesson opened a lesson outside the search results ("${word}")`);
+              if (visible(q('.sq-wb-back'))) { q('.sq-wb-back').click(); await frame(); }
+            }
+            await type('');
+          }
+          if (!visible(q('.sq-ls'))) { primary().click(); await frame(); }   // back to a lesson, as the walk expects
+        }
         const rules = step => {
           guideSteps++;
           const de = document.documentElement, W = innerWidth, H = innerHeight;

@@ -329,3 +329,80 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
 - **Chose:** reran 1366 alone; it passed with 14/14 labs and the retry recorded. One failure, so the 3-attempt guard
   was not reached; nothing was weakened in the checker.
 - **Files:** none.
+
+# Preview review follow-up (2026-11-17, SKILLQUEST_PREVIEW_REVIEW.md)
+
+## R-1. One coverage rule for SY0-801 domains
+- **What came up:** Job prep called Security Program Management "Unmeasured" while its own summary said every domain had
+  practice: rows counted `gens` only, the exam's coverage also counts generators tagged with a domain's objectives.
+- **Chose:** a domain row counts distinct generator sources from both (`gens` + `tagged`), the summary is built from the
+  same rows ("Practice available in N of 5 domains"), and a generator-only domain says fixed-question retention is
+  unavailable. The callout is "High-weight domain with low practice retention" only after 10 fixed questions have been
+  answered (`RANK_AFTER`); before that it is "High-weight practice area", picked by weight alone.
+- **Files:** `jobprep/goals.ts`, `jobprep/lever.ts` (`focusDomain`), `jobprep/JobPrep.tsx`, `legacy/loadLegacy.ts`.
+
+## R-2. Goals / Practice switch in the header; the dock follows the view
+- **Chose:** the switch moved into the card's fixed header. Under Practice the dock's three slots become
+  ‹ Goals | PBQ round | SY0-801 exam · 20, and Enter presses whatever the main slot says. Choosing Practice shows the
+  list pane on a one-pane card. Start / Drill buttons carry their row's name for screen readers.
+- **Files:** `jobprep/JobPrep.tsx`, `App.tsx`, `drill/Menus.tsx`.
+
+## R-3. Console skills reachable on phones
+- **Chose:** the Terminal and SQL dock's middle slot is "☰ Browse skills" (it was "Generated set", which is still a row
+  in the list). On a one-pane card it shows the skills, with ‹ Sets back; on a wide card it moves focus to them. The
+  choice is held in App, so a finished drill returns to the same list. The top strip shows the console's own unit and
+  "Runs in: this browser" instead of the labs' Ubuntu line.
+- **Files:** `drill/Menus.tsx`, `App.tsx`.
+
+## R-4. Field kit at phone widths
+- **Chose:** a container query stacks each port's description under its port and protocol under 34rem; the table stays
+  on wide panels. The kit returns focus to where "?" was pressed. The kit button is named "Field Kit", the look button
+  "Look and appearance" (the visible word stays in the name).
+- **Files:** `ref/FieldKit.tsx`, `theme/ThemeSwitcher.tsx`, `styles/shell.css`.
+
+## R-5. Today copy with a basis
+- **Chose:** an empty queue reads "No reviews due" and says it counts as the review step (the engine's own rule); the
+  weakest-tracks tile is "Tracks to start · Not practiced yet" until a track has an answered or rated item; Next up says
+  "Start lesson: …" and may use two lines. "Continue lesson" is not used: the web app does not keep a lesson's place
+  across days, so it would not be true. The exam date can be set, changed and removed on Job prep (same saved date).
+- **Not done:** the `~4 min · topic` line. Lessons have no measured reading time, so any number would be invented.
+- **Files:** `today/loop.ts`, `today/Today.tsx`, `jobprep/JobPrep.tsx`, `jobprep/goals.ts`.
+
+## R-6. Reserved evidence rail from 1024px; verdict on the card elsewhere
+- **Chose:** from 1024px, where the card keeps room (Classic, Watchfloor with the rail closed, or Watchfloor from 1200px
+  with it open), Study keeps the evidence column beside the card for every item; it says what will appear until the item
+  is engaged, then fills, so the card and dock never move. Everywhere else nothing opens by itself: an answered question
+  shows its verdict, the right answer and the picked option's reason (clamped) on the card, with "Why this answer?" for
+  the full explanation. The dock slot reads Evidence / Why this answer? / Card history. The count is `01/12` monospace;
+  the repeated "question"/"card" word is gone (the mode badge says it).
+- **Revert:** `evidenceMode()` returning 'open' for an answered question restores the old sheet.
+- **Files:** `App.tsx` (`useReservedRail`), `study/evidenceMode.ts`, `study/Evidence.tsx`, `study/StudyStage.tsx`,
+  `study/Dock.tsx`, `shell/AppShell.tsx`, `styles/shell.css`.
+
+## R-7. Guide search, activity labels, lab steps, Review empty state
+- **Chose:** a topic search beside Area (name, area and track; every word must match), kept on return from a lesson,
+  with a "Show all lessons" empty state. Labels: "In-browser practice" and "Requires Ubuntu (WSL)" before anything
+  starts. A lab shows three steps in order (set up once, run in Ubuntu, enter the code) with separate copy actions.
+  Review's empty filter has one instruction and Go to Study. A scene's own steps are "Next demo step".
+- **Not done:** a text summary of the Permissions demo inside the lesson's pages (the scene strip has a fixed height;
+  a summary page needs its own section, left for a later pass).
+- **Files:** `guide/lessons.ts`, `guide/Guide.tsx`, `drill/Menus.tsx`, `handson/HandsOn.tsx`, `review/Review.tsx`.
+
+## R-8. Layout harness extended
+- **Chose:** new assertions for the domain summary, the header switch and practice dock, the exam date round trip from
+  Job prep, Browse skills, the Field kit (inside the viewport, focused search, no sideways scroll), the reserved rail
+  (always there from 1024px, empty until engaged, card does not move) and the verdict on the card elsewhere.
+- **Files:** `web/scripts/check-layout.mjs`.
+
+## R-9. Second review pass: three interaction bugs
+- **Guide search:** from the list, Open lesson now opens the lesson that was showing only when the filter still lists
+  it, otherwise the first match. A search with no match disables the button ("No matching lesson"), and Enter does
+  nothing. Files: `web/src/guide/lessons.ts` (`listTarget`, `mainStep` 'no-match'), `web/src/guide/Guide.tsx`.
+- **Evidence focus:** App records what opened the evidence (`evOpener`). An open by the learner moves the focus to
+  Close. On closing, if the focus would fall to the page body, it goes back to the opener, or to the dock's main button
+  when the opener is gone. An evidence panel that opens on its own (a verdict on the reserved rail) does not take focus.
+  Files: `web/src/App.tsx`, `web/src/study/Evidence.tsx`.
+- **Valid HTML:** the right answer and the reason in the verdict on the card are `div`s, since `Rich` renders a block.
+  File: `web/src/study/StudyStage.tsx`.
+- **Harness:** checks for no `div` inside a `p` on Study, a focus round trip (once a run), and a Guide search with no
+  match plus a filtered Open (once a run, narrow cards only).

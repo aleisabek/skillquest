@@ -3,13 +3,16 @@
    Opened by its nav button or "?". CLOSED BOOK during a running practice exam: the button is disabled and "?" does
    nothing, because the real exam has no reference sheet. Content: ref/reference.ts. */
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { COMMANDS, KEYS, matches, PORTS, RISKS, TACTICS } from './reference';
 
 type Tab = 'ports' | 'cmds' | 'attack' | 'keys';
 const TABS: [Tab, string][] = [['ports', 'Ports'], ['cmds', 'Commands'], ['attack', 'ATT&CK · OWASP'], ['keys', 'Keys']];
 
 export function FieldKit({ closed }: { closed: boolean }) {
-  const pop = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
+  const pop = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), btn = useRef<HTMLButtonElement>(null);
+  /* where focus was when "?" opened it: the button's own popoverTarget hands focus back by itself, a key press does not */
+  const from = useRef<HTMLElement | null>(null);
   const [tab, setTab] = useState<Tab>('ports');
   const [q, setQ] = useState('');
   /* "?" opens it from anywhere that is not a text box; an exam starting closes it */
@@ -17,16 +20,23 @@ export function FieldKit({ closed }: { closed: boolean }) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || closed) return;
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return;
-      e.preventDefault(); pop.current?.showPopover();
+      e.preventDefault(); from.current = document.activeElement as HTMLElement | null; pop.current?.showPopover();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [closed]);
   useEffect(() => { if (closed && pop.current?.matches(':popover-open')) pop.current.hidePopover(); }, [closed]);
+  /* the popover's own focusing steps put focus on its autofocus element as it opens (React would only focus on mount) */
+  useEffect(() => { input.current?.setAttribute('autofocus', ''); }, []);
   /* the native toggle event (React's onToggle does not reach popovers in every engine): opening focuses the search box */
   useEffect(() => {
     const el = pop.current; if (!el) return;
-    const on = (e: Event) => { if ((e as ToggleEvent).newState === 'open') input.current?.focus(); };
+    const on = (e: Event) => {
+      if ((e as ToggleEvent).newState === 'open') { input.current?.focus(); return; }
+      /* closed: if focus was left on nothing (it was inside the kit), put it back where "?" was pressed, or on the button */
+      const back = from.current; from.current = null;
+      if (document.activeElement === document.body || !document.activeElement) (back?.isConnected ? back : btn.current)?.focus({ preventScroll: true });
+    };
     el.addEventListener('toggle', on);
     return () => el.removeEventListener('toggle', on);
   }, []);
@@ -39,11 +49,13 @@ export function FieldKit({ closed }: { closed: boolean }) {
 
   return (
     <>
-      <button className="sq-btn sq-kitbtn" data-kind="quiet" popoverTarget="sq-kit" disabled={closed}
+      <button ref={btn} className="sq-btn sq-kitbtn" data-kind="quiet" popoverTarget="sq-kit" disabled={closed} aria-label="Field Kit"
         title={closed ? 'Closed book during a practice exam, as on the real one' : 'Field kit: ports, commands, ATT&CK, OWASP, keys (?)'}>
         ⌗ <span>Kit</span>
       </button>
-      <div ref={pop} id="sq-kit" popover="auto" className="sq-popover sq-panel sq-kit" aria-label="Field kit">
+      {/* portalled to <body>: the button sits in the nav, and a closed phone drawer is visibility: hidden, which a popover
+          inside it would inherit (opened by "?", it would be there but invisible and unfocusable) */}
+      {createPortal(<div ref={pop} id="sq-kit" popover="auto" className="sq-popover sq-panel sq-kit" aria-label="Field kit">
         <div className="sq-kit-head">
           <input ref={input} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search: 445, ssh, ldap, lateral…" aria-label="Search the field kit" spellCheck={false} />
           <div className="sq-seg sq-kit-tabs" role="tablist" aria-label="Section">
@@ -57,6 +69,7 @@ export function FieldKit({ closed }: { closed: boolean }) {
         <div className="sq-kit-body" role="tabpanel">
           {tab === 'ports' && (
             <table className="sq-kit-table">
+              {/* a wide kit is a table; a narrow one (styles/shell.css, @container sq-kit) stacks each description under its port */}
               <thead><tr><th>Port</th><th>Protocol</th><th>What it is</th></tr></thead>
               <tbody>{ports.map(p => (
                 <tr key={p.port + p.name} data-secure={p.secure || undefined}>
@@ -91,7 +104,7 @@ export function FieldKit({ closed }: { closed: boolean }) {
           ))}
           {count[tab] === 0 && <p className="sq-dsmall">Nothing here matches “{q}”.{(Object.keys(count) as Tab[]).filter(t => count[t]).map(t => <> <button key={t} className="sq-linkbtn" onClick={() => setTab(t)}>{TABS.find(x => x[0] === t)![1]} has {count[t]}</button></>)}</p>}
         </div>
-      </div>
+      </div>, document.body)}
     </>
   );
 }

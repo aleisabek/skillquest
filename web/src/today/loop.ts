@@ -97,18 +97,20 @@ export function useToday(active: boolean) {
       detail: st.practiced ? 'One right answer per skill: practiced' : `${pLeft} of ${st.practice.length} skills · one mixed set${todo.length ? ', after the lessons' : ''}` },
     { id: 'apply', name: 'Apply', state: st.applied ? 'done' : 'todo', detail: st.applied ? 'Rep done' : repName },
     { id: 'reviews', name: 'Reviews', state: st.reviewed ? 'done' : 'todo',
-      detail: st.reviewed ? 'Handled for today' : `${due} due · ${doneReviews} of ${engine.REVIEW_CAP} done` },
+      /* an empty queue satisfies the step by itself (engine reviewsOk): say so, instead of a bare "0 due" */
+      detail: due === 0 && !doneReviews ? 'No reviews due · counts as done' : st.reviewed ? 'Handled for today' : `${due} due · ${doneReviews} of ${engine.REVIEW_CAP} done` },
   ] : [];
   const doneCount = steps.filter(s => s.state === 'done').length;
 
   /* the weakest open tracks, by the share of Level 1 that is retained right now */
-  const weak = tracks.filter(studyable).map(t => ({ track: t, retained: engine.mastery(t.id, 1) }))
+  /* tried: anything on Level 1 answered or rated at least once; until some track has that, "weakest" has no basis */
+  const weak = tracks.filter(studyable).map(t => { const ls = engine.levelStats(t.id, 1); return { track: t, retained: engine.mastery(t.id, 1), tried: ls.total - ls.new > 0 }; })
     .sort((a, b) => a.retained - b.retained || a.track.name.localeCompare(b.track.name)).slice(0, 3);
 
   /* NEXT UP, in the loop's own order (app.js vToday): every lesson first, then one mixed set, the Apply rep, reviews.
      Once the loop is done, a Study session on the weakest track. */
   const firstLesson = todo[0];
-  const next: NextUp = firstLesson ? { kind: 'lesson', id: firstLesson.id, label: `Lesson: ${lessonName(firstLesson.id)}` }
+  const next: NextUp = firstLesson ? { kind: 'lesson', id: firstLesson.id, label: `Start lesson: ${lessonName(firstLesson.id)}` }
     : st && !st.reviewed && due > 0 && reviewsFirst(due, engine.REVIEW_CAP, engine.examDays()) ? { kind: 'review', label: `Reviews first (${due} due)` }
     : st && pLeft ? { kind: 'practice', label: `Mixed practice (${pLeft * engine.PRACTICE_N} + older skills)` }
       : st && !st.applied ? { kind: 'apply', label: rep?.kind === 'ticket' ? 'Apply: ticket' : 'Apply: interview rep' }

@@ -26,7 +26,8 @@ function Row({ name, sub, value, tone, go, label = 'Start', title, attr }: { nam
     <div role="listitem" className="sq-jp-item sq-dr-item" {...attr}>
       <span className="sq-jp-name"><b>{name}</b><span>{sub}</span></span>
       <span className="sq-jp-pct" data-tone={tone}>{value ?? ''}</span>
-      <button className="sq-btn" data-kind="quiet" onClick={go} title={title}>{label}</button>
+      {/* repeated Start / Drill buttons carry the row's name, so a screen reader's button list tells them apart */}
+      <button className="sq-btn" data-kind="quiet" onClick={go} title={title} aria-label={typeof name === 'string' ? `${label}: ${name}` : undefined}>{label}</button>
     </div>
   );
 }
@@ -39,17 +40,20 @@ const CONSOLE = {
     gens: () => SGEN, what: 'Queries against a small help-desk database (tickets and users). Graded by the rows your query returns, so any correct query counts.' },
 } as const;
 
-export function ConsoleStage({ kind, drills: d, tabs }: { kind: 'term' | 'sql'; drills: Drills; tabs: ReactNode }) {
+/** sets: the eight-task sets; skills: the one-skill drills. A wide card shows both side by side; a narrow one shows the
+    chosen one (data-view), and the dock's middle slot switches between them. */
+export type ConsoleView = 'sets' | 'skills';
+export function ConsoleStage({ kind, drills: d, tabs, view }: { kind: 'term' | 'sql'; drills: Drills; tabs: ReactNode; view: ConsoleView }) {
   const c = CONSOLE[kind], go = kind === 'term' ? d.start.term : d.start.sql;
   const l1 = solvedCount(kind, 1), l2 = solvedCount(kind, 2);
   /* a skill can have several generators, at one level or both: one row per skill (a set draws from all of them) */
   const skills = [...c.gens().reduce((m, s) => m.set(s.sk, [...new Set([...(m.get(s.sk) ?? []), s.lv])].sort()), new Map<string, number[]>())]
     .map(([sk, lvs]) => ({ sk, lv: lvs.join(' and ') }));
   return (
-    <section className="sq-frame sq-panel" data-size="wide" data-view="list" data-enter="rise" aria-label={`Hands-on: ${c.name}`}>
+    <section className="sq-frame sq-panel" data-size="wide" data-view={view === 'skills' ? 'lab' : 'list'} data-enter="rise" aria-label={`Hands-on: ${c.name}`}>
       <header className="sq-framehead">
         <span className="sq-mode" data-mode="drill" role="img" aria-label={c.mode} title={c.mode}><Icon d={c.d} /><span>{c.name}</span></span>
-        <span className="sq-crumbs sq-label"><span>Hands-on</span><i aria-hidden="true">›</i><span>{c.name} console</span></span>
+        <span className="sq-crumbs sq-label"><span>Hands-on</span><i aria-hidden="true">›</i><span>{c.name} · In-browser practice</span></span>
         {tabs}
       </header>
       <div className="sq-wb">
@@ -64,7 +68,7 @@ export function ConsoleStage({ kind, drills: d, tabs }: { kind: 'term' | 'sql'; 
           </div>
           <p className="sq-dsmall m-0">The number is fixed tasks solved without showing the answer. Generated tasks are new each time.</p>
         </div>
-        <div className="sq-wb-lab">
+        <div className="sq-wb-lab sq-dr-skillpane">
           <span className="sq-label">One skill at a time · generated</span>
           <div className="sq-rows sq-dr-skills" role="list" aria-label={`${c.name} skills`}>
             {skills.map(s => <Row key={s.sk} name={s.sk} sub={`Level ${s.lv}`} attr={{ 'data-skill': s.sk }} go={() => go(0, s.sk)} label="Drill" title={`A set of 8 freshly generated ${s.sk} tasks`} />)}
@@ -75,9 +79,15 @@ export function ConsoleStage({ kind, drills: d, tabs }: { kind: 'term' | 'sql'; 
   );
 }
 
-export function ConsoleDock({ kind, drills: d, onLabs }: { kind: 'term' | 'sql'; drills: Drills; onLabs: () => void }) {
+export function ConsoleDock({ kind, drills: d, onLabs, view, onView }: { kind: 'term' | 'sql'; drills: Drills; onLabs: () => void; view: ConsoleView; onView: (v: ConsoleView) => void }) {
   const l1 = solvedCount(kind, 1), l2 = solvedCount(kind, 2), all = l1.of + l2.of, done = l1.done + l2.done;
   const lv = l1.done < l1.of ? 1 : 2, go = kind === 'term' ? d.start.term : d.start.sql;
+  /* ☰ Skills: on a wide card the skills are already beside the sets, so it moves focus there; on a narrow one it shows them */
+  const skills = () => {
+    const pane = document.querySelector<HTMLElement>('.sq-dr-skillpane');
+    if (view === 'sets' && pane?.getClientRects().length) pane.querySelector<HTMLElement>('button')?.focus();
+    else onView(view === 'skills' ? 'sets' : 'skills');
+  };
   return (
     <footer className="sq-dock sq-panel">
       <div className="sq-dockrow">
@@ -87,12 +97,22 @@ export function ConsoleDock({ kind, drills: d, onLabs }: { kind: 'term' | 'sql';
         </div>
         <div className="sq-actions">
           <button className="sq-btn" data-kind="quiet" onClick={onLabs}>‹ Labs</button>
-          <button className="sq-btn" onClick={() => go(0, '*')} title="Freshly generated tasks, every skill mixed">Generated set</button>
+          <button className="sq-btn" onClick={skills} title={view === 'skills' ? 'Back to the sets of eight' : 'Drill one skill at a time'}>{view === 'skills' ? '‹ Sets' : '☰ Browse skills'}</button>
           <button className="sq-btn" data-kind="primary" data-key="enter" onClick={() => go(lv, null)}>Level {lv} set <kbd>Enter</kbd></button>
         </div>
       </div>
     </footer>
   );
+}
+
+/** the strip above a console: its own unit (fixed tasks solved), and where it runs (here, not in Ubuntu like the labs) */
+export function consoleStats(kind: 'term' | 'sql', xp: number) {
+  const l1 = solvedCount(kind, 1), l2 = solvedCount(kind, 2), done = l1.done + l2.done, all = l1.of + l2.of;
+  return [
+    { label: kind === 'term' ? 'Tasks' : 'Challenges', value: `${done}/${all} solved`, tone: done ? 'ok' as const : undefined },
+    { label: 'Runs in', value: 'this browser', priority: 2 as const },
+    { label: 'XP', value: String(xp), priority: 2 as const },
+  ];
 }
 
 /* ---------- Job prep: practice ---------- */

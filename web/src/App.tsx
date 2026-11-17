@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { tracks } from './data/model';
 import { DrillDock, DrillStage, drillStats } from './drill/Drill';
 import { useDrills } from './drill/drills';
-import { ConsoleDock, ConsoleStage, HandsTabs, PracticeList, type HandsTab } from './drill/Menus';
+import { ConsoleDock, ConsoleStage, consoleStats, HandsTabs, PracticeList, type ConsoleView, type HandsTab } from './drill/Menus';
 import { engine } from './engine/engine';
 import type { JobList } from './jobprep/JobPrep';
 import { GuideDock, GuideStage } from './guide/Guide';
@@ -27,8 +27,19 @@ import { StudyStage } from './study/StudyStage';
 import { useSession } from './study/useSession';
 import { useTheme } from './theme/ThemeProvider';
 
-/** From 900px the evidence is a column beside the stage, in both layouts; under that it is a sheet over the bottom of it (styles/shell.css). */
-const isColumn = () => matchMedia('(min-width: 900px)').matches;
+/** A media query as state (a resize or a zoom re-renders). */
+function useMedia(query: string) {
+  return useSyncExternalStore(cb => { const m = matchMedia(query); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); }, () => matchMedia(query).matches);
+}
+/** THE RESERVED EVIDENCE RAIL: from 1024px Study keeps the evidence column beside the card from the first moment of
+    every item, so a flip, a hint or a verdict fills it without moving the card or the dock. Only where the card still
+    has room beside it: Classic (one centered column, at most 63rem), Watchfloor with the nav rail closed, or Watchfloor
+    from 1200px with it open. Anywhere else the card says the verdict inline and the full evidence opens on demand
+    (a column from 900px, a sheet under that). */
+function useReservedRail(layout: string, navOpen: boolean) {
+  const wide = useMedia('(min-width: 1024px)'), wider = useMedia('(min-width: 1200px)');
+  return wide && (layout === 'classic' || !navOpen || wider);
+}
 
 export default function App() {
   const { prefs, layout, nextTheme } = useTheme();
@@ -52,13 +63,17 @@ export default function App() {
   const today = useToday(onToday);
   const review = useReview();
   const jobs = useJobPrep();
-  const [jobList, setJobList] = useState<JobList>('goals');
+  const [jobList, setJobListRaw] = useState<JobList>('goals');
+  /* Practice is a list: on a one-pane card it must be the pane shown, not hidden behind an open goal */
+  const setJobList = (l: JobList) => { setJobListRaw(l); if (l === 'practice') jobs.setView('list'); };
   /* DRILLS (drill/drills.ts): a run belongs to the screen it was started from and replaces that screen's card and dock
      while it lasts. It is held here, so an exam's clock or a half-typed query survives a trip to another screen. */
   const drills = useDrills();
   const drill = drills.run && drills.run.home === screen ? drills.run : null;
   const [handsTab, setHandsTab] = useState<HandsTab>('labs');
   const consoleKind = onLabs && handsTab !== 'labs' ? handsTab : null;
+  /* which console list a narrow card shows (sets or skills); kept here so a finished drill comes back to the same list */
+  const [consoleView, setConsoleView] = useState<ConsoleView>('sets');
 
   /* THE EVIDENCE DRAWER starts every item closed, so the card has the stage to itself. study/evidenceMode.ts says
      what opens it (a hint, a flip, an answer). Why and ✕ are the learner's own choice: a "pin", remembered only for
@@ -68,8 +83,14 @@ export default function App() {
   const [pin, setPin] = useState<{ at: string; mode: EvidenceMode } | null>(null);
   const evidence: EvidenceMode = !studying ? 'closed'
     : evidenceMode({ pinned: pin?.at === pinKey ? pin.mode : null, kind: done || !item ? null : item.kind, hinted: s.hinted, revealed: s.revealed });
-  const evidenceShown = evidence === 'open' || (evidence === 'auto' && isColumn());
-  const toggleEvidence = useCallback(() => setPin({ at: pinKey, mode: evidenceShown ? 'closed' : 'open' }), [pinKey, evidenceShown]);
+  const reserve = useReservedRail(layout, navOpen) && studying;
+  const evidenceShown = evidence === 'open' || (evidence === 'auto' && reserve);
+  /* who opened the evidence (a Why button, the dock slot, E): the sheet takes the focus, and gives it back here on close */
+  const evOpener = useRef<HTMLElement | null>(null);
+  const toggleEvidence = useCallback(() => {
+    if (!evidenceShown) evOpener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    setPin({ at: pinKey, mode: evidenceShown ? 'closed' : 'open' });
+  }, [pinKey, evidenceShown]);
   const changeTrack = (id: string) => { setTrackId(id); session.restart(id); setPin(null); };
   /* the quick launches on Today, Review and Job prep: a Study session on one track, a lesson, the Review screen */
   /* V3: a session started from another screen (a prerequisite pill on Job prep, Review's Drill, Today's weakest
@@ -122,7 +143,8 @@ export default function App() {
       if (consoleKind) { if (k === 'enter' && !el?.closest('button')) { pressKey('enter'); document.querySelector<HTMLButtonElement>('.sq-dock [data-kind="primary"]')?.click(); } return; }
       if (onLabs && k === 'h') { pressKey('h'); bench.hint(); return; }
       if (onToday && k === 'enter' && !el?.closest('button, input')) { pressKey('enter'); document.querySelector<HTMLButtonElement>('.sq-dock [data-kind="primary"]')?.click(); return; }
-      if (onJobs && k === 'enter' && !el?.closest('button')) { pressKey('enter'); if (jobs.weakest) studyTrack(jobs.weakest.tid); return; }
+      /* Enter presses the dock's main button, so it starts exactly what that button says in the view shown (Goals or Practice) */
+      if (onJobs && k === 'enter' && !el?.closest('button')) { const b = document.querySelector<HTMLButtonElement>('.sq-dock [data-kind="primary"]'); if (b && !b.disabled) { pressKey('enter'); b.click(); } return; }
       if (onReview) {
         if (el?.closest('button') && (k === 'enter' || k === ' ')) return;                  // let the focused control act
         if (review.retry && !review.retry.answered && k >= '1' && k <= '9') { pressKey(k); review.pick(Number(k) - 1); }
@@ -158,7 +180,7 @@ export default function App() {
     { label: 'Missed', value: String(session.wrong), tone: 'bad' },
     { label: 'Due', value: String(engine.dueReviewCount()), priority: 2 },
     { label: 'XP', value: String(S.xp), priority: 2 },
-  ] : onLabs ? [
+  ] : consoleKind ? consoleStats(consoleKind, S.xp) : onLabs ? [
     { label: 'Labs', value: `${bench.passedCount}/${bench.labs.length} passed`, tone: bench.passedCount ? 'ok' : undefined },
     { label: 'Runs in', value: 'Ubuntu (WSL)', priority: 2 },
     { label: 'XP', value: String(S.xp), priority: 2 },
@@ -198,21 +220,22 @@ export default function App() {
           </select>
         </label>
       )}
-      evidence={evidence}
+      evidence={evidence} reserve={reserve}
       stage={drill ? <DrillStage drills={drills} />
-        : studying ? <StudyStage session={session} evidence={evidence} />
-        : consoleKind ? <ConsoleStage kind={consoleKind} drills={drills} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} />
+        : studying ? <StudyStage session={session} evidence={evidence} inlineVerdict={!reserve} onWhy={toggleEvidence} />
+        : consoleKind ? <ConsoleStage kind={consoleKind} drills={drills} view={consoleView} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} />
         : onLabs ? <HandsOnStage bench={bench} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} />
         : onGuide ? <GuideStage guide={guide} onLab={openLab} onPractice={id => drills.start.skill(id, 'guide')} /> : onToday ? <TodayStage today={today} actions={actions} />
-          : onReview ? <ReviewStage review={review} />
+          : onReview ? <ReviewStage review={review} onStudy={() => studyTrack(trackId)} />
           : <JobPrepStage jobprep={jobs} onStudy={studyTrack} list={jobList} onList={setJobList} practice={<PracticeList drills={drills} />} />}
-      evidencePanel={studying ? <Evidence session={session} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}
+      evidencePanel={studying ? <Evidence session={session} shown={evidenceShown} onOpen={toggleEvidence} opener={evOpener} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}
       dock={drill ? <DrillDock drills={drills} actions={{ onStudy: studyTrack }} />
-        : consoleKind ? <ConsoleDock kind={consoleKind} drills={drills} onLabs={() => setHandsTab('labs')} />
+        : consoleKind ? <ConsoleDock kind={consoleKind} drills={drills} view={consoleView} onView={setConsoleView} onLabs={() => setHandsTab('labs')} />
         : studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)}
             back={studyFrom ? { label: SCREENS.find(x => x.id === studyFrom)?.label ?? '', on: () => { setScreen(studyFrom); setStudyFrom(null); } } : undefined} />
         : onLabs ? <HandsOnDock bench={bench} /> : onGuide ? <GuideDock guide={guide} /> : onToday ? <TodayDock today={today} actions={actions} />
-          : onReview ? <ReviewDock review={review} onStudy={studyTrack} /> : <JobPrepDock jobprep={jobs} onStudy={studyTrack} />}
+          : onReview ? <ReviewDock review={review} onStudy={studyTrack} /> : <JobPrepDock jobprep={jobs} onStudy={studyTrack} list={jobList} onList={setJobList}
+              practice={{ pbq: () => { drills.start.pbq(); }, exam: () => { drills.start.exam('secplus8', 20); } }} />}
     />
     <ToastHost />
     </>

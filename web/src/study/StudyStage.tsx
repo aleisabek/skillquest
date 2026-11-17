@@ -3,7 +3,7 @@ import type { DomainTag, Flashcard, Html, StudyItem } from '../data/model';
 import { plain } from '../data/model';
 import { cardFacts, quizFacts } from '../engine/engine';
 import { useEnter, useFlip } from '../motion/hooks';
-import { Icon } from '../shell/AppShell';
+import { Icon, pad } from '../shell/AppShell';
 import { STORAGE_KEY, useProgress } from '../state/store';
 import { useTheme } from '../theme/ThemeProvider';
 import type { EvidenceMode } from './evidenceMode';
@@ -111,6 +111,25 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
   );
 }
 
+/* THE VERDICT ON THE CARD, where the evidence has no reserved rail (under 1024px, or a narrow Watchfloor stage): the
+   result and the right answer in words, the picked option's reason when it was wrong (clamped, so it gives way before
+   the card scrolls), and Why this answer? for the whole explanation. A hinted right answer says it is practice only. */
+const INLINE = { right: ['ok', '✓', 'Right'], assisted: ['warn', '◐', 'Right, with a hint · practice only, not recorded'], wrong: ['bad', '✕', 'Not this time'] } as const;
+function InlineVerdict({ session, onWhy }: { session: Session; onWhy: () => void }) {
+  const { state: s, item } = session;
+  if (item?.kind !== 'quiz') return null;
+  const [tone, mark, text] = INLINE[s.results[s.i] ?? 'right'];
+  const picked = s.picked !== null ? item.options[s.picked] : undefined, right = item.options.find(o => o.right);
+  return (
+    <div className="sq-inverdict" data-tone={tone} role="status">
+      <p className="sq-verdict m-0" data-tone={tone}><span className="sq-mark" aria-hidden="true">{mark}</span>{text}</p>
+      {tone === 'bad' && right && <div className="m-0 sq-inv-right"><span className="sq-label">Right answer</span> <Rich html={right.html} /></div>}
+      {tone === 'bad' && picked?.why && <div className="m-0 sq-inv-why"><Rich html={picked.why} /></div>}
+      <button className="sq-btn" data-kind="quiet" onClick={onWhy}>Why this answer? <kbd>E</kbd></button>
+    </div>
+  );
+}
+
 function Summary({ session }: { session: Session }) {
   return (
     <div className="grid gap-[.9em] text-center">
@@ -172,14 +191,14 @@ function Head({ session }: { session: Session }) {
       <DecayBadge item={item} />
       {/* the word is dropped on a narrow card (the mode badge already says it); the ↺ of a second try never is */}
       <span className="sq-pill" data-tone={retry ? 'warn' : undefined}>
-        {retry && '↺'}<span className="sq-pillword">{retry ? '2nd try' : item.kind === 'card' ? 'card' : 'question'}</span><b>{s.i + 1}/{s.items.length}</b>
+        {retry && <>↺<span className="sq-pillword">2nd try</span></>}<b className="font-mono">{pad(s.i + 1)}/{pad(s.items.length)}</b>
       </span>
     </header>
   );
 }
 
 /** The stage: one focal card that always fits the well. The action buttons are NOT here; they live in the dock. */
-export function StudyStage({ session, evidence }: { session: Session; evidence: EvidenceMode }) {
+export function StudyStage({ session, evidence, inlineVerdict, onWhy }: { session: Session; evidence: EvidenceMode; inlineVerdict: boolean; onWhy: () => void }) {
   const { prefs } = useTheme();
   const { state: s, item, done } = session;
   const frame = useRef<HTMLElement>(null);
@@ -199,6 +218,7 @@ export function StudyStage({ session, evidence }: { session: Session; evidence: 
       <Head session={session} />
       <div ref={ref} className="sq-fit" data-density={density} data-side={side} data-hinted={s.hinted || undefined} aria-live="polite">
         {done || !item ? <Summary session={session} /> : <Body item={item} session={session} />}
+        {inlineVerdict && item?.kind === 'quiz' && s.revealed && !done && <InlineVerdict session={session} onWhy={onWhy} />}
       </div>
     </section>
   );

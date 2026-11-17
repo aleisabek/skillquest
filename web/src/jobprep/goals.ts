@@ -20,7 +20,10 @@ import { useProgress } from '../state/store';
 export interface Prereq { tid: string; name: string; at: number; of: number; met: boolean }
 export interface GoalItem { tid: string; lv: number; name: string; retained: number; open: boolean; unlock: string; needs: Prereq[] }
 export interface Goal { id: string; name: string; status: string; items: GoalItem[]; score: number; kind: 'path' | 'exam' }
-export interface DomainRow { n: number; name: string; weight: number; fixed: number; retained: number; generated: number; measured: boolean }
+/** fixed: fixed questions; tried: of those, ones answered at least once; generated: distinct generator sources (a
+    domain's own gens plus the generators tagged with its objectives, as src/exam.js counts them); measured: practice
+    exists here at all (fixed or generated), the same rule as examCoverage's domCovered. */
+export interface DomainRow { n: number; name: string; weight: number; fixed: number; tried: number; retained: number; generated: number; measured: boolean }
 
 /* [track, level] per goal, as in app.js JOBS (R.track entries) */
 const PATHS: { id: string; name: string; status: string; items: [string, number][] }[] = [
@@ -42,8 +45,10 @@ const average = (items: GoalItem[]) => (items.length ? Math.round(items.reduce((
 /** Per domain of the exam: its weight, how many fixed questions measure it, and how many of those are retained now. */
 function domains(cert: LegacyCert): DomainRow[] {
   return cert.domains.map(d => {
-    const retained = d.qs.filter(i => engine.quizStatus(i) === 'retained').length;
-    return { n: d.n, name: d.name, weight: d.w, fixed: d.qs.length, retained, generated: d.gens.length, measured: d.qs.length + d.gens.length > 0 };
+    const st = d.qs.map(i => engine.quizStatus(i));
+    const sources = new Set([...d.gens.map(([t, sk]) => `${t}|${sk}`), ...(d.tagged ?? []).map(g => `${g.tid}|${g.sk}`)]);
+    return { n: d.n, name: d.name, weight: d.w, fixed: d.qs.length, tried: st.filter(x => x !== 'new').length, retained: st.filter(x => x === 'retained').length,
+      generated: sources.size, measured: d.qs.length + sources.size > 0 };
   });
 }
 
@@ -72,6 +77,8 @@ export function useJobPrep() {
     select: (id: string) => { setSel(id); setView('goal'); },
     nextGoal: () => { const n = goals[(at + 1) % goals.length]; if (n) { setSel(n.id); setView('goal'); } },
     weakest, exam: EXAM, domains: dom, coverage, examDays: engine.examDays(),
+    /* the saved exam date (the same S.goal.exam Today sets), so either screen can set, change or remove it */
+    examDate: (S.goal as { exam?: string } | undefined)?.exam || '', today: engine.dayStr(),
   };
 }
 export type JobPrep = ReturnType<typeof useJobPrep>;

@@ -66,6 +66,9 @@ export function useGuide() {
   /** which pane a narrow card shows; a wide card shows both (CSS decides, see .sq-wb in shell.css). 'list' is only ever set from a narrow card. */
   const [view, setView] = useState<'list' | 'lesson'>('lesson');
   const [area, setArea] = useState('all');
+  /* topic search over the 102 lessons: name, area and track, every word must match (case ignored). Held with the
+     guide in App, so it is still there when you come back from a lesson. */
+  const [query, setQuery] = useState('');
   /** how many pages the layout split the section now showing into (reported by Paged; 1 until it has measured) */
   const [counted, setCounted] = useState<{ at: string; n: number }>({ at: '', n: 1 });
 
@@ -96,7 +99,10 @@ export function useGuide() {
   const today = engine.dayStr();
   const readToday = !!lesson && readOn(lesson.id) === today;
 
-  const shown = useMemo(() => (area === 'all' ? lessons : lessons.filter(l => l.area === area)), [area]);
+  const shown = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return lessons.filter(l => (area === 'all' || l.area === area) && words.every(w => `${l.name} ${l.area} ${l.track.name}`.toLowerCase().includes(w)));
+  }, [area, query]);
   /** the next lesson in the list that was never read and can be (it wraps round; the one showing is skipped) */
   const nextUp = useMemo(() => {
     const i = shown.findIndex(l => l.id === lesson?.id);
@@ -136,18 +142,25 @@ export function useGuide() {
     else if (page > 0) setVisit(v => ({ ...v, page: page - 1, sub: LAST, dir: 'prev' }));
   };
 
+  /** What "Open lesson" opens from the list: the lesson showing if the filter still lists it, else the first match. */
+  const listTarget = lesson && shown.some(l => l.id === lesson.id) ? lesson : shown[0];
   /** What the main button does next, in a word the dock can label. */
   const onLast = page === pages.length - 1 && sub === parts - 1;
-  const mainStep: 'open' | 'reveal-spot' | 'reveal-say' | 'next' | 'finish' | 'next-lesson' | 'done' =
-    view === 'list' ? 'open'
+  const mainStep: 'open' | 'no-match' | 'reveal-spot' | 'reveal-say' | 'demo' | 'next' | 'finish' | 'next-lesson' | 'done' =
+    view === 'list' ? (listTarget ? 'open' : 'no-match')
       : kind === 'spot' && !visit.spot ? 'reveal-spot'
         : kind === 'say' && !sayShown ? 'reveal-say'
+          /* the scene's own steps get their own word, so the button says it moves the demo, not the lesson */
+          : kind === 'watch' && sub === parts - 1 && step < lastStep ? 'demo'
           : !onLast ? 'next'
             : !locked && !readToday ? 'finish' : nextUp ? 'next-lesson' : 'done';
-  const main = () => { if (view === 'list') setView('lesson'); else if (mainStep !== 'done') advance(); };
+  const main = () => {
+    if (view === 'list') { if (listTarget) select(listTarget.id); }
+    else if (mainStep !== 'done') advance();
+  };
 
   return {
-    lessons, shown, areas, area, setArea, lesson, locked, scene, lab, links,
+    lessons, shown, areas, area, setArea, query, setQuery, lesson, locked, scene, lab, links,
     view, setView, select, readOn, readToday,
     pages, page, kind, sub, parts, setParts, furthest: visit.furthest, dir: visit.dir,
     step, lastStep, picked: visit.picks[step], pick: (option: number) => setVisit(v => ({ ...v, picks: { ...v.picks, [step]: option } })),

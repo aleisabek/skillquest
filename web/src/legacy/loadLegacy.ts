@@ -161,7 +161,7 @@ export interface JournalEntry {
   id: string; key: string; kind: 'quiz' | 'term' | 'sql' | 'lab' | string; at: string; count: number; hits: string[]; done: boolean;
   doneAt?: string; tried?: string; why?: string | null; d?: LegacyQuiz; your?: string; qi?: number | null; sid?: string | null; task?: string; model?: string;
 }
-export interface LegacyCertDomain { n: number; name: string; w: number; qs: number[]; gens: [string, string][] }
+export interface LegacyCertDomain { n: number; name: string; w: number; qs: number[]; gens: [string, string][]; tagged?: { tid: string; sk: string }[] }
 export interface LegacyCert { id: string; name: string; code: string; real: string; note: string; domains: LegacyCertDomain[] }
 
 export interface LegacyGlobals {

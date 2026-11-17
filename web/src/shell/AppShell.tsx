@@ -34,6 +34,8 @@ interface ShellProps {
   evidence: 'auto' | 'open' | 'closed';
   stage: ReactNode;
   evidencePanel?: ReactNode;
+  /** the evidence rail is reserved beside the stage (Study, wide enough): the card never moves when it fills */
+  reserve?: boolean;
   dock?: ReactNode;
   navOpen: boolean;
   onNavOpen: (open: boolean) => void;
@@ -47,7 +49,7 @@ interface ShellProps {
    The menu button means "open the nav" in every layout that has one, and the CSS decides what that is: on a wide
    screen the rail widens and the stage reflows beside it; on a phone a drawer slides in over a scrim. Either way the
    nav never sits on top of the card undimmed. */
-export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stage, evidencePanel, dock, navOpen, onNavOpen, kitClosed = false }: ShellProps) {
+export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stage, evidencePanel, dock, navOpen, onNavOpen, kitClosed = false, reserve = false }: ShellProps) {
   const scrim = useRef<HTMLButtonElement>(null);
   /* One active marker for the whole nav. It glides from the screen you were on to the one you chose. */
   const navlist = useRef<HTMLDivElement>(null);
@@ -82,7 +84,7 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
   return (
     <>
       <Sky />
-      <div className="sq-shell" data-evidence={evidence} data-nav={navOpen ? 'open' : 'closed'}>
+      <div className="sq-shell" data-evidence={evidence} data-reserve={reserve || undefined} data-nav={navOpen ? 'open' : 'closed'}>
         <nav id="sq-nav" className="sq-nav sq-panel" aria-label="Main">
           <span className="sq-wordmark">SKILLQUEST</span>
           <span className="sq-monogram" aria-hidden="true">SQ</span>

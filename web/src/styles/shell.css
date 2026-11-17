@@ -55,7 +55,8 @@
   [data-layout="classic"] .sq-shell {
     grid-template: "nav nav" auto "telemetry telemetry" auto "stage evidence" minmax(0, 1fr) "dock dock" auto / minmax(0, 1fr) minmax(15rem, 19rem);
   }
-  [data-layout="classic"] .sq-shell[data-evidence="closed"] {
+  /* no column unless the evidence is open, or its rail is reserved (App.tsx useReservedRail) */
+  [data-layout="classic"] .sq-shell:is([data-evidence="closed"], [data-evidence="auto"]):not([data-reserve]) {
     grid-template: "nav" auto "telemetry" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr);
   }
 }
@@ -94,7 +95,7 @@
   [data-layout="watchfloor"] .sq-shell {
     grid-template: "nav telemetry evidence" auto "nav stage evidence" minmax(0, 1fr) "nav dock dock" auto / var(--sq-rail) minmax(0, 1fr) minmax(16rem, 22rem);
   }
-  [data-layout="watchfloor"] .sq-shell[data-evidence="closed"] {
+  [data-layout="watchfloor"] .sq-shell:is([data-evidence="closed"], [data-evidence="auto"]):not([data-reserve]) {
     grid-template: "nav telemetry" auto "nav stage" minmax(0, 1fr) "nav dock" auto / var(--sq-rail) minmax(0, 1fr);
   }
   /* the column itself, the same in both layouts */
@@ -103,7 +104,8 @@
     animation: sq-slide-next var(--sq-dur-3) var(--sq-ease-out) backwards;   /* it comes in from its own edge; the card glides aside (useFlip) */
     background: var(--sq-surface-1); box-shadow: var(--sq-shadow);
   }
-  .sq-shell[data-evidence="auto"] .sq-evidence { display: block; }
+  /* a reserved rail is always there (empty until the item is engaged), so filling it never moves the card */
+  .sq-shell[data-reserve] .sq-evidence { display: block; animation: none; }
 }
 /* watchfloor on a phone: the nav is a drawer from the left edge. The rest of the app is dimmed behind a scrim while it
    is open (tap the scrim, press Esc or choose a screen to close it), so it never looks like it collides with the card. */
@@ -459,6 +461,21 @@
 .sq-tally b { font: 700 1.5em/1 var(--sq-font-mono); }
 .sq-tally [data-tone="ok"] b { color: var(--sq-ok); } .sq-tally [data-tone="warn"] b { color: var(--sq-warn); } .sq-tally [data-tone="bad"] b { color: var(--sq-bad); }
 
+/* ---------- the verdict on the card (no reserved rail): result, right answer, the pick's reason, Why ---------- */
+.sq-inverdict { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .3em .6em; margin-top: .5em; padding: .4em .6em; font-size: .9em;
+  border: 1px solid var(--sq-border); border-left: 3px solid var(--sq-border-strong, var(--sq-border)); border-radius: var(--sq-radius-s); background: var(--sq-surface-2); }
+.sq-inverdict > :not(.sq-verdict, .sq-btn) { grid-column: 1 / -1; }
+.sq-inverdict > .sq-btn { grid-row: 1; grid-column: 2; min-height: 1.9rem; padding: .15rem .6rem; }
+.sq-inverdict[data-tone="ok"] { border-left-color: var(--sq-ok); }
+.sq-inverdict[data-tone="warn"] { border-left-color: var(--sq-warn); }
+.sq-inverdict[data-tone="bad"] { border-left-color: var(--sq-bad); }
+.sq-inv-right > div, .sq-inv-right > span:last-child { display: inline; }
+.sq-inv-why { color: var(--sq-text-muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+/* the fit ladder: the pick's reason goes first, then the right answer in words (its option is still marked ✓ on the card) */
+.sq-fit:not([data-density="0"]) .sq-inv-why { display: none; }
+.sq-fit:is([data-density="2"], [data-density="3"]) .sq-inv-right { display: none; }
+.sq-evidence[data-idle] .sq-evbody { display: grid; gap: .6rem; justify-items: start; }
+
 /* ---------- evidence: a verdict, then ruled notes ---------- */
 .sq-evhead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .45rem .5rem .45rem .85rem; border-bottom: 1px solid var(--sq-border); background: var(--sq-panel); }
 .sq-evbody { display: grid; align-content: start; gap: .85rem; padding: .85rem; font-size: .875rem; }
@@ -565,7 +582,18 @@
 /* The same wide card and two panes as the workbench above (.sq-wb): the list of lessons, and the lesson that is open.
    The lesson pane NEVER scrolls: a section is one page, and a section too long for the page is laid out in columns as
    wide as the page (.sq-ls-flow), one column showing at a time. Only the list scrolls, inside its own pane. */
-.sq-ls-filter { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .6rem; }
+.sq-slotwords { display: inline-grid; }
+.sq-slotwords > span { grid-area: 1 / 1; visibility: hidden; }
+.sq-slotwords > span[data-on] { visibility: visible; }
+.sq-rv-empty { display: grid; gap: .6rem; justify-items: start; }
+.sq-labsteps { flex: none; margin: 0; padding: 0 0 0 1.4em; display: grid; gap: .2rem; font-size: .86em; color: var(--sq-text-muted); }
+.sq-labsteps li::marker { font: 700 .9em var(--sq-font-mono); color: var(--sq-accent); }
+.sq-labsteps b { color: var(--sq-text); font-weight: 600; }
+.sq-labsteps code { font: 500 .92em var(--sq-font-mono); color: var(--sq-accent); overflow-wrap: anywhere; }
+.sq-ls-filters { display: grid; gap: .45rem; position: sticky; top: calc(-1 * clamp(.6rem, 2.2cqi, 1rem)); z-index: 1; margin: calc(-1 * clamp(.6rem, 2.2cqi, 1rem)) calc(-1 * clamp(.6rem, 2.2cqi, 1rem)) 0; padding: clamp(.6rem, 2.2cqi, 1rem); background: var(--sq-surface-1); border-bottom: 1px solid var(--sq-border); }
+.sq-ls-filter { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); align-items: center; gap: .6rem; }
+.sq-ls-filter input { min-width: 0; padding: .4rem .5rem; font-size: .86rem; color: var(--sq-text); background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); }
+.sq-ls-filter input:focus { outline: 0; border-color: var(--sq-accent); box-shadow: 0 0 0 1px var(--sq-accent); }
 .sq-ls-filter select {
   min-width: 0; padding: .4rem .5rem; font-size: .86rem; color: var(--sq-text);
   background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s);
@@ -691,7 +719,8 @@
 .sq-dloop { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 1em; }
 .sq-dloop > .sq-dial { grid-row: span 2; }
 .sq-dnext { margin: 0; display: flex; align-items: baseline; gap: .6em; min-width: 0; }
-.sq-dnext > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 1.05em/1.3 var(--sq-font-display); }
+/* the next activity's name gets the tile's width, and a second line before it is cut (a long lesson title) */
+.sq-dnext > b { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; font: 600 1.05em/1.3 var(--sq-font-display); }
 .sq-dsteps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: .4em; }
 .sq-dstep {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .5em; padding: .4em .55em;
@@ -845,6 +874,8 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-opt[data-state="mid"] .sq-key { color: var(--sq-warn); border-color: var(--sq-warn); }
 .sq-opt[data-state="mid"] .sq-mark { color: var(--sq-inset); background: var(--sq-warn); border-color: var(--sq-warn); }
 .sq-dr-answer, .sq-dr-feedback { display: grid; gap: .6em; min-width: 0; }
+/* a ticket on a phone: the answers follow the situation instead of sinking to the bottom of the card */
+@media (max-width: 639.98px) { .sq-drill[data-run="ticket"] .sq-ask { grid-template-rows: auto auto; align-content: start; } }
 .sq-dr-feedback { font-size: .92em; }
 .sq-dr-tabs { flex: none; }
 /* a phone-width card: the switch tightens, and the header's crumbs give it their room (the switch says where you are) */
@@ -1023,6 +1054,7 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-jumpgrid-cells button:hover, .sq-jumpgrid-cells button:focus-visible { outline: 0; border-color: var(--sq-accent); }
 /* narrow docks: ✕ End keeps its glyph and its aria-label, the word goes (four buttons must stay on one row) */
 @container sq-dock (max-width: 52rem) { .sq-endword { display: none; } }
+@container sq-dock (min-width: 52.01rem) { .sq-shortword { display: none; } }
 .sq-countbtn { flex: none; font: 600 .78rem/1 var(--sq-font-mono); color: var(--sq-text-faint); background: none; border: 1px solid transparent; border-radius: var(--sq-radius-s); padding: .1rem .3rem; cursor: pointer; }
 .sq-countbtn:hover, .sq-countbtn[aria-expanded="true"] { border-color: var(--sq-border-strong); }
 /* a run with an exit slot (an exam): [✕ End] [quiet] | [secondary] [main], still one row; End sits tight to the quiet slot */
@@ -1045,7 +1077,7 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 /* a locked row steps back (opacity .62), but its pills are what you can act on: hovering or focusing one lights the row */
 
 /* ---- V3 wave 2: the Field kit (ref/FieldKit.tsx), a native popover like the Look picker ---- */
-.sq-kit { width: min(48rem, calc(100vw - 1.5rem)); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .75rem; overflow: hidden; height: min(40rem, calc(100dvh - 1.5rem)); }
+.sq-kit { container: sq-kit / inline-size; width: min(48rem, calc(100vw - 1.5rem)); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .75rem; overflow: hidden; height: min(40rem, calc(100dvh - 1.5rem)); }
 .sq-kit:not(:popover-open) { display: none; }
 .sq-kit-head { display: grid; gap: .55rem; }
 .sq-kit-head input {
@@ -1055,7 +1087,7 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-kit-head input:focus { outline: 0; border-color: var(--sq-accent); box-shadow: 0 0 0 1px var(--sq-accent); }
 .sq-kit-tabs { flex-wrap: wrap; }
 .sq-kit-n { color: var(--sq-accent); font-variant-numeric: tabular-nums; }
-.sq-kit-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: .2rem; font-size: .86rem; }
+.sq-kit-body { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-right: .2rem; font-size: .86rem; }
 .sq-kit-table { width: 100%; border-collapse: collapse; }
 .sq-kit-table th { position: sticky; top: 0; z-index: 1; text-align: left; padding: .35em .5em; background: var(--sq-panel);
   font: 700 .66rem/1.2 var(--sq-font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--sq-text-faint); border-bottom: 1px solid var(--sq-border-strong); }
@@ -1073,6 +1105,16 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-kit-group dd { margin: 0; color: var(--sq-text-muted); }
 .sq-kit-keys > div { grid-template-columns: 7.5rem minmax(0, 1fr) !important; }
 @media (max-width: 560px) { .sq-kit-group dl > div { grid-template-columns: minmax(0, 1fr); } }
+.sq-kit-table td { overflow-wrap: anywhere; }
+/* a narrow kit: one card per port, port and protocol on a line, the description wrapping under them (no sideways swipe) */
+@container sq-kit (max-width: 34rem) {
+  .sq-kit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sq-kit-table, .sq-kit-table tbody { display: block; }
+  .sq-kit-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .15rem .7rem; padding: .45em .5em; border-bottom: 1px solid var(--sq-border); }
+  .sq-kit-table td { padding: 0; border: 0; }
+  .sq-kit-table td:first-child small { display: inline; margin-left: .4em; }
+  .sq-kit-table td:last-child { grid-column: 1 / -1; color: var(--sq-text-muted); }
+}
 .sq-linkbtn { font: inherit; color: var(--sq-accent); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
 /* the exam domain where practice moves the score most (JobPrep.tsx biggestGain) */
 .sq-jp-lever { display: grid; gap: .15rem; margin: 0 0 .1rem; padding: .5em .7em; font-size: .86em;

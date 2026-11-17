@@ -41,7 +41,7 @@ function MasteryBar({ c }: { c: Counts }) {
   );
 }
 
-function List({ r }: { r: Review }) {
+function List({ r, onStudy }: { r: Review; onStudy: () => void }) {
   const seg = useRef<HTMLDivElement>(null);
   const glide = useGlide(seg, '[aria-pressed="true"]', r.filter);
   return (
@@ -72,7 +72,13 @@ function List({ r }: { r: Review }) {
             );
           })}
         </div>
-      ) : <p className="sq-dsmall">{EMPTY[r.filter]}</p>}
+      ) : (
+        /* the one instruction on an empty filter, and the way to fill it */
+        <div className="sq-rv-empty">
+          <p className="sq-dsmall m-0">{EMPTY[r.filter]}</p>
+          <button className="sq-btn" data-kind="quiet" onClick={onStudy}>Go to Study →</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -136,7 +142,7 @@ function RetryCard({ r }: { r: Review }) {
   );
 }
 
-export function ReviewStage({ review: r }: { review: Review }) {
+export function ReviewStage({ review: r, onStudy }: { review: Review; onStudy: () => void }) {
   const { row } = r;
   return (
     <section className="sq-frame sq-panel" data-size="wide" data-view={r.view === 'item' ? 'lab' : 'list'} data-enter="rise" aria-label="Review">
@@ -151,10 +157,10 @@ export function ReviewStage({ review: r }: { review: Review }) {
         </span>
       </header>
       <div className="sq-wb">
-        <List r={r} />
+        <List r={r} onStudy={onStudy} />
         <div className="sq-wb-lab sq-rv-item" aria-live="polite">
           {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
-            : <p className="sq-dsmall">{EMPTY[r.filter]}</p>}
+            : r.rows.length ? <p className="sq-dsmall">Choose an item in the list to see it or retry it.</p> : null}
         </div>
       </div>
     </section>

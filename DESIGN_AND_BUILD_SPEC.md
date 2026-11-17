@@ -842,6 +842,19 @@ Reasons and reverts: `AUTONOMOUS_DECISIONS.md` V3-1 to V3-12. Checklist: `V3_POL
 - **Tests:** `tests/feature-v3-web.js` imports the pure `.ts` modules directly (Node strips the types). Keep logic you
   want tested in files with no React, DOM or extensionless imports.
 
+## 13d. Preview review follow-up (2026-11-17)
+
+From `SKILLQUEST_PREVIEW_REVIEW.md`; decisions R-1 to R-8 in `AUTONOMOUS_DECISIONS.md`.
+
+- **Exam domains** use one rule for rows and summary: practice exists when a domain has fixed questions or any generator
+  (its own or objective-tagged). The callout ranks by retention only after 10 answered fixed questions.
+- **Views own their dock.** Job prep's Goals / Practice switch is in the header; under Practice the dock offers practice
+  only. Terminal and SQL have ☰ Browse skills in the middle slot, so one-skill drills are reachable on a one-pane card.
+- **Evidence rail.** From 1024px (where the card keeps room) Study reserves the evidence column for every item, so a
+  reveal never moves the card or the dock. Elsewhere a verdict is said on the card with "Why this answer?".
+- **Honest empty states.** "No reviews due" (counts as the step), "Not practiced yet" before any history, one
+  instruction plus Go to Study on an empty Review filter.
+
 ## 14. Motion system
 
 The whole of it is three places: **tokens** in `styles/tokens.css`, **keyframes and classes** in
