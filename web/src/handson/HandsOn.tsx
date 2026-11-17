@@ -141,7 +141,7 @@ function Bench({ bench, lab }: { bench: Labs; lab: Lab }) {
 }
 
 /** The stage: one wide card. The list and the bench sit side by side when the card is wide, one at a time when it is not. */
-export function HandsOnStage({ bench }: { bench: Labs }) {
+export function HandsOnStage({ bench, tabs }: { bench: Labs; tabs?: ReactNode }) {
   const { lab } = bench;
   return (
     // data-enter is set once, here: the card rises when the screen is opened (spec section 14.5, Labs)
@@ -150,11 +150,12 @@ export function HandsOnStage({ bench }: { bench: Labs }) {
         <span className="sq-mode" data-mode="lab" role="img" aria-label="Lab: you fix it in Ubuntu, the lab checks it there" title="Lab: you fix it in Ubuntu, the lab checks it there">
           <Icon d={ICON} /><span>Lab</span>
         </span>
-        <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => bench.setView('list')}>‹ All labs</button>
+        <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => bench.setView('list')} aria-label="All labs" title="All labs">‹<span className="sq-pillword"> All labs</span></button>
         <span className="sq-crumbs sq-label"><span>Hands-on</span><i aria-hidden="true">›</i><span>Break-and-fix labs</span></span>
-        <span className="sq-pill" data-tone={bench.passedCount ? 'ok' : undefined}>
+        <span className="sq-pill" data-priority="2" data-tone={bench.passedCount ? 'ok' : undefined}>
           {bench.passedCount ? '✓' : '○'}<span className="sq-pillword">passed</span><b>{bench.passedCount}/{bench.labs.length}</b>
         </span>
+        {tabs}
       </header>
       <div className="sq-wb">
         <LabList bench={bench} />

@@ -1,25 +1,64 @@
 /* THE TODAY SCREEN: one wide card holding a dashboard of tiles (spec section 5.6, Today), and the dock. The state and
    the numbers are in today/today.ts (useToday); this file only draws them.
 
-   ZERO SCROLL: the tiles are in a grid that fills the card. On a short card the tiles marked data-priority="2" drop out
-   (a container query in shell.css, .sq-dash) before anything shrinks; the grid scrolls inside the card only as the
-   last resort. Only the "Next up" step has an accent edge, and the dock's main button is Next up. */
+   ZERO SCROLL: the tiles are in a grid that fills the card. When they do not fit, they give way by priority (useDashFit
+   below): the optional lab ("4") first, then the countdown ("3"), then the "2" tiles, then the small print, then the
+   steps' second lines. The loop itself
+   never goes. The grid scrolls inside the card only if even that is not enough. Only the "Next up" step has an accent
+   edge, and the dock's main button is Next up. */
+import { useLayoutEffect, useRef } from 'react';
 import { Dial } from '../motion/primitives';
 import { Icon, SCREENS } from '../shell/AppShell';
 import { setExamDate } from '../state/record';
-import type { DayCell, StepState, Today } from './loop';
+import { useTheme } from '../theme/ThemeProvider';
+import type { DayCell, LoopStep, StepState, Today } from './loop';
 
 const ICON = SCREENS.find(s => s.id === 'today')?.d ?? '';
 const pad = (n: number) => String(n).padStart(2, '0');
-const STEP_MARK: Record<StepState, string> = { done: '✓', todo: '○', off: '–' };
-const STEP_SAYS: Record<StepState, string> = { done: 'Done.', todo: 'To do.', off: 'Not connected in this preview.' };
+const STEP_MARK: Record<StepState, string> = { done: '✓', todo: '○' };
+const STEP_SAYS: Record<StepState, string> = { done: 'Done.', todo: 'To do.' };
+
+/* THE DROP-OUT LADDER, the dashboard's version of the card's fit ladder (study/fit.ts). Its steps are in shell.css
+   (.sq-dash[data-drop]); this measures, before paint, the first step at which every tile ends inside the grid's box.
+   It writes the attribute itself instead of holding state, so a step never costs a render. It watches only the grid's
+   own box (its size comes from the card, never from the tiles), so hiding a tile cannot make it measure again. */
+const DROP_STEPS = 5;
+function useDashFit(key: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const over = () => {
+      const room = el.clientHeight - parseFloat(getComputedStyle(el).paddingBottom);
+      for (const c of el.children) { const t = c as HTMLElement; if (t.offsetHeight && t.offsetTop + t.offsetHeight > room + 1) return true; }
+      return false;
+    };
+    const fit = () => { let n = 0; el.dataset.drop = '0'; while (n < DROP_STEPS && over()) el.dataset.drop = String(++n); };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [key]);
+  return ref;
+}
 /* a day of the strip in the dock's own segment shapes: full = solid, partly = half filled, nothing = a low line, today = hollow */
 const CELL: Record<DayCell, string> = { full: 'right', part: 'assisted', miss: 'todo', today: 'now' };
 const CELL_SAYS: Record<DayCell, string> = { full: 'full day', part: 'partly done', miss: 'nothing done', today: 'today' };
 const dateLabel = (day: string) => new Date(day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const countdown = (n: number | null) => (n === null ? 'no date' : n > 0 ? `T-${n}d` : n === 0 ? 'today' : 'passed');
 
-export interface TodayActions { onLesson: (id: string) => void; onReview: () => void; onStudy: (trackId: string) => void; onLab: (id: string) => void }
+export interface TodayActions {
+  onLesson: (id: string) => void; onReview: () => void; onStudy: (trackId: string) => void; onLab: (id: string) => void;
+  onPractice: () => void; onApply: () => void;
+}
+
+/** what pressing a step does: the step's own work, whether or not it is done (practice and reps can always be done again) */
+function stepGo(s: LoopStep, t: Today, a: TodayActions) {
+  if (s.id === 'learn') { const l = t.lessons.find(x => x.state === 'todo') ?? t.lessons[0]; if (l) a.onLesson(l.id); }
+  else if (s.id === 'practice') a.onPractice();
+  else if (s.id === 'apply') a.onApply();
+  else a.onReview();
+}
 
 function Loop({ t, a }: { t: Today; a: TodayActions }) {
   const nextStep = t.steps.find(s => s.state === 'todo')?.id;
@@ -29,10 +68,12 @@ function Loop({ t, a }: { t: Today; a: TodayActions }) {
       <p className="sq-dnext"><span className="sq-label">Next up</span><b>{t.full ? 'Done for today ✓ · ' : ''}{t.next.label}</b></p>
       <div className="sq-dsteps" role="list" aria-label="Today’s loop">
         {t.steps.map(s => (
-          <div key={s.id} role="listitem" className="sq-dstep" data-state={s.state} data-next={s.id === nextStep || undefined}>
-            <span className="sq-mark" aria-hidden="true">{STEP_MARK[s.state]}</span>
-            <span className="sq-dsteptext"><b>{s.name}</b><span>{s.detail}</span></span>
-            <span className="sr-only">{STEP_SAYS[s.state]}</span>
+          <div key={s.id} role="listitem">
+            <button className="sq-dstep" data-step={s.id} data-state={s.state} data-next={s.id === nextStep || undefined} onClick={() => stepGo(s, t, a)} title={s.detail}>
+              <span className="sq-mark" aria-hidden="true">{STEP_MARK[s.state]}</span>
+              <span className="sq-dsteptext"><b>{s.name}</b><span>{s.detail}</span></span>
+              <span className="sr-only">{STEP_SAYS[s.state]}</span>
+            </button>
           </div>
         ))}
       </div>
@@ -54,7 +95,7 @@ function Streak({ t }: { t: Today }) {
   const n = { full: 0, part: 0, miss: 0, today: 0 };
   for (const c of t.strip) n[c.cell]++;
   return (
-    <div className="sq-dtile">
+    <div className="sq-dtile" data-priority="2">
       <span className="sq-label">Streak · last 14 days</span>
       <span className="sq-dnum">{t.streak}<small> day{t.streak === 1 ? '' : 's'} · best {t.best}</small></span>
       <div className="sq-segs sq-dstrip" role="img" aria-label={`Last 14 days: ${n.full} full, ${n.part} partly done, ${n.miss} with nothing done`}>
@@ -67,7 +108,7 @@ function Streak({ t }: { t: Today }) {
 
 function Reviews({ t, a }: { t: Today; a: TodayActions }) {
   return (
-    <div className="sq-dtile">
+    <div className="sq-dtile" data-priority="2">
       <span className="sq-label">Reviews due</span>
       <span className="sq-dnum" data-tone={t.due ? 'warn' : 'ok'}>{t.due ? '◐ ' : '✓ '}{t.due}<small> · {t.doneReviews}/{t.reviewCap} done today</small></span>
       <span className="sq-dsmall">{t.reviewed ? 'Handled for today.' : 'Clear them, or do ' + t.reviewCap + '.'} Due cards, mistake retries and fading questions.</span>
@@ -78,7 +119,7 @@ function Reviews({ t, a }: { t: Today; a: TodayActions }) {
 
 function Weakest({ t, a }: { t: Today; a: TodayActions }) {
   return (
-    <div className="sq-dtile">
+    <div className="sq-dtile" data-priority="2">
       <span className="sq-label">Weakest tracks · retained now, Level 1</span>
       <div className="sq-dlist">
         {t.weak.map(w => (
@@ -96,7 +137,7 @@ function Weakest({ t, a }: { t: Today; a: TodayActions }) {
 function Exam({ t }: { t: Today }) {
   const id = 'sq-examdate';
   return (
-    <div className="sq-dtile" data-priority="2">
+    <div className="sq-dtile" data-priority="3">
       <span className="sq-label">Security+ SY0-801 · countdown</span>
       <span className="sq-dnum">{countdown(t.examDays)}{t.examDate && <small> · {t.examDate}</small>}</span>
       <div className="sq-dform">
@@ -111,7 +152,7 @@ function Exam({ t }: { t: Today }) {
 function Lab({ t, a }: { t: Today; a: TodayActions }) {
   if (!t.lab) return null;
   return (
-    <div className="sq-dtile" data-priority="2">
+    <div className="sq-dtile" data-priority="4">
       <span className="sq-label">Suggested lab · optional, in Ubuntu (WSL)</span>
       <b className="sq-dtitle">{t.lab.title}</b>
       <span className="sq-dsmall">{t.lab.summary}</span>
@@ -121,6 +162,9 @@ function Lab({ t, a }: { t: Today; a: TodayActions }) {
 }
 
 export function TodayStage({ today: t, actions }: { today: Today; actions: TodayActions }) {
+  const { prefs } = useTheme();
+  /* measured again when what the tiles say changes, or the text size does (the grid's box may stay the same size) */
+  const dash = useDashFit(`${t.ready}:${t.doneCount}:${t.due}:${t.examDate}:${t.lessons.length}:${t.lab?.id}:${t.weak.length}:${prefs.textSize}`);
   return (
     <section className="sq-frame sq-panel" data-size="wide" data-enter="rise" aria-label="Today">
       <header className="sq-framehead">
@@ -130,7 +174,7 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
         <span className="sq-pill" data-priority="2" title="Security+ SY0-801 exam countdown">SY0-801 <b>{countdown(t.examDays)}</b></span>
       </header>
       {t.ready ? (
-        <div className="sq-dash sq-m-stagger">
+        <div ref={dash} className="sq-dash sq-m-stagger">
           <Loop t={t} a={actions} />
           <Streak t={t} />
           <Reviews t={t} a={actions} />
@@ -148,7 +192,8 @@ export function TodayDock({ today: t, actions }: { today: Today; actions: TodayA
   const nextStep = t.steps.find(s => s.state === 'todo')?.id;
   const go = () => {
     const n = t.next;
-    if (n.kind === 'lesson') actions.onLesson(n.id); else if (n.kind === 'review') actions.onReview(); else actions.onStudy(n.trackId);
+    if (n.kind === 'lesson') actions.onLesson(n.id); else if (n.kind === 'practice') actions.onPractice(); else if (n.kind === 'apply') actions.onApply();
+    else if (n.kind === 'study') actions.onStudy(n.trackId); else actions.onReview();
   };
   return (
     <footer className="sq-dock sq-panel">

@@ -32,6 +32,20 @@ export const questions: Question[] = legacy.QUIZ.map((q, i) => ({
   options: q[3].map((o, n) => ({ html: trusted(o), right: n === q[4], why: q[6]?.[n] ? trusted(q[6][n] ?? '') : undefined })),
 }));
 
+/**
+ * HTML that comes from ../src content and generators (tickets, PBQ situations, generated questions), as Html. Only for
+ * strings those files wrote: never for anything typed, pasted or imported (rule 6). Generated values (an IP address, a
+ * dollar figure) are made and escaped by the generator itself.
+ */
+export const fromContent = (s: string): Html => trusted(s);
+/** a generated question as Study's Question: options shuffled, each with its reason when the generator gave one */
+export function generatedQuestion(d: [string, number, string, string[], number, string, string[]?], id: string): Question {
+  return {
+    kind: 'quiz', id, track: trackOf(d[0]), level: d[1], prompt: trusted(d[2]), explain: trusted(d[5]),
+    options: shuffle(d[3].map((o, n) => ({ html: trusted(o), right: n === d[4], why: d[6]?.[n] ? trusted(d[6][n] ?? '') : undefined }))),
+  };
+}
+
 export function shuffle<T>(list: readonly T[]): T[] {
   const a = list.slice();
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j] as T, a[i] as T]; }

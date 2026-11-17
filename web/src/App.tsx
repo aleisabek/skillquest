@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { tracks } from './data/model';
+import { DrillDock, DrillStage, drillStats } from './drill/Drill';
+import { useDrills } from './drill/drills';
+import { ConsoleDock, ConsoleStage, HandsTabs, PracticeList, type HandsTab } from './drill/Menus';
 import { engine } from './engine/engine';
+import type { JobList } from './jobprep/JobPrep';
 import { GuideDock, GuideStage } from './guide/Guide';
 import { useGuide } from './guide/lessons';
 import { HandsOnDock, HandsOnStage } from './handson/HandsOn';
@@ -48,6 +52,13 @@ export default function App() {
   const today = useToday(onToday);
   const review = useReview();
   const jobs = useJobPrep();
+  const [jobList, setJobList] = useState<JobList>('goals');
+  /* DRILLS (drill/drills.ts): a run belongs to the screen it was started from and replaces that screen's card and dock
+     while it lasts. It is held here, so an exam's clock or a half-typed query survives a trip to another screen. */
+  const drills = useDrills();
+  const drill = drills.run && drills.run.home === screen ? drills.run : null;
+  const [handsTab, setHandsTab] = useState<HandsTab>('labs');
+  const consoleKind = onLabs && handsTab !== 'labs' ? handsTab : null;
 
   /* THE EVIDENCE DRAWER starts every item closed, so the card has the stage to itself. study/evidenceMode.ts says
      what opens it (a hint, a flip, an answer). Why and ✕ are the learner's own choice: a "pin", remembered only for
@@ -64,6 +75,7 @@ export default function App() {
   const studyTrack = (id: string) => { changeTrack(tracks.some(t => t.id === id) ? id : trackId); setScreen('study'); };
   const actions: TodayActions = {
     onLesson: id => { guide.select(id); setScreen('guide'); }, onReview: () => setScreen('review'), onStudy: studyTrack, onLab: openLab,
+    onPractice: () => drills.start.mix('today'), onApply: () => drills.start.apply('today'),
   };
 
   // The sky and the scan line move for a few seconds after any of these change, then go still (motion/motion.ts).
@@ -76,6 +88,17 @@ export default function App() {
       if (el?.closest('input, textarea, select, [contenteditable], [popover]')) return;     // typing, or the look picker
       const k = e.key.toLowerCase();
       if (k === 't') { nextTheme(); return; }
+      /* a drill: the keys press the controls that show them (a keycap on an option, H and Enter in the dock), so a
+         key does exactly what that click does, and nothing when it is disabled */
+      if (drill) {
+        if ((k === 'enter' || k === ' ') && el?.closest('button, summary')) return;           // let the focused control act
+        const press = (sel: string, key: string) => { const b = document.querySelector<HTMLButtonElement>(sel); if (b && !b.disabled) { pressKey(key); b.click(); } };
+        if (k >= '1' && k <= '9') press(`.sq-drill .sq-opt[data-key="${k}"]`, k);
+        else if (k === 'h') press('.sq-dock [data-key="h"]', 'h');
+        else if (k === 'enter') { e.preventDefault(); press('.sq-dock [data-kind="primary"]', 'enter'); }
+        return;
+      }
+      if (consoleKind) { if (k === 'enter' && !el?.closest('button')) { pressKey('enter'); document.querySelector<HTMLButtonElement>('.sq-dock [data-kind="primary"]')?.click(); } return; }
       if (onLabs && k === 'h') { pressKey('h'); bench.hint(); return; }
       if (onToday && k === 'enter' && !el?.closest('button, input')) { pressKey('enter'); document.querySelector<HTMLButtonElement>('.sq-dock [data-kind="primary"]')?.click(); return; }
       if (onJobs && k === 'enter' && !el?.closest('button')) { pressKey('enter'); if (jobs.weakest) studyTrack(jobs.weakest.tid); return; }
@@ -104,11 +127,11 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [studying, onLabs, onGuide, onToday, onReview, onJobs, review, jobs.weakest, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
+  }, [drill, consoleKind, studying, onLabs, onGuide, onToday, onReview, onJobs, review, jobs.weakest, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
 
   /* The strip shows the session's own counts, then what is SAVED (reviews due and XP come from the engine). The daily
      loop, the streak and the exam countdown arrive with the Today screen. */
-  const stats: Stat[] = studying ? [
+  const stats: Stat[] = drill ? [...drillStats(drill), { label: 'XP', value: String(S.xp), priority: 2 }] : studying ? [
     { label: 'Queue', value: `${Math.min(s.i + 1, s.items.length)}/${s.items.length}`, priority: 2 },   // also in the frame's header, so a phone drops it
     { label: 'Right', value: String(session.right + session.assisted), tone: 'ok' },
     { label: 'Missed', value: String(session.wrong), tone: 'bad' },
@@ -154,11 +177,17 @@ export default function App() {
         </label>
       )}
       evidence={evidence}
-      stage={studying ? <StudyStage session={session} evidence={evidence} /> : onLabs ? <HandsOnStage bench={bench} />
+      stage={drill ? <DrillStage drills={drills} />
+        : studying ? <StudyStage session={session} evidence={evidence} />
+        : consoleKind ? <ConsoleStage kind={consoleKind} drills={drills} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} />
+        : onLabs ? <HandsOnStage bench={bench} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} />
         : onGuide ? <GuideStage guide={guide} onLab={openLab} /> : onToday ? <TodayStage today={today} actions={actions} />
-          : onReview ? <ReviewStage review={review} /> : <JobPrepStage jobprep={jobs} onStudy={studyTrack} />}
+          : onReview ? <ReviewStage review={review} />
+          : <JobPrepStage jobprep={jobs} onStudy={studyTrack} list={jobList} onList={setJobList} practice={<PracticeList drills={drills} />} />}
       evidencePanel={studying ? <Evidence session={session} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}
-      dock={studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)} />
+      dock={drill ? <DrillDock drills={drills} actions={{ onStudy: studyTrack }} />
+        : consoleKind ? <ConsoleDock kind={consoleKind} drills={drills} onLabs={() => setHandsTab('labs')} />
+        : studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)} />
         : onLabs ? <HandsOnDock bench={bench} /> : onGuide ? <GuideDock guide={guide} /> : onToday ? <TodayDock today={today} actions={actions} />
           : onReview ? <ReviewDock review={review} onStudy={studyTrack} /> : <JobPrepDock jobprep={jobs} onStudy={studyTrack} />}
     />

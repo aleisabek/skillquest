@@ -104,6 +104,49 @@ export interface LegacyEngine {
   trackL1Avg(tid: string): number;
   examCoverage(cert: LegacyCert): { n: number; of: number; w: number; missing: LegacyCertDomain[]; thin: LegacyCertDomain[] };
   getState(): Progress; setState(next: Progress): void; setSaveBlocked(blocked: boolean): void;
+  /* ---- practice: generated exercises, the console checkers, the mixed set, Apply, exams and PBQs (Drills) ---- */
+  PRACTICE_N: number; MIX_OLD: number;
+  quizSet(tid: string, n: number, lv: number, sk: string | null, recent?: string[]): GenQuiz[];
+  termSet(n: number, lv: number, sk: string | null, recent?: string[]): TermTask[];
+  sqlSet(n: number, lv: number, sk: string | null, recent?: string[]): SqlTask[];
+  /** whole multi-step scenarios; each is a list of steps */
+  chainSet(n: number, lv: number, sk: string | null, recent?: string[]): TermTask[][];
+  rememberRecent(recent: Record<string, string[]>, kind: string, keys: string[]): void;
+  quizKey(q: GenQuiz): string; termKey(t: TermTask): string; sqlKey(t: SqlTask): string; chainKey(steps: TermTask[]): string;
+  skillIdFor(kind: string, tid: string, sk: string): string;
+  /** a typed command as the answer patterns expect it, or null when its quotes change the words the shell sees */
+  termNorm(typed: string): string | null; termSlip(typed: string, pats: RegExp[], model: string): string;
+  sqlNorm(q: string): string; sqlGrade(query: string, model: string): SqlGrade;
+  /** a terminal or SQL miss, for the journal: the task and the model answer */
+  addNote(kind: 'term' | 'sql', task: string, model: string, your: string, sid: string | null): void;
+  /** a step flag of today (p0-p2, apply), then the full-day check */
+  completeMission(key: string): void;
+  applyRep(id: string): { kind: 'ticket' | 'iv'; i: number };
+  /** the mixed set's order: the same skill never twice in a row when that can be avoided */
+  mixOrder<T extends { key: string }>(entries: T[]): T[];
+  mixOlder(planIds: string[], n: number): LegacySkill[];
+  mixItemsFor(s: LegacySkill, n: number): (GenQuiz | TermTask | SqlTask)[];
+  buildExam(cert: LegacyCert, n: number): ExamItem[];
+  coverageLine(cert: LegacyCert): string; domThin(d: LegacyCertDomain): boolean; domCovered(d: LegacyCertDomain): boolean;
+  pbqNum(v: string): number | null; money(n: number): string;
+}
+/** a generated question: the quiz row, and the skill it practices */
+export interface GenQuiz { d: LegacyQuiz; tid: string; sk: string; noType?: boolean }
+/** a terminal task [task, accepted patterns, model answer, hint, level?]; a step of a scenario carries the scenario and the output so far */
+export type TermTask = [task: string, ok: RegExp[], model: string, hint: string, lv?: number] & { sk?: string; out?: string[]; chain?: { title: string; i: number; n: number } };
+export type Cell = string | number | null;
+export interface SqlResult { cols: string[]; rows: Cell[][]; msg?: string }
+/** an SQL challenge [level, task, accepted wordings, model answer, hint, the model's result] */
+export type SqlTask = [lv: number, task: string, ok: RegExp[], model: string, hint: string, result: () => SqlResult] & { sk?: string };
+export interface SqlGrade { ok: boolean; error?: string; why?: string; mine?: { kind?: string; cols: string[]; rows: Cell[][] } }
+export interface IvQuestion { c: string; q: string; tip: string; model: string; points: string[] }
+/** a ticket: each step is a situation (HTML) and choices [what you do (HTML), points of 10, why (HTML)] */
+export interface Scenario { id: string; title: string; role: string; job: string; steps: { s: string; c: [text: string, pts: number, why: string][] }[] }
+export interface ExamItem { d: LegacyQuiz; qi?: number; sid?: string; dom: number; order: number[]; pick: number | null; flag: boolean }
+export interface PbqField { label: string; options?: string[]; num?: boolean; answer?: string | number; why?: string; rule?: number; part?: string }
+export interface PbqTask {
+  title: string; obj: string[]; skill: string; goal: string; task: string; html: string; fields: PbqField[]; rows?: number; model?: string;
+  check?: (v: Record<string, string>) => { parts: { ok: boolean; text: string }[]; model: string };
 }
 export interface DailyPlan { day: string; ids: string[]; runs?: Record<string, number>; apply?: { kind: 'ticket' | 'iv'; i: number } }
 export interface TodaySteps {
@@ -135,6 +178,14 @@ export interface LegacyGlobals {
   SCENE_REPLY: { right: string; wrong: string };
   /** the certification exams (../src/exam.js): domains, weights and which questions sit in each */
   CERTS: LegacyCert[];
+  /** the fixed terminal tasks and SQL challenges, the interview bank, the ticket scenarios, the help-desk database */
+  TERM: TermTask[]; SQLT: SqlTask[]; IV: IvQuestion[]; SCEN: Scenario[];
+  /** the terminal and SQL generators: each makes fresh tasks for one skill at one level */
+  TGEN: { sk: string; lv: number }[]; SGEN: { sk: string; lv: number }[];
+  DB: { tickets: SqlResult; users: SqlResult };
+  /** the performance-based task builders (../src/pbq.js): each call makes a fresh task */
+  PBQ_BUILDERS: (() => PbqTask)[];
+  PBQ_STATION: Record<string, [system: string, icon: string, skill: string]>;
   engine: LegacyEngine;
 }
 
@@ -142,13 +193,17 @@ export interface LegacyGlobals {
 export interface LegacyHost { save: () => boolean; toast: (msg: string) => void; header: () => void }
 export const host: LegacyHost = { save: () => true, toast: () => {}, header: () => {} };
 
-const NAMES = ['TRACKS', 'CARD_TOPICS', 'CARDS', 'QUIZ', 'BOX_DAYS', 'LESSONS', 'LABS', 'LAB_INSTALL', 'SCENES', 'SCENE_REPLY', 'CERTS'] as const satisfies readonly (keyof LegacyGlobals)[];
+const NAMES = ['TRACKS', 'CARD_TOPICS', 'CARDS', 'QUIZ', 'BOX_DAYS', 'LESSONS', 'LABS', 'LAB_INSTALL', 'SCENES', 'SCENE_REPLY', 'CERTS',
+  'TERM', 'SQLT', 'IV', 'SCEN', 'TGEN', 'SGEN', 'DB', 'PBQ_BUILDERS', 'PBQ_STATION'] as const satisfies readonly (keyof LegacyGlobals)[];
 const ENGINE = ['DEFAULT', 'QUIZ_FADE', 'NEW_PER_DAY', 'dayStr', 'addDays', 'cardId', 'quizId', 'cardDue', 'cardStatus', 'newToday', 'rateCard', 'quizRight',
   'quizStatus', 'noteReview', 'dueReviewCount', 'addXP', 'rankOf', 'addMistake', 'recordSkill', 'skillById', 'skillScore', 'skillStatus', 'completeLab',
   'allSkills', 'lessonLinks', 'labForLesson', 'trackOpen', 'unlockText', 'afterStep', 'sceneState',
   'migrateTerm', 'migrateQuiz', 'recountStreak', 'oneJournalPerId', 'mergeProgress', 'sanitizeBackup', 'hasProgress', 'examDays', 'isFullDay',
   'REVIEW_CAP', 'STEP_KEYS', 'dailyPlan', 'todaySteps', 'checkReviews', 'mastery', 'levelStats', 'fadingQuiz', 'journal', 'isDue', 'isOpen', 'journalResult',
-  'PATH', 'trackL1Avg', 'examCoverage'] as const satisfies readonly (keyof LegacyEngine)[];
+  'PATH', 'trackL1Avg', 'examCoverage',
+  'PRACTICE_N', 'MIX_OLD', 'quizSet', 'termSet', 'sqlSet', 'chainSet', 'rememberRecent', 'quizKey', 'termKey', 'sqlKey', 'chainKey', 'skillIdFor',
+  'termNorm', 'termSlip', 'sqlNorm', 'sqlGrade', 'addNote', 'completeMission', 'applyRep', 'mixOrder', 'mixOlder', 'mixItemsFor',
+  'buildExam', 'coverageLine', 'domThin', 'domCovered', 'pbqNum', 'money'] as const satisfies readonly (keyof LegacyEngine)[];
 
 /* The five names the engine expects from the page (see the top of ../src/engine.js). */
 const PRELUDE = `var S, saveBlocked = false;

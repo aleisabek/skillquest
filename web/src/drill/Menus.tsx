@@ -1,0 +1,128 @@
+/* THE MENUS that start a drill: the Terminal and SQL consoles on Hands-on, and the practice list on Job prep.
+   Each row is one button that starts one run (drill/drills.ts); the run then takes the screen's card until it ends. */
+import type { ReactNode } from 'react';
+import { CERTS, SCEN, SGEN, TGEN } from '../engine/engine';
+import { Icon } from '../shell/AppShell';
+import { examHistory, ivCategories, PBQ_ROUND, solvedCount, ticketBest, type Drills } from './drills';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+export type HandsTab = 'labs' | 'term' | 'sql';
+
+/** the switch in the Hands-on card's header: the labs bench, or one of the two consoles */
+export function HandsTabs({ tab, onTab }: { tab: HandsTab; onTab: (t: HandsTab) => void }) {
+  return (
+    <span className="sq-seg sq-dr-tabs" role="group" aria-label="Hands-on">
+      {([['labs', 'Labs'], ['term', 'Terminal'], ['sql', 'SQL']] as const).map(([id, name]) =>
+        <button key={id} type="button" aria-pressed={tab === id} data-tab={id} onClick={() => onTab(id)}>{name}</button>)}
+    </span>
+  );
+}
+
+/** one row: what it is, a line under it, a number on the right, and a Start button */
+function Row({ name, sub, value, tone, go, label = 'Start', title, attr }: { name: ReactNode; sub: ReactNode; value?: ReactNode; tone?: 'ok'; go: () => void; label?: string; title?: string; attr?: Record<string, string> }) {
+  return (
+    <div role="listitem" className="sq-jp-item sq-dr-item" {...attr}>
+      <span className="sq-jp-name"><b>{name}</b><span>{sub}</span></span>
+      <span className="sq-jp-pct" data-tone={tone}>{value ?? ''}</span>
+      <button className="sq-btn" data-kind="quiet" onClick={go} title={title}>{label}</button>
+    </div>
+  );
+}
+
+/* ---------- Hands-on: Terminal and SQL ---------- */
+const CONSOLE = {
+  term: { name: 'Terminal', mode: 'Terminal: type the Linux command for each task', d: 'M4 17l6-6-6-6M12 19h8', gens: () => TGEN,
+    what: 'Linux commands, typed for real. Fixed tasks plus freshly generated ones; a set ends with a multi-step scenario. Any correct spelling of the command counts.' },
+  sql: { name: 'SQL', mode: 'SQL: write the query for each challenge', d: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+    gens: () => SGEN, what: 'Queries against a small help-desk database (tickets and users). Graded by the rows your query returns, so any correct query counts.' },
+} as const;
+
+export function ConsoleStage({ kind, drills: d, tabs }: { kind: 'term' | 'sql'; drills: Drills; tabs: ReactNode }) {
+  const c = CONSOLE[kind], go = kind === 'term' ? d.start.term : d.start.sql;
+  const l1 = solvedCount(kind, 1), l2 = solvedCount(kind, 2);
+  /* a skill can have several generators, at one level or both: one row per skill (a set draws from all of them) */
+  const skills = [...c.gens().reduce((m, s) => m.set(s.sk, [...new Set([...(m.get(s.sk) ?? []), s.lv])].sort()), new Map<string, number[]>())]
+    .map(([sk, lvs]) => ({ sk, lv: lvs.join(' and ') }));
+  return (
+    <section className="sq-frame sq-panel" data-size="wide" data-view="list" data-enter="rise" aria-label={`Hands-on: ${c.name}`}>
+      <header className="sq-framehead">
+        <span className="sq-mode" data-mode="drill" role="img" aria-label={c.mode} title={c.mode}><Icon d={c.d} /><span>{c.name}</span></span>
+        <span className="sq-crumbs sq-label"><span>Hands-on</span><i aria-hidden="true">›</i><span>{c.name} console</span></span>
+        {tabs}
+      </header>
+      <div className="sq-wb">
+        <div className="sq-wb-list">
+          <span className="sq-label">Sets of 8 · by level</span>
+          <p className="sq-wb-goal">{c.what}</p>
+          <div className="sq-rows sq-m-stagger" role="list" aria-label={`${c.name} sets`}>
+            <Row attr={{ 'data-set': `${kind}:1` }} name="Level 1" sub="The everyday basics" value={`${l1.done}/${l1.of}`} tone={l1.done === l1.of && l1.of ? 'ok' : undefined} go={() => go(1, null)} />
+            <Row attr={{ 'data-set': `${kind}:2` }} name="Level 2" sub="Job-ready" value={`${l2.done}/${l2.of}`} tone={l2.done === l2.of && l2.of ? 'ok' : undefined} go={() => go(2, null)} />
+            <Row attr={{ 'data-set': `${kind}:0` }} name="Both levels" sub="Mixed together" go={() => go(0, null)} />
+            <Row attr={{ 'data-set': `${kind}:*` }} name="Every skill, generated" sub="Fresh tasks only, all skills mixed" go={() => go(0, '*')} />
+          </div>
+          <p className="sq-dsmall m-0">The number is fixed tasks solved without showing the answer. Generated tasks are new each time.</p>
+        </div>
+        <div className="sq-wb-lab">
+          <span className="sq-label">One skill at a time · generated</span>
+          <div className="sq-rows sq-dr-skills" role="list" aria-label={`${c.name} skills`}>
+            {skills.map(s => <Row key={s.sk} name={s.sk} sub={`Level ${s.lv}`} attr={{ 'data-skill': s.sk }} go={() => go(0, s.sk)} label="Drill" title={`A set of 8 freshly generated ${s.sk} tasks`} />)}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ConsoleDock({ kind, drills: d, onLabs }: { kind: 'term' | 'sql'; drills: Drills; onLabs: () => void }) {
+  const l1 = solvedCount(kind, 1), l2 = solvedCount(kind, 2), all = l1.of + l2.of, done = l1.done + l2.done;
+  const lv = l1.done < l1.of ? 1 : 2, go = kind === 'term' ? d.start.term : d.start.sql;
+  return (
+    <footer className="sq-dock sq-panel">
+      <div className="sq-dockrow">
+        <div className="sq-progress" role="img" aria-label={`${done} of ${all} fixed ${kind === 'term' ? 'terminal tasks' : 'SQL challenges'} solved`}>
+          <span className="sq-count"><b>{pad(done)}</b>/{pad(all)}</span>
+          <div className="sq-segs">{[...Array(Math.min(all, 60)).keys()].map(i => <i key={i} data-state={i < done ? 'right' : 'todo'} />)}</div>
+        </div>
+        <div className="sq-actions">
+          <button className="sq-btn" data-kind="quiet" onClick={onLabs}>‹ Labs</button>
+          <button className="sq-btn" onClick={() => go(0, '*')} title="Freshly generated tasks, every skill mixed">Generated set</button>
+          <button className="sq-btn" data-kind="primary" data-key="enter" onClick={() => go(lv, null)}>Level {lv} set <kbd>Enter</kbd></button>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+/* ---------- Job prep: practice ---------- */
+const EXAM_CERTS = ['secplus8', 'secplus', 'netplus'];
+export function PracticeList({ drills: d }: { drills: Drills }) {
+  const cats = ivCategories();
+  return (
+    <>
+      <span className="sq-label">Practice exams · timed, no feedback until you submit</span>
+      <div className="sq-rows" role="list" aria-label="Practice exams">
+        {CERTS.filter(c => EXAM_CERTS.includes(c.id)).flatMap(c => {
+          const h = examHistory(c.id), best = h.length ? Math.max(...h.map(x => x.pct)) : null;
+          return [20, 45].map(n => (
+            <Row key={c.id + n} attr={{ 'data-practice': `exam:${c.id}:${n}` }} name={`${c.code} · ${n} questions`} go={() => d.start.exam(c.id, n)}
+              sub={`${n} minutes${n === 20 && h.length ? ` · ${h.length} tr${h.length === 1 ? 'y' : 'ies'}` : ''}`} value={n === 20 && best !== null ? `best ${best}%` : undefined} tone={best !== null && best >= 85 ? 'ok' : undefined} />
+          ));
+        })}
+      </div>
+      <span className="sq-label">Performance-based</span>
+      <div className="sq-rows" role="list" aria-label="Performance-based questions">
+        <Row attr={{ 'data-practice': 'pbq' }} name="PBQ round" sub={`${PBQ_ROUND} hands-on tasks: firewall rules, logs, risk math, matching`} go={d.start.pbq} />
+      </div>
+      <span className="sq-label">Interview reps · say it out loud</span>
+      <div className="sq-rows" role="list" aria-label="Interview practice">
+        {cats.map(c => <Row key={c.id} attr={{ 'data-practice': `iv:${c.id}` }} name={c.name} sub={`${c.list.length} questions`} value={`${c.okay}/${c.list.length}`} tone={c.okay === c.list.length && c.list.length ? 'ok' : undefined}
+          go={() => d.start.iv(c.list, c.name, 'jobprep')} title="Rated Okay or better / questions" />)}
+      </div>
+      <span className="sq-label">Tickets · what would you actually do?</span>
+      <div className="sq-rows" role="list" aria-label="Ticket scenarios">
+        {SCEN.map((s, i) => { const b = ticketBest(s.id);
+          return <Row key={s.id} attr={{ 'data-practice': `ticket:${i}` }} name={s.title} sub={s.role} value={b === undefined ? undefined : `${b}%`} tone={b !== undefined && b >= 90 ? 'ok' : undefined} go={() => d.start.ticket(i, 'jobprep')} />; })}
+      </div>
+    </>
+  );
+}

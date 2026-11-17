@@ -3,6 +3,7 @@
    (option-card rows), and the chosen goal (a dial, its track levels, and for the exam its domains by weight).
 
    Every percentage here is "retained now" from the engine and is captioned that way (spec rule 7). */
+import type { ReactNode } from 'react';
 import { Dial } from '../motion/primitives';
 import { Icon, SCREENS } from '../shell/AppShell';
 import type { Goal, GoalItem, JobPrep } from './goals';
@@ -12,9 +13,15 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const countdown = (n: number | null) => (n === null ? 'No exam date set (Today screen)' : n > 0 ? `${n} days to go` : n === 0 ? 'Exam day' : 'Date passed');
 const itemSeg = (it: GoalItem, solid: number) => (!it.open ? 'todo' : it.retained >= solid ? 'right' : it.retained > 0 ? 'assisted' : 'todo');
 
-function GoalList({ j }: { j: JobPrep }) {
+export type JobList = 'goals' | 'practice';
+function GoalList({ j, list, onList, practice }: { j: JobPrep; list: JobList; onList: (l: JobList) => void; practice: ReactNode }) {
   return (
-    <div className="sq-wb-list">
+    <div className="sq-wb-list" data-list={list}>
+      <span className="sq-seg sq-dr-tabs" role="group" aria-label="Show">
+        <button type="button" aria-pressed={list === 'goals'} data-tab="goals" onClick={() => onList('goals')}>Goals</button>
+        <button type="button" aria-pressed={list === 'practice'} data-tab="practice" onClick={() => onList('practice')}>Practice</button>
+      </span>
+      {list === 'practice' ? practice : <>
       <span className="sq-label">Goals · retained now</span>
       <div className="sq-rows sq-m-stagger" role="list" aria-label="Goals">
         {j.goals.map((g, n) => {
@@ -33,7 +40,8 @@ function GoalList({ j }: { j: JobPrep }) {
           );
         })}
       </div>
-      <p className="sq-dsmall">Tickets, interview reps, terminal and SQL practice count toward these in the current app. They are not in this preview.</p>
+      <p className="sq-dsmall">Exams, PBQs, interview reps and tickets are under Practice. Terminal and SQL are on Hands-on.</p>
+      </>}
     </div>
   );
 }
@@ -73,7 +81,7 @@ function ExamDomains({ j }: { j: JobPrep }) {
         <p className="sq-dsmall">
           Practice questions cover {j.coverage.n} of {j.coverage.of} domains ({j.coverage.w}% of the real exam by weight).
           {j.coverage.missing.length > 0 && ` Unmeasured: ${j.coverage.missing.map(d => d.name).join(', ')}.`}
-          {' '}Practice exams and PBQs are not in this preview.
+          {' '}Practice exams and PBQs: Practice, in the list.
         </p>
       )}
     </>
@@ -101,7 +109,7 @@ function GoalPane({ j, g, onStudy }: { j: JobPrep; g: Goal; onStudy: (tid: strin
   );
 }
 
-export function JobPrepStage({ jobprep: j, onStudy }: { jobprep: JobPrep; onStudy: (tid: string) => void }) {
+export function JobPrepStage({ jobprep: j, onStudy, list, onList, practice }: { jobprep: JobPrep; onStudy: (tid: string) => void; list: JobList; onList: (l: JobList) => void; practice: ReactNode }) {
   return (
     <section className="sq-frame sq-panel" data-size="wide" data-view={j.view === 'goal' ? 'lab' : 'list'} data-enter="rise" aria-label="Job prep">
       <header className="sq-framehead">
@@ -113,7 +121,7 @@ export function JobPrepStage({ jobprep: j, onStudy }: { jobprep: JobPrep; onStud
         <span className="sq-pill" data-priority="2" title="Security+ exam countdown">SY0-801 <b>{j.examDays === null ? 'no date' : j.examDays >= 0 ? `T-${j.examDays}d` : 'passed'}</b></span>
       </header>
       <div className="sq-wb">
-        <GoalList j={j} />
+        <GoalList j={j} list={list} onList={onList} practice={practice} />
         {j.goal && <GoalPane j={j} g={j.goal} onStudy={onStudy} />}
       </div>
     </section>

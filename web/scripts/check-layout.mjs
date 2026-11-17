@@ -13,7 +13,12 @@
 //     keeps a transform afterwards, and in Calm nothing animates at all
 // The app opens on Today. Today, Review and Job prep are walked in every look and layout: Today's loop, strip and
 // exam date (set, saved, removed); Review's four filters, a row's detail, and one retry answered and recorded (each size
-// starts with one mistake from an earlier day and one fading question); Job prep's goals, each opened.
+// starts with one mistake from an earlier day and one fading question); Job prep's goals, each opened. Today's tiles
+// must fit their card with no inner scroll (the drop-out ladder, today/Today.tsx), at both text sizes.
+// The drills (drill/) are walked in every look and layout too: Today's Apply rep (it must tick the Apply step), a
+// Terminal set (a wrong command answered, the shown answer typed in, the rest skipped), an SQL set (a wrong query whose
+// typed markup must stay text, then the shown answer), a practice exam answered and submitted (it must be saved), a PBQ
+// round checked task by task (the day's PBQ flag saved), an interview rep rated, and a ticket closed (its best saved).
 // The Hands-on screen is walked for real in every look and layout: a lab is opened, a hint is taken, a wrong completion
 // code is refused in words, and the right one goes UNVERIFIED -> VERIFYING -> VERIFIED and lands in the saved progress.
 // The Guide screen is walked for real too: in every look and layout lessons are opened and pressed through to the end,
@@ -105,7 +110,7 @@ const WALK = async (LABS, GUIDE) => {
   // through a slide is not a layout problem, and waiting for each one would turn four minutes into forty.
   const frame = async () => { await twoFrames(); for (const a of running()) { try { a.finish(); } catch { /* already over */ } } };
   const problems = [], seen = new Set();
-  let steps = 0, scrolled = 0, dashSteps = 0, dashScrolled = 0, retries = 0, labSteps = 0, labsPassed = 0, bench = 0;
+  let steps = 0, scrolled = 0, dashSteps = 0, dashScrolled = 0, retries = 0, labSteps = 0, labsPassed = 0, bench = 0, drillSteps = 0, drillsDone = 0;
   const walkedIds = new Set();   // a lesson visited again opens where it was left, not on its first section
   let guideSteps = 0, lessonsRead = 0, lessonsWalked = 0, scenesWalked = 0, pagesSplit = 0, stripScrolled = 0, lessonAt = GUIDE.start, recallSeen = 0;
   const saved = () => { try { return JSON.parse(localStorage.getItem('skillquest-web-v1') ?? '{}'); } catch { return {}; } };
@@ -216,13 +221,16 @@ const WALK = async (LABS, GUIDE) => {
           if (de.scrollWidth > W + 1) say(`the page scrolls sideways (${step})`);
           const well = q('.sq-stage').getBoundingClientRect(), card = q('.sq-frame').getBoundingClientRect();
           if (card.left < well.left - 0.5 || card.right > well.right + 0.5 || card.top < well.top - 0.5 || card.bottom > well.bottom + 0.5) say(`the card is outside the stage well (${step})`);
-          const panes = qa('.sq-wb-list, .sq-wb-lab, .sq-dash').filter(visible);
+          const panes = qa('.sq-wb-list, .sq-wb-lab, .sq-dash, .sq-drill .sq-fit, .sq-dr-console, .sq-dr-pbq').filter(visible);
           if (!panes.length) say(`the card shows nothing (${step})`);
           for (const p of panes) {
             if (p.scrollWidth > p.clientWidth + 1) say(`a pane overflows sideways (${step})`);
             const r = p.getBoundingClientRect();
             if (r.bottom > card.bottom + 0.5 || r.right > card.right + 0.5) say(`a pane runs out of the card (${step})`);
-            if (p.classList.contains('sq-dash') && p.scrollHeight > p.clientHeight + 1) dashScrolled++;
+            // Today's tiles give way by priority before the grid would scroll (today/Today.tsx, useDashFit)
+            if (p.classList.contains('sq-dash') && p.scrollHeight > p.clientHeight + 1) { dashScrolled++; say(`Today's tiles scroll inside the card at drop step ${p.dataset.drop} (${step})`); }
+            // a drill card's body fits, or has reached the fit ladder's last-resort step
+            if (p.classList.contains('sq-fit') && p.dataset.density !== '3' && p.scrollHeight > p.clientHeight + 1) say(`drill card body clipped at density ${p.dataset.density} (${step})`);
           }
           /* an option card's scrollWidth counts its confirmation-pulse overlay, which rests invisible 4px outside it on purpose
              (motion.css, .sq-opt::after): for those, a real child box must cross the card's edge */
@@ -262,9 +270,13 @@ const WALK = async (LABS, GUIDE) => {
             else { remove.click(); await frame(); if (saved().goal?.exam !== '') say('the exam date was not removed'); }
           }
           rules(say, 'exam date removed');
-          // Next up goes somewhere real: another screen
+          // Next up goes somewhere real: another screen, or a drill on Today's card (practice, or the Apply rep)
           primary().click(); await frame();
-          if (q('.sq-navitem[aria-current="page"]')?.textContent.trim() === 'Today') say('Next up did not leave Today');
+          if (q('.sq-drill')) {
+            rules(say, 'Next up started a drill');
+            qa('.sq-dock .sq-btn').find(b => /^✕ (End|Close)/.test(b.textContent.trim()))?.click(); await frame();
+            if (q('.sq-drill')) say('the drill Next up started could not be ended');
+          } else if (q('.sq-navitem[aria-current="page"]')?.textContent.trim() === 'Today') say('Next up did nothing');
         }
 
         /* REVIEW: the four filters, a row's detail, and one retry answered and recorded */
@@ -315,12 +327,13 @@ const WALK = async (LABS, GUIDE) => {
         {
           const say = sayAs('Job prep');
           await navTo('Job prep');
+          q('[data-tab="goals"]')?.click(); await frame();   // the list remembers Practice from an earlier visit
           rules(say, 'opened');
-          const ids = qa('.sq-row').map(r => r.dataset.goal);
+          const ids = qa('.sq-row[data-goal]').map(r => r.dataset.goal);
           if (ids.length !== 4) say(`${ids.length} goals, not 4`);
           for (const id of ids) {
             await backToList(say, id);
-            qa('.sq-row').find(r => r.dataset.goal === id)?.click(); await frame();
+            qa('.sq-row[data-goal]').find(r => r.dataset.goal === id)?.click(); await frame();
             if (!q('.sq-wb-lab .sq-dial')) say(`the ${id} goal has no dial`);
             if (!qa('.sq-wb-lab .sq-jp-item').length) say(`the ${id} goal lists no track levels`);
             if (id === 'exam' && qa('.sq-jp-dom').length !== 5) say(`the exam lists ${qa('.sq-jp-dom').length} domains, not 5`);
@@ -331,6 +344,129 @@ const WALK = async (LABS, GUIDE) => {
           qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Next goal'))?.click(); await frame();
           if (q('.sq-row[aria-current="true"]')?.dataset.goal === before) say('Next goal did not move');
           rules(say, 'next goal');
+        }
+
+        /* DRILLS (drill/): every kind of run, pressed through its real buttons, checked at every step by the same rules */
+        {
+          const say = sayAs('Drills');
+          const at = async step => { await frame(); drillSteps++; rules(say, step); };
+          const typeArea = async (el, v) => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); await frame(); };
+          const kicker = () => q('.sq-drill .sq-kicker')?.textContent ?? '';
+          const pick = () => { const o = q('.sq-drill .sq-opt:not(:disabled)'); o?.click(); return !!o; };
+          const close = async what => {
+            const b = qa('.sq-dock .sq-btn').find(x => /^✕ (End|Close)/.test(x.textContent.trim()));
+            if (!b) { say(`no way to leave the ${what}`); return; }
+            b.click(); await frame();
+            if (q('.sq-drill')) say(`the ${what} did not close`); else drillsDone++;
+          };
+          const practice = async sel => {
+            await navTo('Job prep');
+            q('[data-tab="practice"]')?.click(); await frame();
+            const b = q(`[data-practice="${sel}"] .sq-btn`);
+            if (!b) { say(`no practice row ${sel}`); return false; }
+            b.click(); await at(`${sel} started`);
+            if (!q('.sq-drill')) { say(`${sel} did not start`); return false; }
+            return true;
+          };
+
+          // APPLY, from Today's loop: a ticket or an interview rep, and the Apply step is ticked
+          await navTo('Today');
+          q('.sq-dstep[data-step="apply"]')?.click(); await at('apply started');
+          if (!q('.sq-drill')) say('the Apply step did not start a rep');
+          else {
+            for (let i = 0; i < 12 && !/closed|Debrief/.test(kicker()); i++) {
+              if (q('.sq-drill[data-run="iv"]') && !q('.sq-dr-iv[data-face="back"]')) primary().click();
+              else { pick(); await frame(); if (!primary().disabled) primary().click(); }
+              await at(`apply step ${i + 1}`);
+            }
+            if (!saved().days?.[today]?.apply) say('a finished Apply rep did not tick the step');
+            await close('Apply rep');
+            if (q('.sq-dstep[data-step="apply"]')?.dataset.state !== 'done') say('Today does not show Apply as done');
+          }
+
+          // TERMINAL: a wrong command is answered in words, the shown answer typed in locks it, the rest are skipped
+          await navTo('Hands-on');
+          q('[data-tab="term"]')?.click(); await at('terminal menu');
+          q('[data-set="term:1"] .sq-btn')?.click(); await at('terminal set');
+          const cmd = q('#sq-cmd');
+          if (!cmd) say('the terminal set has no command line');
+          else {
+            await typeIn(cmd, 'definitely-not-a-command'); cmd.form.requestSubmit(); await at('wrong command');
+            if (!q('.sq-dr-log .e')) say('a wrong command got no answer');
+            qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Show answer'))?.click(); await at('answer shown');
+            const model = [...qa('.sq-dr-log .n')].map(s => s.textContent.match(/^answer: (.*?)  \(/)?.[1]).find(Boolean);
+            if (!model) say('Show answer did not show the command');
+            else { await typeIn(q('#sq-cmd'), model); q('#sq-cmd').form.requestSubmit(); await at('answer typed');
+              if (!q('.sq-dr-log .k')) say('the shown answer, typed in, was not accepted'); }
+            for (let i = 0; i < 16 && !q('.sq-drill .sq-tally'); i++) {
+              const skip = q('.sq-dr-input .sq-btn');
+              if (skip) skip.click(); else primary().click();
+              await at(`terminal step ${i + 1}`);
+            }
+            if (!q('.sq-drill .sq-tally')) say('the terminal set never reached its debrief');
+            await close('terminal set');
+          }
+
+          // SQL: what a query returns is shown as text, never as markup; the shown answer, typed in, is accepted
+          q('[data-tab="sql"]')?.click(); await at('sql menu');
+          q('[data-set="sql:1"] .sq-btn')?.click(); await at('sql set');
+          const box = q('#sq-sql');
+          if (!box) say('the SQL set has no query box');
+          else {
+            await typeArea(box, `SELECT '<img src=x data-sq-probe=1>' AS probe, title FROM tickets`);
+            qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Run'))?.click(); await at('sql wrong');
+            if (!q('.sq-dr-out .sq-verdict')) say('a wrong query got no answer');
+            if (q('[data-sq-probe]')) say('text from a query result was rendered as markup');
+            qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Show answer'))?.click(); await at('sql answer shown');
+            const model = q('.sq-dr-out .sq-verdict')?.textContent.match(/Answer: (.*) · Type it in/)?.[1];
+            if (!model) say('Show answer did not show the query');
+            else { await typeArea(q('#sq-sql'), model); qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Run'))?.click(); await at('sql answer typed');
+              if (q('.sq-dr-out .sq-verdict')?.dataset.tone !== 'ok') say('the shown query, typed in, was not accepted'); }
+            await close('SQL set');
+          }
+          q('[data-tab="labs"]')?.click(); await frame();
+
+          // A PRACTICE EXAM: no feedback while it runs, a blank question asks before submitting, the result is saved
+          if (await practice('exam:secplus8:20')) {
+            const n = Number(q('.sq-dock .sq-count')?.textContent.split('/')[1] ?? 0);
+            for (let i = 0; i < n - 1; i++) { if (i === 2) qa('.sq-dock .sq-btn').find(b => b.textContent.includes('Flag'))?.click(); pick(); await frame(); }
+            await at('exam answered but one');
+            if (q('.sq-drill .sq-opt[data-state="right"], .sq-drill .sq-opt[data-state="wrong"]')) say('the exam showed right or wrong before it was submitted');
+            primary().click(); await at('exam submit asked');
+            if (!/anyway/.test(primary().textContent)) say('submitting with a blank question did not ask first');
+            const before = (saved().exams ?? []).length;
+            primary().click(); await at('exam report');
+            if (!q('.sq-drill[data-run="exam"] .sq-wb-title')) say('the submitted exam shows no report');
+            if ((saved().exams ?? []).length !== before + 1) say('the submitted exam was not saved');
+            qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Every answer'))?.click(); await at('exam answers');
+            if (qa('.sq-dr-review > li').length !== n) say(`the exam review lists ${qa('.sq-dr-review > li').length} answers, not ${n}`);
+            await close('exam');
+          }
+
+          // A PBQ ROUND: each task checked (an empty one asks first), the round ends in the station status, the day is flagged
+          if (await practice('pbq')) {
+            for (let i = 0; i < 16 && !q('.sq-dr-pbq[data-done]'); i++) { primary().click(); await at(`pbq step ${i + 1}`); }
+            if (!q('.sq-dr-pbq[data-done]')) say('the PBQ round never ended');
+            if (!saved().days?.[today]?.sPbq) say('a finished PBQ round did not flag the day');
+            await close('PBQ round');
+          }
+
+          // AN INTERVIEW REP: the model answer, a rating, and the rating saved
+          if (await practice('iv:technical')) {
+            primary().click(); await at('interview revealed');
+            if (!q('.sq-dr-iv[data-face="back"]')) say('the model answer was not shown');
+            q('.sq-drill .sq-opt[data-key="3"]')?.click(); await at('interview rated');
+            if (!Object.keys(saved().iv ?? {}).length) say('an interview rating was not saved');
+            await close('interview reps');
+          }
+
+          // A TICKET: every decision made, the ticket closed, its best score saved
+          if (await practice('ticket:0')) {
+            for (let i = 0; i < 12 && !/closed/.test(kicker()); i++) { pick(); await frame(); primary().click(); await at(`ticket step ${i + 1}`); }
+            if (!/closed/.test(kicker())) say('the ticket never closed');
+            if (!Object.keys(saved().tickets ?? {}).length) say('a closed ticket was not saved');
+            await close('ticket');
+          }
         }
       }
       // THE HANDS-ON SCREEN (handson/HandsOn.tsx), at the larger text size this layout was just left in. A different
@@ -569,7 +705,7 @@ const WALK = async (LABS, GUIDE) => {
       select = document.querySelector('.sq-telemetry select');
     }
   }
-  return { problems, steps, scrolled, dashSteps, dashScrolled, retries, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen };
+  return { problems, steps, scrolled, dashSteps, dashScrolled, retries, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen, drillSteps, drillsDone };
 };
 
 async function main() {
@@ -646,11 +782,12 @@ async function main() {
       await within(again, 30000, 'page reload'); await sleep(300);
       const res = await send('Runtime.evaluate', { expression: `(${WALK})(${JSON.stringify(LABS)}, ${JSON.stringify(guide)})`, awaitPromise: true, returnByValue: true }, SIZE_TIMEOUT_MS);
       if (res.result.exceptionDetails) { bad++; console.log('FAIL', size.name, res.result.exceptionDetails.exception?.description ?? res.result.exceptionDetails.text); continue; }
-      const { problems, steps, scrolled, dashSteps, dashScrolled, retries, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen } = res.result.result.value;
+      const { problems, steps, scrolled, dashSteps, dashScrolled, retries, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen, drillSteps, drillsDone } = res.result.result.value;
       if (!recallSeen) { bad++; console.log(`FAIL ${size.name}: the recall page was never shown`); }
+      if (!drillsDone) { bad++; console.log(`FAIL ${size.name}: no drill was finished`); }
       if (!retries) { bad++; console.log(`FAIL ${size.name}: no mistake retry was answered and recorded`); }
       for (const p of problems) { bad++; console.log(`FAIL ${size.name}: ${p}`); }
-      console.log(`${problems.length ? 'bad ' : 'ok  '} ${size.name.padEnd(22)} ${steps} study steps checked, ${scrolled} needed the last-resort scroll (${(100 * scrolled / steps).toFixed(1)}%); ${dashSteps} Today/Review/Job prep steps (${dashScrolled} with the dashboard scrolled, ${retries} retries recorded); ${labSteps} lab steps, ${labsPassed}/${LABS.length} labs verified; ${guideSteps} guide steps, ${lessonsWalked} lessons walked (${lessonsRead} finished and saved, ${scenesWalked} scenes), ${pagesSplit} steps on a split section, ${stripScrolled} scene captions scrolled`);
+      console.log(`${problems.length ? 'bad ' : 'ok  '} ${size.name.padEnd(22)} ${steps} study steps checked, ${scrolled} needed the last-resort scroll (${(100 * scrolled / steps).toFixed(1)}%); ${dashSteps} Today/Review/Job prep/drill steps (${dashScrolled} with the dashboard scrolled, ${retries} retries recorded); ${drillSteps} drill steps, ${drillsDone} drills finished;${labSteps} lab steps, ${labsPassed}/${LABS.length} labs verified; ${guideSteps} guide steps, ${lessonsWalked} lessons walked (${lessonsRead} finished and saved, ${scenesWalked} scenes), ${pagesSplit} steps on a split section, ${stripScrolled} scene captions scrolled`);
     }
     for (const e of errors) { bad++; console.log('FAIL console error:', e); }
     ws.close();

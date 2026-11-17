@@ -198,7 +198,11 @@
 .sq-actions > .sq-btn[data-kind="quiet"]::after { content: ""; position: absolute; right: calc(-.55rem - 1px); top: 22%; bottom: 22%; width: 1px; background: var(--sq-border-strong); opacity: .6; }
 /* the dock is not inside the card, so the card's rule that drops a button's extra words (.sq-pillword) never reached
    it: a long track name on Review's Drill button pushed the main button out of a phone's dock */
-@container sq-dock (max-width: 30rem) { .sq-actions .sq-pillword { display: none; } }
+@container sq-dock (max-width: 30rem) {
+  .sq-actions .sq-pillword, .sq-actions kbd { display: none; }   /* a phone-width dock: no keyboard to show keys for */
+  /* a label never spills out of its button: it wraps to two lines first (the larger text sizes, a long drill label) */
+  .sq-actions > .sq-btn { min-width: 0; padding-inline: .55rem; white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+}
 @container sq-dock (min-width: 40rem) {
   .sq-dockrow { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.25rem; }
   .sq-actions { grid-template-columns: auto 9.5rem 12.5rem; }
@@ -669,11 +673,9 @@
 .sq-dstep .sq-mark { color: var(--sq-text-muted); }
 .sq-dstep[data-state="done"] .sq-mark { color: var(--sq-inset); background: var(--sq-ok); border-color: var(--sq-ok); }
 .sq-dstep[data-next] .sq-mark { color: var(--sq-accent); border-color: var(--sq-accent); }
-.sq-dstep[data-state="off"] { border-style: dashed; box-shadow: none; }
-.sq-dstep[data-state="off"] .sq-mark { border-style: dashed; }
 .sq-dsteptext { display: grid; gap: .1em; min-width: 0; }
 .sq-dsteptext > b { font-size: .9em; font-weight: 650; }
-.sq-dsteptext > span { font-size: .74em; line-height: 1.3; color: var(--sq-text-muted); }
+.sq-dsteptext > span { font-size: .74em; line-height: 1.3; color: var(--sq-text-muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }   /* a ticket's title or an interview question: two lines at most */
 .sq-dchips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .3em; min-width: 0; }
 .sq-dchips > .sq-btn { min-height: 1.9rem; max-width: 100%; padding: .2rem .6rem; font-size: .8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sq-dlist { display: grid; gap: .35em; }
@@ -684,8 +686,19 @@
   background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s);
 }
 .sq-dform > .sq-btn { min-height: 2rem; padding: .2rem .6rem; font-size: .85em; }
-@container sq-dash (max-height: 30rem) { .sq-dtile[data-priority="2"] { display: none; } }
-@container sq-dash (max-height: 22rem) { .sq-dash .sq-dsmall, .sq-dchips { display: none; } }
+/* THE DROP-OUT LADDER (today/Today.tsx, useDashFit picks the step): tiles give way by priority, then the small print,
+   then the steps' second lines. The loop tile never goes. */
+.sq-dash { position: relative; }   /* the tiles' offsetTop is measured from here */
+.sq-dash:not([data-drop="0"]) .sq-dtile[data-priority="4"],
+.sq-dash:is([data-drop="2"], [data-drop="3"], [data-drop="4"], [data-drop="5"]) .sq-dtile[data-priority="3"],
+.sq-dash:is([data-drop="3"], [data-drop="4"], [data-drop="5"]) .sq-dtile[data-priority="2"],
+.sq-dash:is([data-drop="4"], [data-drop="5"]) :is(.sq-dsmall, .sq-dchips),
+.sq-dash[data-drop="5"] .sq-dsteptext > span { display: none; }
+.sq-dash[data-drop="5"] .sq-dstep { padding-block: .3em; }
+/* a step is a button: it starts that step's work */
+button.sq-dstep { width: 100%; height: 100%; font: inherit; text-align: left; color: inherit; cursor: pointer; transition: border-color var(--sq-dur-1); }
+button.sq-dstep:hover { border-color: var(--sq-accent); }
+.sq-dsteps > [role="listitem"] { min-width: 0; }
 
 /* ---------- Review: the mistake journal (review/Review.tsx). The same two panes as the workbench. ---------- */
 /* the four honest counts as one bar, each part as wide as its share, in the dock's segment shapes */
@@ -786,6 +799,104 @@
 .sq-seg { display: inline-flex; border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); overflow: hidden; background: var(--sq-well); box-shadow: inset 0 1px 2px var(--sq-lo); }
 .sq-seg button { padding: .35rem .7rem; background: none; border: 0; color: var(--sq-text-muted); font-size: .8rem; }
 .sq-seg button[aria-pressed="true"] { background: var(--sq-accent-soft); color: var(--sq-text); box-shadow: inset 0 -2px 0 var(--sq-accent); }
+
+/* ---------- drills (drill/Drill.tsx): questions, consoles, tickets, interview reps, exams, PBQs ---------- */
+/* a ticket choice or a self-rating that is partly right: the warn ink, a half-filled mark */
+.sq-opt[data-state="mid"] { border-color: var(--sq-warn); background: var(--sq-warn-soft); box-shadow: inset 3px 0 0 var(--sq-warn), var(--sq-elev-1); }
+.sq-opt[data-state="mid"] .sq-key { color: var(--sq-warn); border-color: var(--sq-warn); }
+.sq-opt[data-state="mid"] .sq-mark { color: var(--sq-inset); background: var(--sq-warn); border-color: var(--sq-warn); }
+.sq-dr-answer, .sq-dr-feedback { display: grid; gap: .6em; min-width: 0; }
+.sq-dr-feedback { font-size: .92em; }
+.sq-dr-tabs { flex: none; }
+/* a phone-width card: the switch tightens, and the header's crumbs give it their room (the switch says where you are) */
+@container sq-card (max-width: 27rem) {
+  .sq-framehead > .sq-dr-tabs button { padding-inline: .45rem; }
+  .sq-framehead:has(> .sq-dr-tabs) > .sq-crumbs { visibility: hidden; }
+}
+/* the list's own switch stays in reach while a long practice list scrolls under it; a swapped list starts at its top */
+.sq-wb-list > .sq-dr-tabs { justify-self: start; position: sticky; top: 0; z-index: 1; }
+.sq-wb-list[data-list] { overflow-anchor: none; }
+.sq-dr-item { grid-template-columns: minmax(0, 1fr) auto auto; }
+.sq-dr-item > .sq-jp-pct[data-tone="ok"] { color: var(--sq-ok); }
+.sq-dr-skills { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+.sq-dr-list { margin: 0; padding: 0; list-style: none; display: grid; gap: .3em; font-size: .88em; line-height: 1.4; }
+.sq-dr-list > li[data-ok="false"] { color: var(--sq-bad); }
+.sq-dr-score { display: flex; align-items: center; gap: 1em; min-width: 0; }
+.sq-dr-score > p { line-height: 1.45; }
+
+/* a wide drill card's body: its panes fit the card, and only a long pane scrolls inside itself */
+.sq-dr-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; font-size: .9375rem; }
+.sq-dr-pane { min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+
+/* the consoles: the task on top, the output well in the middle (the newest line at the bottom), the input under it */
+.sq-dr-console { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: .7rem; padding: clamp(.6rem, 2.2cqi, 1rem); }
+.sq-dr-task { flex: none; }
+.sq-dr-log { flex: 1 1 6rem; min-height: 4.5rem; }
+.sq-dr-log > span { display: block; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sq-dr-input { flex: none; display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .35rem .5rem; background: var(--sq-term-bg); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); }
+.sq-dr-input > label { flex: none; font-family: var(--sq-font-mono); color: var(--sq-term-prompt); letter-spacing: 0; text-transform: none; }
+.sq-dr-input > input { flex: 1 1 auto; min-width: 0; padding: .3rem 0; font: 500 .9rem/1.3 var(--sq-font-mono); color: var(--sq-text); background: none; border: 0; outline: 0; }
+.sq-dr-input:focus-within { border-color: var(--sq-accent); box-shadow: 0 0 0 1px var(--sq-accent); }
+.sq-dr-input > .sq-btn { flex: none; min-height: 2rem; }
+@container sq-card (max-width: 27rem) { .sq-dr-input > label { display: none; } }
+.sq-dr-sqlin { flex: none; display: grid; gap: .4rem; }
+.sq-dr-sqlin > textarea {
+  width: 100%; min-height: 4.2rem; resize: vertical; padding: .55em .7em; font: 500 .88rem/1.45 var(--sq-font-mono); color: var(--sq-text);
+  background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-m); box-shadow: inset 0 1px 3px var(--sq-lo);
+}
+.sq-dr-sqlin > textarea:focus { outline: 0; border-color: var(--sq-accent); box-shadow: 0 0 0 1px var(--sq-accent); }
+.sq-dr-row { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: space-between; }
+.sq-dr-out { flex: 1 1 6rem; display: flex; flex-direction: column; gap: .55rem; padding: .6rem .7rem; background: var(--sq-well); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: inset 0 1px 3px var(--sq-lo); }
+.sq-dr-out > * { flex: none; }
+.sq-dr-out .sq-verdict { font-size: .9em; overflow-wrap: anywhere; }
+.sq-dr-table { max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.sq-dr-table table { border-collapse: collapse; font: 500 .8rem/1.35 var(--sq-font-mono); }
+.sq-dr-table caption { text-align: left; padding-bottom: .3em; }
+.sq-dr-table th, .sq-dr-table td { padding: .28em .7em .28em 0; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--sq-border); }
+.sq-dr-table th { color: var(--sq-text-muted); font-weight: 700; }
+.sq-dr-table td[data-null] { color: var(--sq-text-muted); font-style: italic; }
+
+/* interview reps */
+.sq-dr-iv { display: grid; grid-template-rows: auto 1fr; gap: .9em; min-width: 0; min-height: 0; }
+.sq-dr-iv[data-face="back"] { grid-template-rows: auto auto auto auto; align-content: start; }
+.sq-dr-iv .sq-ls-recall { min-height: 6rem; }
+.sq-dr-model { white-space: pre-line; line-height: 1.5; }
+.sq-dr-checks { margin: 0; padding: .5em .7em; display: grid; gap: .3em; font-size: .88em; border: 1px dashed var(--sq-border-strong); border-radius: var(--sq-radius-m); }
+.sq-dr-checks label { display: flex; align-items: baseline; gap: .5em; cursor: pointer; }
+.sq-dr-checks input { accent-color: var(--sq-accent); }
+
+/* an exam's every-answer list */
+.sq-dr-review { margin: 0; padding: 0; list-style: none; display: grid; gap: .45rem; }
+.sq-dr-review > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .6em; align-items: start; padding: .5em .6em; font-size: .86em; line-height: 1.4; background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); }
+.sq-dr-review > li > div { display: grid; gap: .15em; min-width: 0; overflow-wrap: anywhere; }
+.sq-dr-review > li > div > span { color: var(--sq-text-muted); }
+.sq-dr-review > li[data-ok="true"] .sq-mark { color: var(--sq-inset); background: var(--sq-ok); border-color: var(--sq-ok); }
+.sq-dr-review > li[data-ok="false"] .sq-mark { color: var(--sq-inset); background: var(--sq-bad); border-color: var(--sq-bad); }
+
+/* a PBQ: the situation and the task side by side on a wide card, one above the other on a narrow one */
+.sq-dr-pbq { flex: 1 1 auto; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+.sq-dr-pbq > .sq-dr-pane { display: flex; flex-direction: column; gap: .7rem; padding: clamp(.6rem, 2.2cqi, 1rem); }
+.sq-dr-pbq > .sq-dr-pane + .sq-dr-pane { border-left: 1px solid var(--sq-border); }
+.sq-dr-pbq > .sq-dr-pane > * { flex: none; }
+.sq-dr-pbq[data-done] { display: flex; flex-direction: column; gap: .8rem; padding: clamp(.8rem, 3cqi, 1.5rem); }
+@container sq-card (max-width: 46rem) {
+  .sq-dr-pbq:not([data-done]) { grid-template: auto auto / minmax(0, 1fr); overflow-y: auto; scrollbar-width: thin; }
+  .sq-dr-pbq > .sq-dr-pane { overflow: visible; }
+  .sq-dr-pbq > .sq-dr-pane + .sq-dr-pane { border-left: 0; border-top: 1px solid var(--sq-border); }
+}
+.sq-dr-situation { font-size: .9em; line-height: 1.5; overflow-wrap: anywhere; }
+.sq-dr-situation table { border-collapse: collapse; font: 500 .82em/1.35 var(--sq-font-mono); display: block; max-width: 100%; overflow-x: auto; }
+.sq-dr-situation :is(th, td) { padding: .25em .6em .25em 0; text-align: left; border-bottom: 1px solid var(--sq-border); }
+.sq-dr-situation pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sq-dr-fields, .sq-dr-rule { display: grid; gap: .45rem; }
+.sq-dr-rule { margin: 0; padding: .5em .7em .65em; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); }
+.sq-dr-fields > label, .sq-dr-rule > label { display: grid; gap: .25em; min-width: 0; font-size: .86em; }
+.sq-dr-fields > label > span, .sq-dr-rule > label > span { color: var(--sq-text-muted); }
+.sq-dr-pbq :is(select, input) {
+  width: 100%; min-width: 0; min-height: 2.2rem; padding: .3em .5em; font: inherit; color: var(--sq-text);
+  background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s);
+}
+.sq-dr-pbq :is(select, input):focus { outline: 0; border-color: var(--sq-accent); box-shadow: 0 0 0 1px var(--sq-accent); }
 
 /* ---------- the sky behind the glass looks: soft orbs and one dim world, low in a corner ---------- */
 .sq-sky { display: var(--sq-sky-display); position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }

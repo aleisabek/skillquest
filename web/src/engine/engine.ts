@@ -4,10 +4,35 @@
 
    Do not call the engine before state/store.ts has loaded the saved progress into it. Views get that for free by
    importing from state/ (store.ts and record.ts), which import this file. */
-import { legacy, type CardRecord, type JournalEntry, type LegacyCert, type LegacyEngine, type LegacyLab, type LegacyQuiz, type LevelStats, type Progress, type TodaySteps } from '../legacy/loadLegacy';
+import {
+  legacy, type CardRecord, type Cell, type ExamItem, type GenQuiz, type IvQuestion, type JournalEntry, type LegacyCert, type LegacyEngine, type LegacyLab,
+  type LegacyQuiz, type LegacySkill, type LevelStats, type PbqField, type PbqTask, type Progress, type Scenario, type SqlResult, type SqlTask,
+  type TermTask, type TodaySteps,
+} from '../legacy/loadLegacy';
 
-export type { CardRecord, JournalEntry, LegacyCert, LegacyLab, LevelStats, Progress, TodaySteps };
+export type {
+  CardRecord, Cell, ExamItem, GenQuiz, IvQuestion, JournalEntry, LegacyCert, LegacyLab, LegacyQuiz, LegacySkill, LevelStats, PbqField, PbqTask, Progress,
+  Scenario, SqlResult, SqlTask, TermTask, TodaySteps,
+};
 export const CERTS: readonly LegacyCert[] = legacy.CERTS;
+/* the practice content (Drills): fixed console tasks, generator lists (each entry names its skill and level), the
+   interview bank, the tickets, the help-desk database, the PBQ builders */
+export const TERM: readonly TermTask[] = legacy.TERM;
+export const SQLT: readonly SqlTask[] = legacy.SQLT;
+export const TGEN: readonly { sk: string; lv: number }[] = legacy.TGEN;
+export const SGEN: readonly { sk: string; lv: number }[] = legacy.SGEN;
+export const IV: readonly IvQuestion[] = legacy.IV;
+export const SCEN: readonly Scenario[] = legacy.SCEN;
+export const DB = legacy.DB;
+export const PBQ_BUILDERS = legacy.PBQ_BUILDERS;
+export const PBQ_STATION = legacy.PBQ_STATION;
+
+/** A record in the saved progress that the typed `Progress` leaves open (term, sql, iv, notes, tickets, gen, exams):
+    made if missing, as the engine's DEFAULT has it. */
+export function bag<T>(key: string, empty: () => T): T {
+  const S = engine.getState() as Record<string, unknown>;
+  return (S[key] ??= empty()) as T;
+}
 export const engine: LegacyEngine = legacy.engine;
 export const BOX_DAYS: readonly number[] = legacy.BOX_DAYS;
 export const quizRow = (i: number): LegacyQuiz | undefined => legacy.QUIZ[i];
