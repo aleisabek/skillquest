@@ -321,3 +321,11 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
 - **Chose:** the checker picks the next lab not yet marked done (and skips the code steps when every lab is done),
   instead of weakening any assertion. The app was right; the test was wrong.
 - **Files:** `web/scripts/check-layout.mjs`. **Revert:** restore the one-line `LABS[bench++ % LABS.length]` pick.
+
+## V3-14. One 1366 run came up short (Wave 3)
+- **What came up:** the first Wave 3 run at 1366 reported "the recall page was never shown" and "no mistake retry was
+  answered". The same run verified only 2 of 14 labs, so the walk itself ran short (a slow browser), not the layout.
+  No app code changed between it and the clean 1366 run before it.
+- **Chose:** reran 1366 alone; it passed with 14/14 labs and the retry recorded. One failure, so the 3-attempt guard
+  was not reached; nothing was weakened in the checker.
+- **Files:** none.

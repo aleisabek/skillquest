@@ -25,9 +25,9 @@ every section. Decisions: `AUTONOMOUS_DECISIONS.md` (section "V3 polish").
 - [x] Checkpoint commit 2 (shared with Wave 1, V3-12)
 
 ## Wave 3: verification, docs, offline bundle
-- [ ] Root `npm test`
-- [ ] check:layout, all 5 sizes one at a time
-- [ ] Final `web` build (`web/dist/index.html`)
-- [ ] Spec + decisions updated, commit 3
+- [x] Root `npm test`: All checks passed
+- [x] check:layout, all 5 sizes one at a time: 360, 390, 768, 1280 clean; 1366 clean on its rerun (V3-14)
+- [x] Final `web` build (`web/dist/index.html`, 1.83 MB, 650 kB gzip)
+- [x] Spec (section 13c) + decisions (V3-1 to V3-14) updated, commit 3
 
-Next step: Wave 3 (tests, five layout sizes, final build).
+ALL_V3_WAVES_COMPLETE
