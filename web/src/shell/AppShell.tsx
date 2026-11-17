@@ -2,6 +2,9 @@ import { useEffect, useRef, type ReactNode, type SVGProps } from 'react';
 import { useGlide } from '../motion/hooks';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
 
+/** a number as two digits (01, 02, ...): step and task counters across the screens */
+export const pad = (n: number) => String(n).padStart(2, '0');
+
 /* ---------- icons: one 24px stroke set, colored by the text color ---------- */
 export const Icon = ({ d, ...p }: { d: string } & SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}><path d={d} /></svg>
@@ -46,6 +49,21 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
   /* One active marker for the whole nav. It glides from the screen you were on to the one you chose. */
   const navlist = useRef<HTMLDivElement>(null);
   const pill = useGlide<HTMLSpanElement>(navlist, '[aria-current="page"]', screen);
+  /* When the nav row is wider than its strip (narrow screens, larger text), say which way there is more to scroll, so
+     the cut tab reads as "more this way" instead of "clipped". The CSS fades that edge. */
+  useEffect(() => {
+    const el = navlist.current; if (!el) return;
+    const mark = () => {
+      const max = el.scrollWidth - el.clientWidth, x = Math.abs(el.scrollLeft);
+      const more = max <= 1 ? '' : x <= 1 ? 'end' : x >= max - 1 ? 'start' : 'both';
+      if (more) el.dataset.more = more; else delete el.dataset.more;
+    };
+    mark();
+    el.addEventListener('scroll', mark, { passive: true });
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(mark);
+    ro?.observe(el);
+    return () => { el.removeEventListener('scroll', mark); ro?.disconnect(); };
+  }, []);
   useEffect(() => {
     if (!navOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onNavOpen(false); };

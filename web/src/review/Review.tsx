@@ -7,12 +7,11 @@
    segments next to the badge and the count, and a clipped header is a layout failure. */
 import { useRef } from 'react';
 import { useGlide } from '../motion/hooks';
-import { Icon, SCREENS } from '../shell/AppShell';
+import { Icon, pad, SCREENS } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
 import { FILTERS, type Counts, type Review, type Row } from './journal';
 
 const ICON = SCREENS.find(s => s.id === 'review')?.d ?? '';
-const pad = (n: number) => String(n).padStart(2, '0');
 const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
 const SAYS: Record<Row['progress'], string> = { open: 'Open mistake.', due: 'Due now.', done: 'Cleared.' };
 const EMPTY: Record<Review['filter'], string> = {

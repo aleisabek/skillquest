@@ -14,14 +14,13 @@ import type { Lesson } from '../data/model';
 import { engine } from '../engine/engine';
 import { useEnter } from '../motion/hooks';
 import { FlowLink } from '../motion/primitives';
-import { Icon, SCREENS } from '../shell/AppShell';
+import { Icon, pad, SCREENS } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
 import { useTheme } from '../theme/ThemeProvider';
 import { PAGE_TITLE, SCENE_REPLY, type Guide, type PageKind } from './lessons';
 import { SceneCaption, ScenePicture } from './Scene';
 
 const ICON = SCREENS.find(s => s.id === 'guide')?.d ?? '';
-const pad = (n: number) => String(n).padStart(2, '0');
 const levelsOf = (l: Lesson) => (l.levels.length ? l.levels.map(n => 'L' + n).join('/') : 'L1');
 
 /* ---------- the list ---------- */

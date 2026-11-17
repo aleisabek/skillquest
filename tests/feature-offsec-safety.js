@@ -4,7 +4,7 @@
 const js = require('fs').readFileSync(__dirname + '/.tmp/script.js', 'utf8');
 const line = name => { const i = js.indexOf('function ' + name + '('); return js.slice(i, js.indexOf('\n', i)); };
 const grab = name => { const i = js.indexOf('function ' + name + '('); return js.slice(i, js.indexOf('\n}', i) + 2); };
-eval(js.split('/* ===================== STATE')[0] + ';' + line('shuffle') + ';' + line('esc') + ';' + grab('tableHTML') + ';global.T={LESSONS,CARDS,QUIZ,SCEN,GEN,TRACKS,PRACTICE,STAGES,OWASP_CASES,OWASP_ALL,TACTICS,TACTIC_ALL,SCOPE_ACTS,ENGAGE,INJ_FIX,PW_DEF,REPORT_PARTS}');
+eval(js.split('/* ===================== STATE')[0] + ';' + line('shuffle') + ';' + line('esc') + ';' + grab('tableHTML') + ';global.T={LESSONS,CARDS,QUIZ,SCEN,GEN,TRACKS,PRACTICE,STAGES,OWASP_CASES,OWASP_ALL,TACTICS,TACTIC_ALL,SCOPE_ACTS,ENGAGE,INJ_FIX,PW_DEF,REPORT_PARTS,PBQ_BUILDERS}');
 let bad = 0; const fail = (...a) => { bad++; if (bad < 20) console.log('FAIL', ...a); };
 const BANNED = [
   // payload strings
@@ -29,6 +29,7 @@ T.CARDS.filter(c => c[0] === 'offsec').forEach(c => { pieces++; scan('card ' + c
 T.QUIZ.filter(q => q[0] === 'offsec').forEach(q => { pieces++; scan('quiz ' + q[2].slice(0, 40), JSON.stringify(q)); });
 T.SCEN.filter(s => s.id === 'scope').forEach(s => { pieces++; scan('ticket ' + s.id, JSON.stringify(s)); });
 for (const lv of [1, 2]) (T.GEN.offsec[lv] || []).forEach(g => { for (let k = 0; k < 300; k++) { const r = g(); if (r) { pieces++; scan('generated ' + g.sk, JSON.stringify(r.d)); } } });
+T.PBQ_BUILDERS.forEach(b => { for (let k = 0; k < 50; k++) { const t = b(); if (/^quiz:offsec:/.test(t.skill)) { pieces++; scan('pbq ' + b.name, JSON.stringify(t)); } } });
 /* the scanner itself must catch what it is meant to catch */
 for (const p of ["' OR '1'='1", 'UNION SELECT', '<script>', 'nmap -sV', 'run the following command', 'Step 1: exploit']) if (!hits(p).length) fail('scanner misses', p);
 /* the track's text outside lessons too: its blurb, Skills map stage, job goal and free resources */

@@ -35,8 +35,9 @@ function recordSkill(id, correct, sure){
   const m = S.mastery[id] = S.mastery[id] || {s:0, n:0, right:0, last:null};
   m.s = correct ? cur + (100-cur)*(sure ? 0.3 : 0.12) : cur*0.65;
   m.n++; if(correct) m.right++; m.last = dayStr();
-  /* rd: how many different days this skill was answered right (Strong needs QUIZ_DAYS of them) */
-  if(correct && m.lr !== dayStr()){ m.rd = (m.rd || 0) + 1; m.lr = dayStr(); }
+  /* rd: how many different days this skill was answered right and sure (Strong needs QUIZ_DAYS of them). A lucky
+     guess still nudges the score, but it is not proof that the skill held up on that day. */
+  if(correct && sure && m.lr !== dayStr()){ m.rd = (m.rd || 0) + 1; m.lr = dayStr(); }
   /* misses per skill per day: 2+ in a day brings its lesson back in the daily plan (see lessonNeeded) */
   if(!correct){ S.slip = S.slip || {}; const sl = S.slip[id]; S.slip[id] = sl && sl.day === dayStr() ? {day:sl.day, n:sl.n+1} : {day:dayStr(), n:1}; }
   save();

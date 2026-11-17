@@ -6,11 +6,10 @@
 import { useRef, type ReactNode } from 'react';
 import { useGlide } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
-import { Icon, SCREENS } from '../shell/AppShell';
+import { Icon, pad, SCREENS } from '../shell/AppShell';
 import type { Goal, GoalItem, JobPrep } from './goals';
 
 const ICON = SCREENS.find(s => s.id === 'jobprep')?.d ?? '';
-const pad = (n: number) => String(n).padStart(2, '0');
 const countdown = (n: number | null) => (n === null ? 'No exam date set (Today screen)' : n > 0 ? `${n} days to go` : n === 0 ? 'Exam day' : 'Date passed');
 const itemSeg = (it: GoalItem, solid: number) => (!it.open ? 'todo' : it.retained >= solid ? 'right' : it.retained > 0 ? 'assisted' : 'todo');
 

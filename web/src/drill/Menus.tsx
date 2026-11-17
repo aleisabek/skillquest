@@ -3,10 +3,9 @@
 import { useRef, type ReactNode } from 'react';
 import { useGlide } from '../motion/hooks';
 import { CERTS, SCEN, SGEN, TGEN } from '../engine/engine';
-import { Icon } from '../shell/AppShell';
+import { Icon, pad } from '../shell/AppShell';
 import { examHistory, ivCategories, PBQ_ROUND, solvedCount, ticketBest, type Drills } from './drills';
 
-const pad = (n: number) => String(n).padStart(2, '0');
 export type HandsTab = 'labs' | 'term' | 'sql';
 
 /** the switch in the Hands-on card's header: the labs bench, or one of the two consoles */

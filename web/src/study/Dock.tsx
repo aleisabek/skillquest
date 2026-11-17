@@ -1,6 +1,5 @@
+import { pad } from '../shell/AppShell';
 import type { Session } from './useSession';
-
-const pad = (n: number) => String(n).padStart(2, '0');
 
 /** The session as a progress bar: a count, then one segment per item. A segment's shape carries its state as well as its color (see .sq-segs in shell.css). */
 function Progress({ session }: { session: Session }) {

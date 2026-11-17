@@ -146,3 +146,39 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
   (4 steps minus the current one left only 2 wrong options, and `mcq` needs 3). It now offers the step you just did as
   the third wrong option.
 - **Files:** `src/generators.js`, `tests/feature-why-wrong.js`. Revert: lower FLOOR; the reasons are the last argument of each `mcq(...)`.
+
+## V2-6. Wrong-option reasons for every fixed question
+- **Chose:** all 117 remaining fixed QUIZ questions (linux, net, support, qa, code, sql, cloud, offsec) got a reason
+  per wrong option, written in the same lowercase style as the Security+ ones ("that would be 744: ..."). Question
+  text is unchanged, so saved progress (keyed by track + question text) is untouched. `COMPLETE` in
+  `tests/feature-why-wrong.js` now lists every track, so a new fixed question without reasons fails the suite.
+- **Files:** `src/content.js` (7th element of each QUIZ entry), `tests/feature-why-wrong.js`. Revert: drop the 7th
+  element; shorten `COMPLETE`.
+
+## V2-7. "First moves" ordering PBQs: Cloud, SOC triage, Red Team
+- **Chose:** three new `pbqOrder` tasks next to `irOrder`: `cloudOrder` (leaked access key: contain, investigate, undo,
+  clean the source, prevent; SY0-801 4.7, 4.5; counts toward cloud "Leaked key response"), `socOrder` (Tier 1 alert
+  triage; 4.4, 4.8; sec "Monitoring & alerting"), `engageOrder` (authorized engagement phases, process only, no
+  techniques; 5.5; offsec "Scoping & authorization"). Objective numbers come from the SY0-801 list already in
+  `src/exam.js`. Each has random scenario details. The offsec safety test now also scans PBQs that count toward an
+  offsec skill.
+- **Files:** `src/pbq.js`, `tests/feature-offsec-safety.js`. Revert: remove the three builders and their PBQ_STATION rows.
+
+## V2-8. A guess is not a proven day
+- **Chose:** `recordSkill` adds a "right day" (`rd`, which Strong needs two of) only for a right answer marked sure.
+  Guessed, hinted or flagged right answers still raise the score a little, as before. Callers that have no
+  sure/guess step (PBQ, acronyms, labs) already pass `true`. Test 8 in `tests/feature-twoday.js`.
+- **Files:** `src/learning.js:39`, `tests/feature-twoday.js`. Revert: drop `&& sure` from the `rd` condition.
+
+## V2-9. Same-objective interleaving
+- **Chose:** `mixOlder` prefers an older skill in the same SY0-801 domain as a plan skill when both carry domain tags,
+  and otherwise keeps the same-track rule. 12 of 37 sec skills have no SY0-801 tags on their generators; I did not
+  invent tags for them, because the tags also drive the exam's domain drills (`src/exam.js:91`). Those skills keep
+  the old behavior. New `tests/feature-mix-domain.js`.
+- **Files:** `src/mix.js`, `tests/feature-mix-domain.js`. Revert: restore `same = sameT[0]`.
+
+## V2-10. Roadmap quick wins in web/
+- **Chose:** one exported `pad()` in `shell/AppShell.tsx`, imported by the eight screens that each had a copy; and an
+  edge fade on the Classic nav strip, shown only on the side where there is more to scroll (`data-more` set by
+  AppShell, a CSS mask so it fits every look).
+- **Files:** `web/src/shell/AppShell.tsx`, `web/src/styles/shell.css`, the eight screen files. Revert: per file.

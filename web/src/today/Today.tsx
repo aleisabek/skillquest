@@ -8,13 +8,12 @@
    edge, and the dock's main button is Next up. */
 import { useLayoutEffect, useRef } from 'react';
 import { Dial } from '../motion/primitives';
-import { Icon, SCREENS } from '../shell/AppShell';
+import { Icon, pad, SCREENS } from '../shell/AppShell';
 import { setExamDate } from '../state/record';
 import { useTheme } from '../theme/ThemeProvider';
 import type { DayCell, FocusStop, LoopStep, StepState, Today } from './loop';
 
 const ICON = SCREENS.find(s => s.id === 'today')?.d ?? '';
-const pad = (n: number) => String(n).padStart(2, '0');
 const STEP_MARK: Record<StepState, string> = { done: '✓', todo: '○' };
 const STEP_SAYS: Record<StepState, string> = { done: 'Done.', todo: 'To do.' };
 

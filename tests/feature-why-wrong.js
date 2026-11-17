@@ -21,7 +21,7 @@ const txt = h => String(h).replace(/<[^>]+>/g, '').trim();
 /* the number of generators that give a reason for every wrong option they show: raise it as more are added, never lower it */
 const FLOOR = 132;
 /* tracks whose fixed QUIZ questions must all have reasons */
-const COMPLETE = ['sec'];
+const COMPLETE = ['sec', 'linux', 'net', 'support', 'qa', 'code', 'sql', 'cloud', 'offsec'];
 
 const shape = (where, opts, right, why) => {
   if (!Array.isArray(why)) return fail(where, 'reasons must be an array');

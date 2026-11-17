@@ -14,10 +14,10 @@ after every item. Decisions: `AUTONOMOUS_DECISIONS.md` (section "V2 upgrade").
 - [x] Checkpoint commit 1 (`50a3c83`)
 
 ## Wave 2: src/ content and engine
-- [ ] Wrong-option explanations: fixed questions and generators (generators: 132/132 done, FLOOR raised to 132; fixed questions: 22/139)
-- [ ] "First moves" ordering PBQs: Cloud, SOC triage, Red Team
-- [ ] Lucky-guess promotion fix (`src/learning.js`) + tests
-- [ ] Remaining quick wins from the roadmap
+- [x] Wrong-option explanations: generators 132/132 (FLOOR 132), fixed questions 139/139 (every track in COMPLETE)
+- [x] "First moves" ordering PBQs: Cloud (`cloudOrder`), SOC triage (`socOrder`), Red Team (`engageOrder`)
+- [x] Lucky-guess promotion fix (`src/learning.js`: only sure answers add a right day) + test 8 in feature-twoday
+- [x] Remaining quick wins: same-domain interleaving (`mix.js`), shared `pad()`, Classic nav edge fade
 - [ ] Checkpoint commit 2
 
 ## Wave 3: structural layout and motion
@@ -35,4 +35,4 @@ after every item. Decisions: `AUTONOMOUS_DECISIONS.md` (section "V2 upgrade").
 - [ ] docs + completion marker, commit 4
 
 ## Next action
-Wave 2: wrong-option reasons for the fixed QUIZ questions in src/content.js (q[6]), track by track.
+Wave 3: 50/50 split for artifact-heavy items at >= 1024px.

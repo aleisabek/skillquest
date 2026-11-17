@@ -7,12 +7,11 @@
    Every string that comes from a lab script or from the keyboard is a React text child, never HTML (spec rule 6). */
 import { useEffect, useRef, type ReactNode } from 'react';
 import { TermLines, VerifyBadge } from '../motion/primitives';
-import { Icon, SCREENS } from '../shell/AppShell';
+import { Icon, pad, SCREENS } from '../shell/AppShell';
 import { LAB_INSTALL, type Lab, type Labs, type TermLine } from './labs';
 
 const ICON = SCREENS.find(s => s.id === 'handson')?.d ?? '';
 const CODE_ID = 'sq-labcode';
-const pad = (n: number) => String(n).padStart(2, '0');
 
 /* ---------- the list ---------- */
 type RowState = 'new' | 'started' | 'done';

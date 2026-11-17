@@ -22,15 +22,25 @@ function mixOrder(entries, rand){
   }
   return out;
 }
+/* The SY0-801 domains (1 to 5) a skill's generators are tagged with; empty when none are tagged. */
+function skillDomains(s){
+  if(!s || s.kind !== 'quiz') return [];
+  const out = new Set(); genFor(s.tid, 0, s.sk).forEach(f=>((f.obj || {})['SY0-801'] || []).forEach(o=>out.add(o.split('.')[0])));
+  return [...out];
+}
 /* Older skills to mix in: started on an earlier day, not in today's plan, in an open track. Prefer ones not practiced
-   for 2+ days (a little forgotten is when recall does the most), one from the same track as a plan skill (lookalikes
-   you have to tell apart), then the weakest. */
+   for 2+ days (a little forgotten is when recall does the most), one close to a plan skill (lookalikes you have to tell
+   apart), then the weakest. "Close" means the same SY0-801 domain when both skills are tagged with one (the sec track
+   spans all five domains), and otherwise the same track. */
 function mixOlder(planIds, n){
   const M = S.mastery || {}, today = dayStr(), tie = s=>hashStr(s.id + today);
-  const planT = planIds.map(id=>(skillById(id) || {}).tid);
+  const plan = planIds.map(id=>skillById(id)).filter(Boolean), planT = plan.map(s=>s.tid);
+  const planD = new Set(plan.flatMap(skillDomains));
   const pool = pathSkills().filter(s=>!planIds.includes(s.id) && trackOpen(s.tid) && M[s.id] && M[s.id].last && M[s.id].last !== today);
   const rank = (a, b)=>(daysSince(M[b.id].last) >= 2) - (daysSince(M[a.id].last) >= 2) || skillScore(a.id) - skillScore(b.id) || tie(a) - tie(b);
-  const out = [], same = pool.filter(s=>planT.includes(s.tid)).sort(rank)[0];
+  const sameT = pool.filter(s=>planT.includes(s.tid)).sort(rank);
+  const sameD = planD.size ? sameT.filter(s=>skillDomains(s).some(d=>planD.has(d))) : [];
+  const out = [], same = sameD[0] || sameT[0];
   if(same && n > 0) out.push(same);
   for(const s of pool.slice().sort(rank)) if(out.length < n && !out.includes(s)) out.push(s);
   return out;

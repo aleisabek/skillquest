@@ -89,5 +89,16 @@ fresh({ mastery: { [sid]: { s: 95, n: 10, right: 10, last: '2026-11-03' } } });
 if (T.S.mastery[sid].rd !== 1) fail('older skill records should count as one day');
 if (T.isStrong(sid)) fail('an older record needs one more day to be Strong');
 
+/* 8. a guess is not a proven day: right-but-guessed answers on a second day leave the skill at "Strong once" */
+fresh();
+for (let k = 0; k < 8; k++) T.recordSkill(sid, true, true);
+T.today = '2026-11-04'; for (let k = 0; k < 3; k++) T.recordSkill(sid, true, false);
+if ((T.S.mastery[sid].rd || 0) !== 1) fail('guessed right answers should not add a right day, rd =', T.S.mastery[sid].rd);
+if (T.isStrong(sid)) fail('a second day of only guesses should not make the skill Strong');
+T.recordSkill(sid, true, true);
+if (!T.isStrong(sid)) fail('one sure right answer on the second day should make it Strong', JSON.stringify(T.S.mastery[sid]));
+fresh(); T.recordSkill(sid, true, undefined);
+if ((T.S.mastery[sid].rd || 0) !== 0) fail('an answer with no sure/guess signal should not count as a proven day');
+
 console.log('two-day rule checks | problems', bad);
 process.exitCode = bad ? 1 : 0;

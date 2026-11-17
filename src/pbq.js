@@ -141,6 +141,48 @@ const PBQ_BUILDERS = [
       '<p>Your team needs to update the company firewall\'s firmware to fix a security flaw. Every connection in the company goes through that firewall, so a bad update could take everyone offline.</p>',
       'Number the steps in the order this change goes through, 1 = first.', STEPS);
   },
+  /* 9. Order: first moves on a leaked cloud access key (contain, investigate, clean up, prevent) */
+  function cloudOrder(){
+    const where = pick([['a public GitHub repository', 'the repository'], ['a public pastebin post', 'the post'], ['a mobile app\'s published code', 'the app build']]);
+    const svc = pick(['a backup script', 'the billing service', 'a deployment pipeline']);
+    const STEPS = [['Deactivate the exposed key and give '+svc+' a new one', 'contain first: the key keeps working, for anyone who copied it, until it is turned off'],
+      ['Search the audit log (CloudTrail) for every call the key made since it leaked', 'once it is contained, find out what the key was used for'],
+      ['Remove anything the key created or changed, such as new users or servers', 'undo what an attacker may have left behind, like a new access key or user they could come back with'],
+      ['Delete the key from '+where[1]+' and its history', 'clean up the source; done earlier, it would not stop anyone who already copied the key'],
+      ['Turn on secret scanning so keys are caught before they are published', 'prevent a repeat: catch secrets automatically before they leave the developer\'s machine']];
+    return pbqOrder('Leaked key first moves', ['4.7', '4.5'], 'quiz:cloud:Leaked key response',
+      'The first moves when a cloud access key leaks: contain it, investigate, clean up, then prevent. Teams that clean the code first leave a working key in attackers\' hands.',
+      '<p>A developer\'s AWS access key for '+svc+' was found in '+where[0]+'. It had been public for about '+pick(['20 minutes', 'three hours', 'two days'])+'. Keys published like this are often picked up by automated scanners within minutes.</p>',
+      'Number the five steps in the order you take them, 1 = first.', STEPS);
+  },
+  /* 10. Order: SOC triage of one alert */
+  function socOrder(){
+    const a = pick([['an impossible-travel sign-in: '+pick(['m.patel', 'j.chen', 's.okafor'])+' signed in from two countries 20 minutes apart', 'the user\'s sign-in history and MFA records'],
+      ['malware detected by the EDR tool on a finance laptop', 'the laptop\'s process and network events'],
+      ['a burst of failed sign-ins followed by one success on a VPN account', 'the account\'s sign-ins and the source addresses']]);
+    const STEPS = [['Acknowledge the alert and note its severity and the asset or account involved', 'claim it so no one else works it twice, and see how much is at stake'],
+      ['Gather context from the SIEM: '+a[1], 'one alert alone rarely proves anything; related events show what really happened'],
+      ['Decide: true positive or false positive', 'only decide once you have the context, not from the alert title'],
+      ['If it is real, escalate to incident response with your notes and start the playbook\'s containment', 'hand over what you found so the next person does not start from zero, and limit the damage fast'],
+      ['Record the outcome and tune the rule if it was noise', 'documentation feeds metrics and lessons learned; tuning keeps the queue from filling with false alarms']];
+    return pbqOrder('SOC triage order', ['4.4', '4.8'], 'quiz:sec:Monitoring & alerting',
+      'Alert triage in a security operations center (SOC): the order an analyst works one alert, so real attacks get escalated fast and false alarms get closed with a reason.',
+      '<p>You are the Tier 1 analyst on shift. The SIEM raises an alert: '+a[0]+'.</p>',
+      'Number the five triage steps in the order you take them, 1 = first.', STEPS);
+  },
+  /* 11. Order: the phases of an authorized engagement (process only, no techniques) */
+  function engageOrder(){
+    const client = pick(['a regional bank', 'a hospital group', 'an online retailer']);
+    const STEPS = [['Get written authorization and agree the scope and rules of engagement', 'nothing starts without signed permission from the system owner and an exact list of targets'],
+      ['Gather public information without touching the client\'s systems', 'passive research comes first: it shows the attack surface without any risk to live systems'],
+      ['Confirm each target is in the agreed scope before any active testing', 'addresses change hands; a target outside scope is not yours to test'],
+      ['Test within the rules, keep evidence, and stop and call the client if something breaks', 'careful testing protects the client; evidence makes each finding provable'],
+      ['Report the findings with business impact and fixes, then retest once they are fixed', 'the report is the product, and the retest proves the fixes worked']];
+    return pbqOrder('Engagement order', ['5.5'], 'quiz:offsec:Scoping & authorization',
+      'The phases of an authorized penetration test or red team engagement: permission and scope first, careful testing in the middle, and a report that gets things fixed at the end.',
+      '<p>Your team has been hired to run a penetration test for '+client+'. The contract is still being drafted.</p>',
+      'Number the five phases in the order they happen, 1 = first.', STEPS);
+  },
   /* 8. Risk calculation: SLE, ALE */
   function risk(){
     const av = rnd(4,40)*5000, ef = pick([10,20,25,40,50,75]), aro = pick([0.25,0.5,1,2,4]);
@@ -171,7 +213,9 @@ function pbqOrder(title, obj, skill, goal, html, task, STEPS){
 const PBQ_STATION = {'Firewall rules':['Shields', '🛡', 'firewall rules'], 'Read the log':['Sensor feed', '📡', 'log reading'],
   'Place each system':['Hull sections', '🧱', 'network zones'], 'Match controls to attacks':['Defense grid', '🔰', 'security controls'],
   'Protect the data':['Cargo vault', '🔐', 'data protection'], 'Incident response order':['Damage control', '🧯', 'incident response'],
-  'Change management order':['Flight plan', '🧭', 'change management'], 'Calculate the risk':['Navigation computer', '🧮', 'risk calculation']};
+  'Change management order':['Flight plan', '🧭', 'change management'], 'Calculate the risk':['Navigation computer', '🧮', 'risk calculation'],
+  'Leaked key first moves':['Airlock codes', '🔑', 'leaked key response'], 'SOC triage order':['Alarm console', '🚨', 'alert triage'],
+  'Engagement order':['Drill schedule', '🎯', 'engagement phases']};
 const pbqSys = t=>PBQ_STATION[t.title] || ['Station system', '🛰', t.title.toLowerCase()];
 const pbqAlert = on=>document.documentElement.classList.toggle('redalert', on);
 let PBQ = null;   /* {list, i, res:[fraction]} */
@@ -180,7 +224,7 @@ function vPbq(){
   current = 'pbq'; header(); PBQ = null; pbqAlert(false);
   view.innerHTML = '<h1>Performance-based practice</h1><p class="sub">Hands-on tasks in the style of the first items on the Security+ exam: configure rules, read logs, place systems, put steps in order, calculate risk. These are SkillQuest\'s own tasks, not CompTIA\'s.</p>'+
     '<div class="card"><p>A round is '+PBQ_ROUND+' tasks, no timer. Each item gets partial credit. On the real exam, PBQs come first and take longer: many people flag them and come back after the multiple-choice questions.</p>'+
-    '<p class="small">Tasks: '+PBQ_BUILDERS.length+' kinds (firewall rules, log reading, network zones, controls, data protection, incident response order, change management order, risk calculation), with new details every time.</p>'+
+    '<p class="small">Tasks: '+PBQ_BUILDERS.length+' kinds (firewall rules, log reading, network zones, controls, data protection, incident response order, change management order, risk calculation, leaked key first moves, SOC triage order, engagement order), with new details every time.</p>'+
     '<p class="small">🛰 Station mode: each task is a station system that has gone down (shields = firewall rules, sensor feed = logs, and so on). Fix it to bring it back online.</p>'+
     '<div class="row"><button class="primary" id="pbqGo">Start a round</button></div></div>';
   $('#pbqGo').onclick = ()=>{ PBQ = {list:shuffle(PBQ_BUILDERS).slice(0, PBQ_ROUND).map(b=>b()), i:0, res:[]}; pbqShow(); };

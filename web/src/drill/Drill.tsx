@@ -8,13 +8,12 @@ import { fromContent, plain } from '../data/model';
 import { DB, IV, PBQ_STATION, SCEN, type Cell } from '../engine/engine';
 import { useEnter, type Enter } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
-import { Icon, SCREENS } from '../shell/AppShell';
+import { Icon, pad, SCREENS } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
 import { useFit } from '../study/fit';
 import { useTheme } from '../theme/ThemeProvider';
 import { IV_CATS, IV_SECS, type Drills, type ExamRun, type IvRun, type Outcome, type PbqRun, type Run, type SetRun, type TicketRun } from './drills';
 
-const pad = (n: number) => String(n).padStart(2, '0');
 /** pace against 60 s a question: the time the answered questions were worth, minus the time used */
 export const EXAM_PACE = 60;
 function paceText(r: ExamRun, now: number) {
