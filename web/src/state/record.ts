@@ -67,6 +67,31 @@ export function recordQuiz(item: Question, result: Result, picked: { html: strin
 }
 const plainText = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
+/* ---------- lessons (the Guide screen) ---------- */
+/**
+ * Does this visit to a lesson count as reading it?
+ *
+ * TODO(Alei): this policy is yours to tune, like creditFor() above. A lesson that counts is stamped with today's date,
+ * which ticks the LEARN step of the daily loop (a streak day needs it) and takes the lesson out of tomorrow's plan.
+ *   pagesSeen   how many of the lesson's sections were opened in this visit (they are opened in order)
+ *   pages       how many sections the lesson has
+ * As written: only a lesson opened all the way to its last section counts. The vanilla app is looser: there a lesson
+ * counts when you leave it by any of its buttons, however far you read. Looser = the loop is easier to keep going;
+ * stricter = "read" means read. A middle rule is also defensible (say, everything up to the worked example).
+ */
+export function countsAsRead(pagesSeen: number, pages: number): boolean {
+  return pagesSeen >= pages;
+}
+
+/** A lesson was read: the vanilla app's own sequence (learning.js, markRead in vLesson). */
+export function recordLesson(id: string): void {
+  const S = engine.getState(), today = engine.dayStr();
+  (S.lessons ??= {})[id] = today;
+  S.days[today] ??= {};
+  engine.afterStep();
+  save();
+}
+
 /* ---------- the session queue: what needs you comes first ---------- */
 const byLevel = (a: StudyItem, b: StudyItem) => a.level - b.level;
 /* 0 = due (seen before and due again), 1 = new, 2 = not due yet (practice only) */

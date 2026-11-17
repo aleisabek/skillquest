@@ -24,15 +24,33 @@ export interface Lab extends LegacyLab {
   credits: string[];
 }
 
-/* A bash double-quoted string -> its text. Inside double quotes a backslash only escapes \ " $ and `. */
-const unquote = (s: string) => s.replace(/\\([\\"$`])/g, '$1');
-const QUOTED = /"((?:[^"\\]|\\.)*)"/;
+/* The first bash double-quoted string on a line -> the text the lab prints.
+   Inside double quotes a backslash only escapes \ " $ and `. A command substitution, $( ... ), may hold quotes of its
+   own (as in "pid $(cat "$DIR/.pid")"), so it is read as ONE unit and shown as an ellipsis: its value only exists in
+   Ubuntu, when the lab runs. Reading up to the next quote instead cut that line off in the middle, which looked like
+   the terminal clipping it. An escaped \$( is plain text and stays as written. */
+const ESCAPABLE = '\\"$`';
+function quoted(line: string): string | undefined {
+  const start = line.indexOf('"');
+  if (start < 0) return undefined;
+  let out = '', depth = 0;
+  for (let i = start + 1; i < line.length; i++) {
+    const ch = line.charAt(i), next = line.charAt(i + 1);
+    if (depth > 0) {                                   // inside $( ... ): skipped, counting brackets to find its end
+      if (ch === '\\') i++; else if (ch === '(') depth++; else if (ch === ')') depth--;
+    } else if (ch === '\\' && next && ESCAPABLE.includes(next)) { out += next; i++; }
+    else if (ch === '$' && next === '(') { out += '…'; depth = 1; i++; }
+    else if (ch === '"') return out;
+    else out += ch;
+  }
+  return undefined;                                    // the quote never closed on this line
+}
 function parseScript(sh: string): Pick<Lab, 'goal' | 'mission' | 'hints'> {
-  const goal = unquote(new RegExp('^GOAL=' + QUOTED.source, 'm').exec(sh)?.[1] ?? '');
+  const goal = quoted(/^GOAL=(.*)$/m.exec(sh)?.[1] ?? '') ?? '';
   const hintBlock = /^HINTS=\(\n([\s\S]*?)^\)/m.exec(sh)?.[1] ?? '';
-  const hints = hintBlock.split('\n').map(l => QUOTED.exec(l)?.[1]).filter((h): h is string => h !== undefined).map(unquote);
+  const hints = hintBlock.split('\n').map(quoted).filter((h): h is string => h !== undefined);
   const missionBlock = /^lab_mission\(\) \{\n([\s\S]*?)^\}/m.exec(sh)?.[1] ?? '';
-  const mission = missionBlock.split('\n').map(l => l.trim()).filter(l => /^echo\b/.test(l)).map(l => unquote(QUOTED.exec(l)?.[1] ?? ''));
+  const mission = missionBlock.split('\n').map(l => l.trim()).filter(l => /^echo\b/.test(l)).map(l => quoted(l) ?? '');
   return { goal, mission, hints };
 }
 

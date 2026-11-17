@@ -14,7 +14,10 @@
 // The screens that are not built yet carry the motion samples; each is opened and its sample played, same rules.
 // The Hands-on screen is walked for real in every look and layout: a lab is opened, a hint is taken, a wrong completion
 // code is refused in words, and the right one goes UNVERIFIED -> VERIFYING -> VERIFIED and lands in the saved progress.
-// Every size starts from an empty save. That is this check's OWN browser profile (web/.tmp/browser-profile) and the
+// The Guide screen is walked for real too: in every look and layout lessons are opened and pressed through to the end,
+// page by page (a long section is several pages, never a scroll), one of them through its animated scene; a finished
+// lesson must land in the saved progress, a locked one must not, and a lesson read on an earlier day must ask for recall first.
+// Every size starts from an empty save (plus one lesson marked as read long ago, for that recall page). That is this check's OWN browser profile (web/.tmp/browser-profile) and the
 // React app's own keys; the vanilla app's save is never opened by anything here.
 // Any console error or uncaught exception fails the run. Skips (passing) when no browser is installed, except in CI.
 import { spawn, execFileSync } from 'node:child_process';
@@ -43,14 +46,48 @@ function findBrowser() {
 // node scripts/check-layout.mjs 360   -> only the sizes whose name contains "360" (quicker while working on one size)
 const ONLY = process.argv[2];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* How long one screen size may take before the run is called stalled and the browser is closed (minutes). A size takes
+   a few minutes; a page that stops answering would otherwise hold a headless browser, and its memory, forever. */
+const SIZE_TIMEOUT_MS = (Number(process.env.SQ_LAYOUT_SIZE_TIMEOUT_MIN) || 20) * 60000;
+/** p, or a rejection naming `what` once `ms` have passed (the timer never keeps the process alive by itself) */
+const within = (p, ms, what) => new Promise((ok, no) => {
+  const t = setTimeout(() => no(new Error(`${what}: no answer after ${Math.round(ms / 1000)}s`)), ms);
+  t.unref?.();
+  p.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); });
+});
+/* `node scripts/check-layout.mjs 360` runs one size. A number matches a size's WIDTH exactly (so 768 is the half
+   screen, not the 1366x768 laptop); WIDTHxHEIGHT runs that size even when it is not in the list (1024x768); any other
+   text matches part of a size's name. Nothing matched is a failure, never a silent pass. */
+function sizesToRun() {
+  if (!ONLY) return SIZES;
+  const custom = /^(\d{3,4})x(\d{3,4})$/.exec(ONLY);
+  if (custom) {
+    const [w, h] = [Number(custom[1]), Number(custom[2])];
+    return SIZES.filter(s => s.width === w && s.height === h).concat(SIZES.some(s => s.width === w && s.height === h) ? [] : [{ name: `extra ${w}x${h}`, width: w, height: h }]);
+  }
+  if (/^\d+$/.test(ONLY)) return SIZES.filter(s => s.width === Number(ONLY));
+  return SIZES.filter(s => s.name.includes(ONLY));
+}
 
 /* The labs and their completion codes, worked out the way ../src/labs.js says (and ../tests check):
    the first 6 hex characters of sha256("skillquest-lab:" + id), uppercased. */
 const LABS = [...fs.readFileSync(path.join(here, '..', '..', 'src', 'labs.js'), 'utf8').matchAll(/\{id:'([a-z0-9-]+)',\s*title:/g)]
   .map(m => ({ id: m[1], code: createHash('sha256').update('skillquest-lab:' + m[1]).digest('hex').slice(0, 6).toUpperCase() }));
 
+/* The lessons, read the way ../build.js loads them (one object, filled by every file in ../src/lessons), and the six
+   that have an animated scene. The Guide screen must list every one of them. */
+const LESSON_IDS = (() => {
+  const LESSONS = {}, dir = path.join(here, '..', '..', 'src', 'lessons');
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort()) new Function('LESSONS', fs.readFileSync(path.join(dir, f), 'utf8'))(LESSONS);
+  return Object.keys(LESSONS);
+})();
+const SCENE_IDS = [...fs.readFileSync(path.join(here, '..', '..', 'src', 'scenes.js'), 'utf8').matchAll(/^SCENES\['([^']+)'\]/gm)].map(m => m[1]);
+/* one lesson is saved as read on an earlier day, so its recall page is walked */
+/* a lesson in a track that is open from the start (Security+): a locked track's lesson is a preview, with no recall page */
+const OLD_READ = { id: LESSON_IDS.find(id => id.startsWith('quiz:sec:')) ?? LESSON_IDS[0], day: '2026-01-05' };
+
 /* Runs inside the page. Drives the real UI and returns { problems, steps, scrolled, ... }. */
-const WALK = async LABS => {
+const WALK = async (LABS, GUIDE) => {
   const twoFrames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   // An animation that ends (the ambient loops never do, and are left alone).
   const running = () => document.getAnimations().filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime));
@@ -59,6 +96,8 @@ const WALK = async LABS => {
   const frame = async () => { await twoFrames(); for (const a of running()) { try { a.finish(); } catch { /* already over */ } } };
   const problems = [], seen = new Set();
   let steps = 0, scrolled = 0, sampleSteps = 0, sampleScrolled = 0, labSteps = 0, labsPassed = 0, bench = 0;
+  const walkedIds = new Set();   // a lesson visited again opens where it was left, not on its first section
+  let guideSteps = 0, lessonsRead = 0, lessonsWalked = 0, scenesWalked = 0, pagesSplit = 0, stripScrolled = 0, lessonAt = GUIDE.start, recallSeen = 0;
   const saved = () => { try { return JSON.parse(localStorage.getItem('skillquest-web-v1') ?? '{}'); } catch { return {}; } };
   const lookBtn = text => [...document.querySelectorAll('#sq-looks .sq-seg button')].find(b => b.textContent.trim().startsWith(text));
   let select = document.querySelector('.sq-telemetry select');   // re-read after visiting another screen (it is re-made)
@@ -151,7 +190,7 @@ const WALK = async LABS => {
       // The screens that are not built yet each show a motion sample (motion/MotionSamples.tsx). Open each one, play
       // its sample, and hold it to the same rules, at the larger text size this layout was just left in.
       const navItems = () => [...document.querySelectorAll('.sq-navitem')];
-      for (const name of navItems().map(b => b.textContent.trim()).filter(t => t !== 'Study' && t !== 'Hands-on')) {
+      for (const name of navItems().map(b => b.textContent.trim()).filter(t => t !== 'Study' && t !== 'Hands-on' && t !== 'Guide')) {
         navItems().find(b => b.textContent.trim() === name).click(); await frame();
         const say = msg => { const k = `${tile.dataset.theme} / ${layout} / ${name}: ${msg}`; if (!seen.has(k)) { seen.add(k); problems.push(k); } };
         for (const play of [null, ...document.querySelectorAll('.sq-sample button')]) {
@@ -197,6 +236,17 @@ const WALK = async LABS => {
             if (r.width && el.closest('.sq-dock') && (r.right > dock.right + 0.5 || r.left < dock.left - 0.5)) say(`clipped inside the dock: "${el.textContent.trim().slice(0, 20)}" (${step})`); }
           if (qa('.sq-dock [data-kind="primary"]').length !== 1) say(`the dock does not have exactly one main button (${step})`);
           for (const el of qa('.sq-frame, .sq-row, .sq-dock .sq-btn, .sq-verify')) if (getComputedStyle(el).transform !== 'none') say(`${el.className.split(' ')[0]} still has a transform at rest (${step})`);
+          // the run sheet: a long line wraps inside the well. It is never cut off at the right edge, never scrolls
+          // sideways, and never stops in the middle of a $( ... ) the lab script wrote
+          const term = q('.sq-wb-lab .sq-term');
+          if (visible(term)) {
+            const t = term.getBoundingClientRect();
+            if (term.scrollWidth > term.clientWidth + 1) say(`the run sheet overflows sideways (${step})`);
+            for (const line of term.children) {
+              if (line.getBoundingClientRect().right > t.right + 0.5) say(`a run sheet line is cut off at the right edge: "${line.textContent.slice(0, 30)}" (${step})`);
+              if (/\$\([^)]*$/.test(line.textContent)) say(`a run sheet line stops in the middle of a command: "${line.textContent.slice(-30)}" (${step})`);
+            }
+          }
         };
         const rows = qa('.sq-row');
         if (rows.length !== LABS.length) say(`${rows.length} lab rows, but ../src/labs.js lists ${LABS.length}`);
@@ -252,11 +302,147 @@ const WALK = async LABS => {
           rules('verified');
         }
       }
+      // THE GUIDE SCREEN (guide/Guide.tsx), at the larger text size this layout was just left in. Two lessons are
+      // pressed through from the first page to Finish, and a third as far as the end of its animated scene. The
+      // lessons move on with every look, layout and size, so a whole run walks every one of them.
+      {
+        const say = msg => { const k = `${tile.dataset.theme} / ${layout} / Guide: ${msg}`; if (!seen.has(k)) { seen.add(k); problems.push(k); } };
+        const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+        const visible = el => !!el && el.getClientRects().length > 0;
+        navItems().find(b => b.textContent.trim() === 'Guide').click(); await frame();
+        const primary = () => q('.sq-dock [data-kind="primary"]');
+        const rules = step => {
+          guideSteps++;
+          const de = document.documentElement, W = innerWidth, H = innerHeight;
+          if (de.scrollHeight > H + 1 || document.body.scrollHeight > H + 1) say(`the page scrolls up/down (${step})`);
+          if (de.scrollWidth > W + 1) say(`the page scrolls sideways (${step})`);
+          const well = q('.sq-stage').getBoundingClientRect(), card = q('.sq-frame').getBoundingClientRect();
+          if (card.left < well.left - 0.5 || card.right > well.right + 0.5 || card.top < well.top - 0.5 || card.bottom > well.bottom + 0.5) say(`the card is outside the stage well (${step})`);
+          const panes = qa('.sq-wb-list, .sq-ls').filter(visible);
+          if (!panes.length) say(`neither the list nor the lesson is shown (${step})`);
+          for (const p of panes) {
+            if (p.scrollWidth > p.clientWidth + 1) say(`a pane overflows sideways (${step})`);
+            const r = p.getBoundingClientRect();
+            if (r.bottom > card.bottom + 0.5 || r.right > card.right + 0.5) say(`a pane runs out of the card (${step})`);
+          }
+          const head = q('.sq-framehead').getBoundingClientRect();
+          for (const el of q('.sq-framehead').children) { const r = el.getBoundingClientRect();
+            if (r.width && r.right > head.right + 0.5) say(`clipped in the card header: "${el.textContent.trim().slice(0, 20)}" (${step})`); }
+          const dock = q('.sq-dock').getBoundingClientRect();
+          for (const el of qa('.sq-dock button, .sq-dock .sq-count, .sq-telemetry .sq-stat')) { const r = el.getBoundingClientRect();
+            if (r.width && (r.top < -0.5 || r.left < -0.5 || r.bottom > H + 0.5 || r.right > W + 0.5)) say(`off screen: "${el.textContent.trim().slice(0, 20)}" (${step})`);
+            if (r.width && el.closest('.sq-dock') && (r.right > dock.right + 0.5 || r.left < dock.left - 0.5)) say(`clipped inside the dock: "${el.textContent.trim().slice(0, 20)}" (${step})`); }
+          if (qa('.sq-dock [data-kind="primary"]').length !== 1) say(`the dock does not have exactly one main button (${step})`);
+          for (const el of qa('.sq-frame, .sq-row, .sq-dock .sq-btn, .sq-ls-page')) if (getComputedStyle(el).transform !== 'none') say(`${el.className.split(' ')[0]} still has a transform at rest (${step})`);
+          // THE LESSON NEVER SCROLLS. Its pane holds everything it shows; the page has real room; and what is on the
+          // page is whole: nothing runs past its bottom edge and nothing is cut at its sides.
+          const pane = q('.sq-ls');
+          if (!visible(pane)) return;
+          const pr = pane.getBoundingClientRect();
+          if (pane.scrollHeight > pane.clientHeight + 1) say(`the lesson pane is taller than its box (${step})`);
+          for (const el of pane.children) { const r = el.getBoundingClientRect(); if (r.height && r.bottom > pr.bottom + 0.5) say(`"${el.className.split(' ')[0]}" runs out of the lesson pane (${step})`); }
+          const box = q('.sq-ls-stage').getBoundingClientRect();
+          if (box.height < 96) say(`the page has only ${Math.round(box.height)}px of height (${step})`);
+          const view = q('.sq-ls-view'), flow = q('.sq-ls-flow');
+          if (view && flow) {
+            const v = view.getBoundingClientRect(), range = document.createRange();
+            range.selectNodeContents(flow);
+            let on = 0;
+            for (const r of range.getClientRects()) {
+              if (r.width < 1 || r.height < 1) continue;
+              if (r.bottom > v.bottom + 1.5 || r.top < v.top - 1.5) { say(`lesson content runs past the page's top or bottom edge (${step})`); break; }
+              if (r.right > v.left + 1.5 && r.left < v.right - 1.5) { on++; if (r.left < v.left - 1.5 || r.right > v.right + 1.5) { say(`lesson content is cut at the side of the page (${step})`); break; } }
+            }
+            if (!on) say(`the page shows nothing (${step})`);
+            if (/page \d+\/\d+/.test(q('.sq-ls-cap').textContent)) pagesSplit++;
+          }
+          const pic = q('.sq-scene'), strip = q('.sq-ls-strip');
+          if (pic) { const r = pic.getBoundingClientRect();
+            if (r.height < 110) say(`the scene is only ${Math.round(r.height)}px tall (${step})`);
+            if (r.bottom > box.bottom + 0.5 || r.right > box.right + 0.5 || r.left < box.left - 0.5) say(`the scene runs out of the page (${step})`); }
+          if (strip && strip.scrollHeight > strip.clientHeight + 1) stripScrolled++;
+        };
+        const rowOf = id => qa('.sq-row').find(r => r.dataset.lesson === id);
+        const title = () => q('.sq-ls .sq-wb-title')?.textContent ?? '';
+        const kind = () => q('.sq-ls')?.dataset.kind;
+        const open = async id => {
+          const back = q('.sq-wb-back');
+          if (visible(back)) { back.click(); await frame(); rules('the list'); }   // a narrow card shows one pane at a time
+          if (!visible(q('.sq-wb-list'))) say('the list of lessons is not shown');
+          const row = rowOf(id);
+          if (!row) { say(`no row for ${id}`); return null; }
+          row.click(); await frame();
+          if (!visible(q('.sq-ls'))) say('the lesson did not open');
+          if (rowOf(id)?.dataset.state !== 'picked') say('the open lesson is not marked in the list');
+          return row;
+        };
+        // One lesson, from where it opens to its last page (or, with `untilSceneEnds`, to the page after its scene).
+        const walk = async (id, untilSceneEnds) => {
+          if (!await open(id)) return;
+          lessonsWalked++;
+          const firstVisit = !walkedIds.has(id); walkedIds.add(id);
+          const was = saved().lessons?.[id];
+          rules(`${id}: opened`);
+          if (id === GUIDE.old.id && was === GUIDE.old.day) {
+            if (kind() !== 'recall') say('a lesson read on an earlier day did not start with the recall page');
+            else { const box = q('.sq-ls-recall textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'what I remember'); box.dispatchEvent(new Event('input', { bubbles: true })); await frame(); recallSeen++; rules('recall typed'); }
+          } else if (firstVisit && kind() !== 'why') say(`a lesson opened on "${kind()}" instead of its first section`);
+          let watched = false, end = '';
+          for (let n = 0; n < 160; n++) {
+            const k = kind(), label = primary().textContent.trim();
+            if (k === 'watch') {
+              watched = true;
+              const opts = qa('.sq-ls-asks .sq-btn');
+              if (opts.length && !opts.some(b => b.getAttribute('aria-pressed') === 'true')) {
+                opts[n % opts.length].click(); await frame();
+                if (!q('.sq-ls-reply')) say('a prediction got no reply in words');
+                rules(`${id}: prediction`);
+              }
+            } else if (untilSceneEnds && watched) { scenesWalked++; return; }
+            if (/^(Finish|Next lesson|All read)/.test(label)) { end = label; break; }
+            if (n === 3) {   // Back, then Next, lands on the same page
+              const here = q('.sq-ls-cap').textContent;
+              qa('.sq-dock .sq-btn').find(b => b.dataset.key === 'arrowleft').click(); await frame(); rules(`${id}: back`);
+              if (q('.sq-ls-cap').textContent === here) say('Back did not move');
+              primary().click(); await frame();
+              if (q('.sq-ls-cap').textContent !== here) say(`Back then Next did not return to the same page ("${here}" -> "${q('.sq-ls-cap').textContent}")`);
+            }
+            primary().click(); await frame(); rules(`${id}: after ${k} (${label})`);
+          }
+          if (!end) { say(`${id} never reached its last page`); return; }
+          if (untilSceneEnds) { say(`${id} has no scene page`); return; }
+          const locked = /locked/.test(rowOf(id)?.textContent ?? '');
+          if (locked) {
+            if (end.startsWith('Finish')) say('a locked lesson offers Finish');
+            if (saved().lessons?.[id]) say('a locked lesson was recorded as read');
+            return;
+          }
+          if (!end.startsWith('Finish')) { say(`the last page of an unread lesson says "${end}"`); return; }
+          const name = title();
+          primary().click(); await frame();
+          const now = saved().lessons?.[id];
+          if (!now || now === GUIDE.old.day) say('a finished lesson is not in the saved progress under today');
+          else lessonsRead++;
+          if (rowOf(id)?.dataset.progress !== 'done') say('a finished lesson is not marked as read in the list');
+          if (title() === name && !primary().disabled && !/^Next lesson/.test(primary().textContent.trim())) say('Finish did not move on');
+          rules(`${id}: finished`);
+        };
+        const ids = qa('.sq-row').map(r => r.dataset.lesson);
+        if (ids.length !== GUIDE.ids.length) say(`${ids.length} lesson rows, but ../src/lessons has ${GUIDE.ids.length}`);
+        for (const id of GUIDE.ids) if (!ids.includes(id)) say(`no row for the lesson ${id}`);
+        rules('opened');
+        // the first Guide visit of a size walks the lesson that was read long ago: it must ask for recall first
+        const unread = () => { for (let n = 0; n < ids.length; n++) { const id = ids[lessonAt++ % ids.length]; if (!saved().lessons?.[id]) return id; } return null; };
+        if (!recallSeen && ids.includes(GUIDE.old.id) && saved().lessons?.[GUIDE.old.id] === GUIDE.old.day) await walk(GUIDE.old.id, false);
+        else { const id = unread(); if (id) await walk(id, false); }
+        { const id = unread(); if (id) await walk(id, false); }
+        await walk(GUIDE.scenes[bench % GUIDE.scenes.length], true);
+      }
       navItems().find(b => b.textContent.trim() === 'Study').click(); await frame();
       select = document.querySelector('.sq-telemetry select');
     }
   }
-  return { problems, steps, scrolled, sampleSteps, sampleScrolled, labSteps, labsPassed };
+  return { problems, steps, scrolled, sampleSteps, sampleScrolled, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen };
 };
 
 async function main() {
@@ -271,7 +457,28 @@ async function main() {
   if (fs.existsSync(portFile)) fs.unlinkSync(portFile);
   const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'];
   if (process.platform === 'linux') args.unshift('--no-sandbox', '--disable-dev-shm-usage');
+  const sizes = sizesToRun();
+  if (!sizes.length) { console.log(`FAIL no screen size matches "${ONLY}" (sizes: ${SIZES.map(s => s.name).join(', ')}; or give WIDTHxHEIGHT)`); process.exit(1); }
   const proc = spawn(bin, args, { stdio: 'ignore' });
+  /* THE BROWSER IS ALWAYS CLOSED, however the run ends (a pass, a failure, a stalled page, an exception, Ctrl+C):
+     politely over the DevTools protocol first (Browser.close), then the whole process tree is killed, because a
+     headless Edge on Windows leaves its renderer and GPU children running when only the parent process dies. */
+  let closeCdp = async () => {};
+  const killTree = () => {
+    if (proc.exitCode !== null || proc.signalCode !== null) return;
+    try {
+      if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+      else proc.kill('SIGKILL');
+    } catch { try { proc.kill('SIGKILL'); } catch { /* already gone */ } }
+  };
+  let closing = null;
+  const closeBrowser = () => (closing ??= (async () => {
+    try { await within(closeCdp(), 3000, 'Browser.close'); } catch { /* it may already be gone; the tree is killed next */ }
+    killTree();
+  })());
+  const onSignal = () => { killTree(); process.exit(130); };
+  process.once('SIGINT', onSignal); process.once('SIGTERM', onSignal);
+  process.once('exit', killTree);   // last resort: runs even on process.exit(); it is synchronous
   let bad = 0;
   try {
     for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) await sleep(100);
@@ -288,28 +495,38 @@ async function main() {
       if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map(a => a.value ?? a.description).join(' '));
       if (m.method === 'Page.loadEventFired') loaded();
     };
-    const send = (method, params = {}) => new Promise(ok => { waiting.set(++id, ok); ws.send(JSON.stringify({ id, method, params })); });
+    /* every request has a deadline: a browser that stops answering ends the run instead of hanging it */
+    const send = (method, params = {}, ms = 30000) => {
+      const n = ++id;
+      return within(new Promise(ok => { waiting.set(n, ok); ws.send(JSON.stringify({ id: n, method, params })); }), ms, method)
+        .finally(() => waiting.delete(n));
+    };
+    closeCdp = () => send('Browser.close', {}, 3000);
+    ws.onclose = () => { for (const [n, done] of waiting) { waiting.delete(n); done({ result: { exceptionDetails: { text: 'the browser closed the connection' } } }); } };
     await send('Page.enable'); await send('Runtime.enable');
 
-    for (const size of SIZES.filter(s => !ONLY || s.name.includes(ONLY))) {
+    for (const size of sizes) {
+      // each size starts 28 lessons further down the list (14 looks and layouts, two lessons each), so the five sizes cover all of them
+      const guide = { ids: LESSON_IDS, scenes: SCENE_IDS, old: OLD_READ, start: Math.max(0, SIZES.indexOf(size)) * 28 };
       await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: size.width < 600 });
       const load = new Promise(r => { loaded = r; });
       await send('Page.navigate', { url: pathToFileURL(html).href });
-      await load; await sleep(300);
+      await within(load, 30000, 'page load'); await sleep(300);
       // start every size from an empty save, so the walk is the same each run (this profile's copy of the React app's own keys)
-      await send('Runtime.evaluate', { expression: `localStorage.removeItem('skillquest-web-v1'); localStorage.removeItem('skillquest-web:labs')` });
+      await send('Runtime.evaluate', { expression: `localStorage.setItem('skillquest-web-v1', ${JSON.stringify(JSON.stringify({ lessons: { [OLD_READ.id]: OLD_READ.day } }))}); localStorage.removeItem('skillquest-web:labs')` });
       const again = new Promise(r => { loaded = r; });
       await send('Page.reload');
-      await again; await sleep(300);
-      const res = await send('Runtime.evaluate', { expression: `(${WALK})(${JSON.stringify(LABS)})`, awaitPromise: true, returnByValue: true });
+      await within(again, 30000, 'page reload'); await sleep(300);
+      const res = await send('Runtime.evaluate', { expression: `(${WALK})(${JSON.stringify(LABS)}, ${JSON.stringify(guide)})`, awaitPromise: true, returnByValue: true }, SIZE_TIMEOUT_MS);
       if (res.result.exceptionDetails) { bad++; console.log('FAIL', size.name, res.result.exceptionDetails.exception?.description ?? res.result.exceptionDetails.text); continue; }
-      const { problems, steps, scrolled, sampleSteps, sampleScrolled, labSteps, labsPassed } = res.result.result.value;
+      const { problems, steps, scrolled, sampleSteps, sampleScrolled, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen } = res.result.result.value;
+      if (!recallSeen) { bad++; console.log(`FAIL ${size.name}: the recall page was never shown`); }
       for (const p of problems) { bad++; console.log(`FAIL ${size.name}: ${p}`); }
-      console.log(`${problems.length ? 'bad ' : 'ok  '} ${size.name.padEnd(22)} ${steps} study steps checked, ${scrolled} needed the last-resort scroll (${(100 * scrolled / steps).toFixed(1)}%); ${sampleSteps} sample steps, ${sampleScrolled} scrolled; ${labSteps} lab steps, ${labsPassed}/${LABS.length} labs verified`);
+      console.log(`${problems.length ? 'bad ' : 'ok  '} ${size.name.padEnd(22)} ${steps} study steps checked, ${scrolled} needed the last-resort scroll (${(100 * scrolled / steps).toFixed(1)}%); ${sampleSteps} sample steps, ${sampleScrolled} scrolled; ${labSteps} lab steps, ${labsPassed}/${LABS.length} labs verified; ${guideSteps} guide steps, ${lessonsWalked} lessons walked (${lessonsRead} finished and saved, ${scenesWalked} scenes), ${pagesSplit} steps on a split section, ${stripScrolled} scene captions scrolled`);
     }
     for (const e of errors) { bad++; console.log('FAIL console error:', e); }
     ws.close();
-  } finally { proc.kill(); }
+  } finally { await closeBrowser(); }
   if (bad) { console.log(`\n${bad} layout problem(s)`); process.exit(1); }
   console.log('\nlayout: every look, layout, text size and screen size fits one viewport');
 }

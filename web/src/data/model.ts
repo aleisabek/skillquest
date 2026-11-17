@@ -44,4 +44,27 @@ export function plain(h: Html): string {
   return h.replace(/<[^>]+>/g, ' ').replace(/&(lt|gt|amp|quot|#39);/g, m => named[m] ?? m).replace(/\s+/g, ' ').trim();
 }
 
+/* ---------- lessons: one per skill that has one. A lesson's id is its skill's id ('quiz:sec:CIA triad'). ---------- */
+export interface Lesson {
+  id: string; name: string; area: string; track: Track; levels: number[];
+  why: Html; idea: Html; example: Html; mistakes: Html[]; say: Html;
+  seen?: Html; spot?: { q: Html; a: Html }; prevent?: Html; detect?: Html;
+}
+function lessonOf(id: string): Lesson | null {
+  const L = legacy.LESSONS[id];
+  if (!L) return null;
+  const skill = legacy.engine.allSkills().find(s => s.id === id);
+  const [, tid = '', name = id] = id.split(':');   // a lesson whose skill is gone still opens, under the name in its key
+  const track = trackOf(skill?.tid ?? tid);
+  return {
+    id, name: skill?.sk ?? name, area: skill?.area ?? track.name, track, levels: skill?.lvs ?? [],
+    why: trusted(L.why), idea: trusted(L.idea), example: trusted(L.example), mistakes: L.mistakes.map(trusted), say: trusted(L.say),
+    seen: L.seen ? trusted(L.seen) : undefined, spot: L.spot ? { q: trusted(L.spot.q), a: trusted(L.spot.a) } : undefined,
+    prevent: L.prevent ? trusted(L.prevent) : undefined, detect: L.detect ? trusted(L.detect) : undefined,
+  };
+}
+/** Every lesson, in the order of the skills map (track by track), then any whose skill no longer exists. */
+export const lessons: Lesson[] = [...new Set([...legacy.engine.allSkills().map(s => s.id), ...Object.keys(legacy.LESSONS)])]
+  .map(lessonOf).filter((l): l is Lesson => l !== null);
+
 export const counts = { cards: cards.length, questions: questions.length, lessons: Object.keys(legacy.LESSONS).length };

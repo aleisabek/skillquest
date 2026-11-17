@@ -46,10 +46,19 @@ export interface Progress {
   missAt?: Record<string, string>;
   /** lab id -> the day its completion code was accepted */
   labs?: Record<string, string>;
+  /** lesson id -> the day it was last read */
+  lessons?: Record<string, string>;
   journal?: unknown[];
   [other: string]: unknown;
 }
-export interface LegacySkill { id: string; kind: string; tid: string; sk: string }
+export interface LegacySkill { id: string; kind: 'quiz' | 'term' | 'sql'; tid: string; sk: string; lvs: number[]; icon: string; area: string }
+/* An animated lesson scene (../src/scenes.js). It is data, not a timeline: `els` is the drawing, each step changes it,
+   and sceneState(scene, n) gives the complete picture after step n. */
+export type SceneEl = [tag: string, id: string, attrs?: Record<string, string | number> | null, text?: string | number | null, parent?: string];
+export interface SceneStep { say: string; set?: Record<string, unknown>; ask?: { options: [label: string, right: boolean][] } }
+export interface LegacyScene { id: string; title: string; label?: string; w: number; h: number; els: SceneEl[]; steps: SceneStep[] }
+/** one element of a scene's picture: its state classes, its text, its inline style (CSS property names) */
+export interface SceneElState { c: string; t: string | null; s: Record<string, string> }
 
 /** The engine's own functions, untouched. Indexes are array positions in CARDS / QUIZ. */
 export interface LegacyEngine {
@@ -66,6 +75,16 @@ export interface LegacyEngine {
   recordSkill(id: string, correct: boolean, sure?: boolean): void;
   skillById(id: string): LegacySkill | undefined; skillScore(id: string): number; skillStatus(id: string): [string, string];
   completeLab(lab: LegacyLab): void;
+  /** every skill that can be practiced, in track order; a lesson's id is its skill's id */
+  allSkills(): LegacySkill[];
+  /** [the other lesson's id, how the two connect] */
+  lessonLinks(id: string): [id: string, why: string][];
+  labForLesson(id: string): LegacyLab | null;
+  /** false while a later-stage track (cloud, offsec) is still locked; unlockText is the real distance to opening it */
+  trackOpen(tid: string): boolean; unlockText(tid: string): string;
+  /** after a step of the daily loop: stores the day's flags, then checks the reviews and the full day */
+  afterStep(): void;
+  sceneState(scene: LegacyScene, step: number): Record<string, SceneElState>;
   migrateTerm(st: Progress): Progress; migrateQuiz(st: Progress): Progress; recountStreak(st: Progress): Progress;
   oneJournalPerId(list: unknown[]): unknown[];
   mergeProgress(a: Progress, b: Progress): Progress; sanitizeBackup(x: unknown): Progress | null;
@@ -81,6 +100,9 @@ export interface LegacyGlobals {
   LESSONS: Record<string, LegacyLesson>;
   LABS: LegacyLab[];
   LAB_INSTALL: string;
+  /** lesson id -> its animated scene (six lessons have one) */
+  SCENES: Record<string, LegacyScene>;
+  SCENE_REPLY: { right: string; wrong: string };
   engine: LegacyEngine;
 }
 
@@ -88,9 +110,10 @@ export interface LegacyGlobals {
 export interface LegacyHost { save: () => boolean; toast: (msg: string) => void; header: () => void }
 export const host: LegacyHost = { save: () => true, toast: () => {}, header: () => {} };
 
-const NAMES = ['TRACKS', 'CARD_TOPICS', 'CARDS', 'QUIZ', 'BOX_DAYS', 'LESSONS', 'LABS', 'LAB_INSTALL'] as const satisfies readonly (keyof LegacyGlobals)[];
+const NAMES = ['TRACKS', 'CARD_TOPICS', 'CARDS', 'QUIZ', 'BOX_DAYS', 'LESSONS', 'LABS', 'LAB_INSTALL', 'SCENES', 'SCENE_REPLY'] as const satisfies readonly (keyof LegacyGlobals)[];
 const ENGINE = ['DEFAULT', 'QUIZ_FADE', 'NEW_PER_DAY', 'dayStr', 'addDays', 'cardId', 'quizId', 'cardDue', 'cardStatus', 'newToday', 'rateCard', 'quizRight',
   'quizStatus', 'noteReview', 'dueReviewCount', 'addXP', 'rankOf', 'addMistake', 'recordSkill', 'skillById', 'skillScore', 'skillStatus', 'completeLab',
+  'allSkills', 'lessonLinks', 'labForLesson', 'trackOpen', 'unlockText', 'afterStep', 'sceneState',
   'migrateTerm', 'migrateQuiz', 'recountStreak', 'oneJournalPerId', 'mergeProgress', 'sanitizeBackup', 'hasProgress', 'examDays', 'isFullDay'] as const satisfies readonly (keyof LegacyEngine)[];
 
 /* The five names the engine expects from the page (see the top of ../src/engine.js). */

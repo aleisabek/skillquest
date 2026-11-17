@@ -1,0 +1,354 @@
+/* THE GUIDE SCREEN: all the lessons. The state and the rules are in guide/lessons.ts (useGuide); this file only draws
+   them. One wide card with two panes, as on Hands-on (the list of lessons, the lesson that is open) and the dock's
+   three slots.
+
+   ZERO SCROLL. A lesson is paged: one section per page, and the route across the top of the pane shows where you are
+   (a packet-flow diagram: each hop is drawn when you reach it, and the section you are reading is the one in the
+   light). A section that is too long for the room it has is not shrunk and not scrolled: Paged lays it out in columns
+   as wide as the page, and Next moves one column along. Only the list scrolls, inside its own pane.
+
+   Lesson HTML goes through <Rich> (it is this repo's own content, branded Html). Everything else here, including the
+   recall note a person types and the scene captions, is a React text child (spec rule 6). */
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { Lesson } from '../data/model';
+import { engine } from '../engine/engine';
+import { useEnter } from '../motion/hooks';
+import { FlowLink } from '../motion/primitives';
+import { Icon, SCREENS } from '../shell/AppShell';
+import { Rich } from '../study/StudyStage';
+import { useTheme } from '../theme/ThemeProvider';
+import { PAGE_TITLE, SCENE_REPLY, type Guide, type PageKind } from './lessons';
+import { SceneCaption, ScenePicture } from './Scene';
+
+const ICON = SCREENS.find(s => s.id === 'guide')?.d ?? '';
+const pad = (n: number) => String(n).padStart(2, '0');
+const levelsOf = (l: Lesson) => (l.levels.length ? l.levels.map(n => 'L' + n).join('/') : 'L1');
+
+/* ---------- the list ---------- */
+function LessonList({ guide }: { guide: Guide }) {
+  const box = useRef<HTMLDivElement>(null);
+  const chosen = guide.lesson?.id;
+  // The open lesson stays in view when Finish moves on to the next one. Only the list's own box is moved (scrollIntoView
+  // would also be free to move the page, and the page never scrolls).
+  useEffect(() => {
+    const list = box.current, row = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list || !row) return;
+    const r = row.getBoundingClientRect(), b = list.getBoundingClientRect();
+    if (r.top < b.top) list.scrollTop -= b.top - r.top + 8; else if (r.bottom > b.bottom) list.scrollTop += r.bottom - b.bottom + 8;
+  }, [chosen, guide.area]);
+  const groups = guide.areas.filter(a => guide.area === 'all' || a.name === guide.area);
+  let n = 0;
+  return (
+    <div ref={box} className="sq-wb-list">
+      <label className="sq-ls-filter">
+        <span className="sq-label">Area</span>
+        <select value={guide.area} onChange={e => guide.setArea(e.target.value)}>
+          <option value="all">All areas ({guide.lessons.length})</option>
+          {guide.areas.map(a => <option key={a.name} value={a.name}>{a.name} ({a.count})</option>)}
+        </select>
+      </label>
+      {groups.map(a => (
+        <section key={a.name} className="sq-ls-group" aria-label={a.name}>
+          <span className="sq-label">{a.name} · {guide.shown.filter(l => l.area === a.name && guide.readOn(l.id)).length}/{a.count} read</span>
+          {/* rows arrive one after another; only the first dozen wait their turn, so a list of 102 is not three seconds of entrance */}
+          <div className="sq-rows sq-m-stagger" role="list">
+            {guide.shown.filter(l => l.area === a.name).map(l => {
+              const read = guide.readOn(l.id), open = engine.trackOpen(l.track.id), on = l.id === chosen;
+              const says = !open ? 'Locked: preview only.' : read ? `Read on ${read}.` : 'Not read yet.';
+              return (
+                <div key={l.id} role="listitem" style={{ '--i': Math.min(n++, 11) }}>
+                  <button className="sq-opt sq-row" data-lesson={l.id} data-state={on ? 'picked' : 'idle'} data-progress={read ? 'done' : 'new'}
+                    aria-current={on ? 'true' : undefined} onClick={() => guide.select(l.id)}>
+                    <span className="sq-mark sq-rowmark" aria-hidden="true">{read ? '✓' : ''}</span>
+                    <span className="sq-rowtext"><b>{l.name}</b><span>{!open ? '⊘ locked · preview only' : read ? `read ${read}` : 'not read yet'}</span></span>
+                    <span className="sq-pill">{levelsOf(l)}</span>
+                    <span className="sr-only">{says}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- the route: the lesson's sections as hops ---------- */
+/* The packet-flow diagram of spec section 14.5, drawn from the lesson's own list of sections. A link is mounted when
+   its hop is reached, so it draws itself and its dashes travel once; .sq-m-spot keeps the current stop in the light. */
+function Route({ pages, page }: { pages: PageKind[]; page: number }) {
+  const W = 26, GAP = 12, x = (n: number) => 4 + n * (W + GAP);
+  return (
+    <svg className="sq-flow sq-ls-route" viewBox={`0 0 ${x(pages.length - 1) + W + 4} 30`} preserveAspectRatio="xMinYMid meet" style={{ '--n': pages.length }} role="img"
+      aria-label={`Section ${page + 1} of ${pages.length}: ${PAGE_TITLE[pages[page] ?? 'why']}`}>
+      {pages.slice(1).map((k, n) => n < page && <FlowLink key={k} d={`M${x(n) + W} 15h${GAP}`} />)}
+      <g className="sq-m-spot" data-spot>
+        {pages.map((k, n) => (
+          <g key={k} className="sq-flow-node" data-on={n === page || undefined}>
+            <title>{PAGE_TITLE[k]}</title>
+            <rect x={x(n)} y={4} width={W} height={22} rx={3} />
+            <text x={x(n) + W / 2} y={19}>{n + 1}</text>
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/* ---------- a page that is never scrolled ---------- */
+/* The content is laid out in columns exactly as wide as the page (CSS: .sq-ls-flow). What does not fit in the first
+   column flows into a second one beside it, out of sight; `sub` slides the row of columns along. So the text keeps its
+   size on every screen, and a small screen simply has more pages. The only thing read back from the layout is how
+   many columns there are. `k` must change whenever the content does (section, something revealed, text size). */
+function Paged({ sub, onParts, k, children }: { sub: number; onParts: (n: number) => void; k: string; children: ReactNode }) {
+  const flow = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = flow.current;
+    if (!el) return;
+    const count = () => {
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 0, w = el.clientWidth;
+      onParts(w > 0 ? Math.max(1, Math.round((el.scrollWidth + gap) / (w + gap))) : 1);
+    };
+    count();
+    const ro = new ResizeObserver(count);   // the box is sized by the layout, never by the content: a resize means the room changed
+    ro.observe(el);
+    // and anything revealed inside it (an answer, a connection) is counted again, whether or not `k` knew about it
+    const mo = new MutationObserver(count);
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    let live = true;
+    void document.fonts.ready.then(() => { if (live) count(); });
+    return () => { live = false; ro.disconnect(); mo.disconnect(); };
+  }, [k, onParts]);
+  return <div className="sq-ls-view"><div ref={flow} className="sq-ls-flow" style={{ '--p': sub }}>{children}</div></div>;
+}
+
+/* ---------- the sections ---------- */
+function Watch({ guide }: { guide: Guide }) {
+  const { scene, step, picked } = guide;
+  const now = scene?.steps[step];
+  if (!scene || !now) return null;
+  const ask = now.ask;
+  return (
+    <div className="sq-ls-watch">
+      <ScenePicture scene={scene} step={step} />
+      {/* a fixed-height strip under the picture (spec section 6): the picture never changes size from step to step */}
+      <div className="sq-ls-strip">
+        <SceneCaption say={now.say} />
+        {ask && (
+          <div className="sq-ls-asks" role="group" aria-label="Your prediction. It is not saved or scored.">
+            {ask.options.map(([label], i) => (
+              <button key={i} className="sq-btn" aria-pressed={picked === i} onClick={() => guide.pick(i)}>{picked === i ? '● ' : ''}{label}</button>
+            ))}
+          </div>
+        )}
+        {ask && picked !== undefined && <p className="sq-ls-reply sq-m-rise" aria-live="polite">{ask.options[picked]?.[1] ? '✓ ' + SCENE_REPLY.right : '✕ ' + SCENE_REPLY.wrong}</p>}
+      </div>
+    </div>
+  );
+}
+
+function Recall({ guide, lesson }: { guide: Guide; lesson: Lesson }) {
+  return (
+    <div className="sq-ls-recall">
+      <p>You read this lesson on {guide.readOn(lesson.id)}. Before you reread it, write down what you remember about <b>{lesson.name}</b>: what it is, why it matters, and an example.</p>
+      <textarea value={guide.recall} onChange={e => guide.setRecall(e.target.value)} spellCheck placeholder="What I remember…" aria-label={`What you remember about ${lesson.name}`} />
+      <p className="sq-ls-small">Pulling it back up, even partly, makes the reread stick. A blank page is fine. This is not saved anywhere: it is only for you to compare.</p>
+    </div>
+  );
+}
+
+/* What the pages after the last section say: what was recorded, the lab that practices this lesson, and what is not built yet. */
+function WhatNext({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void }) {
+  const { lab, locked, readToday } = guide;
+  return (
+    <>
+      {locked ? (
+        <p className="sq-verdict" data-tone="warn"><span className="sq-mark" aria-hidden="true">⊘</span>Preview: reading this records nothing. {lesson.track.name} opens when {engine.unlockText(lesson.track.id)}.</p>
+      ) : readToday ? (
+        <p className="sq-verdict" data-tone="ok"><span className="sq-mark" aria-hidden="true">✓</span>Read today. It counts toward today’s Learn step.</p>
+      ) : (
+        <p className="sq-ls-small">Finish records this lesson as read today. It counts toward the Learn step of today’s loop.</p>
+      )}
+      {lab && !locked && (
+        <div className="sq-note">
+          <span className="sq-label">Try it for real · optional, in Ubuntu (WSL)</span>
+          <code className="sq-ls-cmd">sq-lab start {lab.id}</code>
+          <span>{lab.summary}</span>
+          <button className="sq-btn sq-ls-go" onClick={() => onLab(lab.id)}>Open in Hands-on →</button>
+        </div>
+      )}
+      <div className="sq-note">
+        <span className="sq-label">Practice · not connected in this preview</span>
+        <span>Six fresh problems on {lesson.name} follow a lesson in the current app. Here they arrive with generated questions in Study.</span>
+      </div>
+    </>
+  );
+}
+
+/* One connection on the "How it connects" page: the question, and the answer only once it is asked for. Not a
+   <details>: inside the page's columns a closed <details> still takes room for what it hides (blank pages to step
+   through), and opening one is not a change the page count hears about. The answer is not in the page until opened. */
+function Connection({ name, why, onOpen }: { name: string; why: string; onOpen: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="sq-ls-link" data-state={open ? 'open' : 'closed'}>
+      <button className="sq-ls-ask" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <span aria-hidden="true">{open ? '▾' : '▸'}</span> ↔ {name}: how does it connect?
+      </button>
+      {open && <p>{why}</p>}
+      {open && <button className="sq-btn sq-ls-go" onClick={onOpen}>Open that lesson →</button>}
+    </div>
+  );
+}
+
+function Section({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void }) {
+  switch (guide.kind) {
+    case 'why': return <Rich html={lesson.why} />;
+    case 'idea': return <Rich html={lesson.idea} />;
+    case 'seen': return lesson.seen ? <Rich html={lesson.seen} className="sq-note" /> : null;
+    case 'example': return <Rich html={lesson.example} className="sq-note" />;
+    case 'prevent': return lesson.prevent ? <Rich html={lesson.prevent} /> : null;
+    case 'detect': return lesson.detect ? <Rich html={lesson.detect} /> : null;
+    case 'mistakes': return (
+      <ul className="sq-ls-mistakes">
+        {lesson.mistakes.map((m, i) => <li key={i}><span className="sq-mark" aria-hidden="true">✕</span><Rich html={m} /></li>)}
+      </ul>
+    );
+    case 'spot': return lesson.spot ? (
+      <>
+        <Rich html={lesson.spot.q} />
+        {guide.spotShown
+          ? <div className="sq-answer sq-m-rise" data-state="shown"><span className="sq-label">Answer</span><Rich html={lesson.spot.a} /></div>
+          : <button className="sq-answer" data-state="hidden" onClick={guide.main}>Decide what is wrong first, then show the answer</button>}
+      </>
+    ) : null;
+    case 'connects': return (
+      <>
+        <p className="sq-ls-small">A new fact sticks when it hooks onto one you already have. For each one, try to say how it connects before you open the answer.</p>
+        {guide.links.map(({ lesson: o, why }) => <Connection key={o.id} name={o.name} why={why} onOpen={() => guide.select(o.id)} />)}
+      </>
+    );
+    case 'say': return (
+      <>
+        {!guide.locked && <p>Out loud, in plain words, as if to a friend who has never heard of it: what <b>{lesson.name}</b> is, why it matters, and one example.</p>}
+        {!guide.locked && <p className="sq-ls-small">If you use a technical term, say what it means. The spot where a sentence falls apart is exactly what to reread.</p>}
+        {guide.sayShown ? (
+          <div className="sq-answer sq-m-rise" data-state="shown">
+            <span className="sq-label">{guide.locked ? 'Say it in an interview' : 'A model answer'}</span>
+            <Rich html={lesson.say} className="sq-ls-quote" />
+            {!guide.locked && <span className="sq-ls-small">Compare: what did you leave out, and where did you get stuck? Go Back to exactly that section, then say it again.</span>}
+          </div>
+        ) : <button className="sq-answer" data-state="hidden" onClick={guide.main}>Say it first, then compare with a model answer</button>}
+      </>
+    );
+    case 'next': return <WhatNext guide={guide} lesson={lesson} onLab={onLab} />;
+    case 'recall': case 'watch': return null;   // these two have their own layout (below)
+  }
+}
+
+/* ---------- the lesson pane ---------- */
+function LessonPane({ guide, lesson, onLab }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void }) {
+  const { prefs } = useTheme();
+  const { kind, page, pages, sub, parts } = guide;
+  const read = guide.readOn(lesson.id);
+  const [status] = engine.skillStatus(lesson.id);
+  // The page slides in from the side it was asked from, and rises for a new lesson. The container stays mounted
+  // (it holds the aria-live line), so the entrance is restarted on it (motion/hooks.ts).
+  const pageBox = useRef<HTMLDivElement>(null);
+  useEnter(pageBox, guide.key, guide.dir);
+  return (
+    <div className="sq-wb-lab sq-ls" data-kind={kind}>
+      <div className="sq-wb-head">
+        <div className="sq-zone">
+          <span className="sq-label">{lesson.area} · {levelsOf(lesson)} · practice score {engine.skillScore(lesson.id)}% ({status})</span>
+          <h2 className="sq-wb-title">{lesson.name}</h2>
+        </div>
+        <span className="sq-pill" data-tone={guide.locked ? 'warn' : read ? 'ok' : undefined}>
+          {guide.locked ? <>⊘ <b>preview</b></> : read ? <>✓ <span className="sq-pillword">read</span> <b>{read}</b></> : <>○ <b>not read</b></>}
+        </span>
+      </div>
+      <Route pages={pages} page={page} />
+      <div className="sq-ls-cap">
+        <span className="sq-label sq-kicker" aria-live="polite">{kind === 'say' && guide.locked ? 'Say it in an interview' : PAGE_TITLE[kind]}</span>
+        <span className="sq-label">
+          ▮ <b>{page + 1}</b>/{pages.length}
+          {parts > 1 && <> · page <b>{sub + 1}</b>/{parts}</>}
+          {kind === 'watch' && <> · step <b>{guide.step + 1}</b>/{guide.lastStep + 1}</>}
+        </span>
+      </div>
+      <div className="sq-ls-stage">
+        <div ref={pageBox} className="sq-ls-page">
+          {kind === 'watch' ? <Watch guide={guide} />
+            : kind === 'recall' ? <Recall guide={guide} lesson={lesson} />
+              : (
+                <Paged key={`${lesson.id}:${kind}`} sub={sub} onParts={guide.setParts} k={`${lesson.id}:${kind}:${guide.spotShown}:${guide.sayShown}:${prefs.textSize}`}>
+                  <Section guide={guide} lesson={lesson} onLab={onLab} />
+                </Paged>
+              )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The stage: one wide card. The list and the lesson sit side by side when the card is wide, one at a time when it is not. */
+export function GuideStage({ guide, onLab }: { guide: Guide; onLab: (id: string) => void }) {
+  const { lesson } = guide;
+  return (
+    // data-enter is set once, here: the card rises when the screen is opened (spec section 14.5)
+    <section className="sq-frame sq-panel" data-size="wide" data-view={guide.view} data-enter="rise" aria-label="Guide: lessons">
+      <header className="sq-framehead">
+        <span className="sq-mode" data-mode="lesson" role="img" aria-label="Lesson: read it a section at a time, then say it in your own words" title="Lesson: read it a section at a time, then say it in your own words">
+          <Icon d={ICON} /><span>Lesson</span>
+        </span>
+        <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => guide.setView('list')}>‹ All lessons</button>
+        <span className="sq-crumbs sq-label"><span>Guide</span><i aria-hidden="true">›</i><span>Lessons</span></span>
+        <span className="sq-pill" data-tone={guide.readCount ? 'ok' : undefined}>
+          {guide.readCount ? '✓' : '○'}<span className="sq-pillword">read</span><b>{guide.readCount}/{guide.lessons.length}</b>
+        </span>
+      </header>
+      <div className="sq-wb">
+        <LessonList guide={guide} />
+        {lesson && <LessonPane guide={guide} lesson={lesson} onLab={onLab} />}
+      </div>
+    </section>
+  );
+}
+
+/* THE DOCK, same three slots as everywhere: [Lessons] | [Back] [the one main button]. The main button is always the
+   next step through the lesson: show what is hidden, the next page, the next section, then Finish. */
+const MAIN: Record<Guide['mainStep'], string> = {
+  open: 'Open lesson →', 'reveal-spot': 'Show answer', 'reveal-say': 'Compare answer', next: 'Next →',
+  finish: 'Finish ✓', 'next-lesson': 'Next lesson →', done: 'All read ✓',
+};
+export function GuideDock({ guide }: { guide: Guide }) {
+  const { pages, page } = guide;
+  /* On a narrow card the list is the other pane, so this opens it. On a wide card it is already beside the lesson, so
+     this moves the focus to it. The CSS knows which (the same question AppShell asks about the scrim). */
+  const toList = () => {
+    const list = document.querySelector<HTMLElement>('.sq-wb-list');
+    if (list && !list.getClientRects().length) guide.setView('list');
+    else list?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+  };
+  return (
+    <footer className="sq-dock sq-panel">
+      <div className="sq-dockrow">
+        {/* one segment per section, in the dock's own shapes: opened = a full solid box, the one showing = a hollow box, to come = a low line */}
+        <div className="sq-progress" role="img" aria-label={`Section ${page + 1} of ${pages.length}`}>
+          <span className="sq-count"><b>{pad(page + 1)}</b>/{pad(pages.length)}</span>
+          <div className="sq-segs">
+            {pages.map((k, n) => <i key={k} data-state={n === page ? 'now' : n <= guide.furthest ? 'seen' : 'todo'} />)}
+          </div>
+        </div>
+        <div className="sq-actions">
+          <button className="sq-btn" data-kind="quiet" onClick={toList} title="The list of lessons">☰ Lessons</button>
+          <button className="sq-btn" data-key="arrowleft" disabled={guide.view === 'list' || !guide.canBack} onClick={guide.back}>‹ Back <kbd>←</kbd></button>
+          <button className="sq-btn" data-kind="primary" data-key="enter arrowright" disabled={guide.mainStep === 'done'} onClick={guide.main}>
+            {MAIN[guide.mainStep]} <kbd>Enter</kbd>
+          </button>
+        </div>
+      </div>
+    </footer>
+  );
+}

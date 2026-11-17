@@ -1,11 +1,12 @@
 /* LIVE SAMPLES of the motion primitives, shown on the screens that are not built yet, so each one has been seen
    working in every look before the real screen uses it. They are samples, and say so: nothing here is the learner's
-   data, and no sample shows a number that could be read as a score (spec rule 7). Hands-on has its real screen now
-   (handson/HandsOn.tsx), so its sample (terminal lines and the verify badge) is gone. Delete this file when the last
+   data, and no sample shows a number that could be read as a score (spec rule 7). Hands-on and Guide have their real
+   screens now (handson/HandsOn.tsx, guide/Guide.tsx), so their samples (terminal lines and the verify badge; the
+   packet flow) are gone: the lesson route in Guide.tsx is the packet flow, for real. Delete this file when the last
    placeholder screen is replaced; the primitives and classes it uses stay. */
 import { useState, type ReactNode } from 'react';
 import type { ScreenId } from '../shell/AppShell';
-import { Dial, FlowLink } from './primitives';
+import { Dial } from './primitives';
 
 function Sample({ title, action, children }: { title: string; action: ReactNode; children: ReactNode }) {
   return (
@@ -21,29 +22,6 @@ function Sample({ title, action, children }: { title: string; action: ReactNode;
 const Again = ({ onClick, children }: { onClick: () => void; children: ReactNode }) =>
   <button className="sq-btn" data-kind="quiet" onClick={onClick}>{children}</button>;
 
-/* Diagram: a path that draws, dashes that travel it, one layer in the light. For lessons and scenes. */
-const HOPS = ['Client', 'Firewall', 'Server'] as const;
-function FlowSample() {
-  const [hop, setHop] = useState(0);
-  const x = (n: number) => 4 + n * 110;
-  return (
-    <Sample title="packet flow" action={<Again onClick={() => setHop(h => (h + 1) % HOPS.length)}>{hop === HOPS.length - 1 ? '↺ Start over' : 'Next hop ▸'}</Again>}>
-      <svg className="sq-flow" viewBox="0 0 300 52" role="img" aria-label={`A packet at hop ${hop + 1} of ${HOPS.length}: ${HOPS[hop]}`}>
-        {HOPS.slice(1).map((name, n) => n < hop && <FlowLink key={name} d={`M${x(n) + 76} 26h34`} />)}
-        <g className="sq-m-spot" data-spot>
-          {HOPS.map((name, n) => (
-            <g key={name} className="sq-flow-node" data-on={n === hop || undefined}>
-              <rect x={x(n)} y={8} width={76} height={36} rx={3} />
-              <text x={x(n) + 38} y={29.5}>{name.toUpperCase()}</text>
-            </g>
-          ))}
-        </g>
-      </svg>
-      <span className="sq-label">▮ Hop {hop + 1}/{HOPS.length} · {HOPS[hop]}</span>
-    </Sample>
-  );
-}
-
 /* Today, Review, Job prep: a dial that sweeps to its value, and a fading item that breathes three times. */
 function TelemetrySample() {
   const [run, setRun] = useState(0);
@@ -58,7 +36,7 @@ function TelemetrySample() {
 }
 
 const SAMPLES: Partial<Record<ScreenId, () => ReactNode>> = {
-  today: TelemetrySample, review: TelemetrySample, jobprep: TelemetrySample, guide: FlowSample,
+  today: TelemetrySample, review: TelemetrySample, jobprep: TelemetrySample,
 };
 
 /** The sample that belongs to a not-yet-built screen (nothing for a screen that has none). */

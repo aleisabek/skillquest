@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { counts, tracks } from './data/model';
 import { engine } from './engine/engine';
+import { GuideDock, GuideStage } from './guide/Guide';
+import { useGuide } from './guide/lessons';
 import { HandsOnDock, HandsOnStage } from './handson/HandsOn';
 import { useLabs } from './handson/labs';
 import { useAmbient } from './motion/hooks';
@@ -38,7 +40,7 @@ function NotBuilt({ screen }: { screen: ScreenId }) {
           <p className="sq-front m-0">{label} isn't in this preview</p>
         </div>
         <p className="sq-secondary m-0 text-[.75em] text-muted">
-          This build has the theme engine, the app shell, the Study screen, the Hands-on labs and the motion system. The rest is specified in DESIGN_AND_BUILD_SPEC.md.
+          This build has the theme engine, the app shell, the Study screen, the Hands-on labs, the Guide lessons and the motion system. The rest is specified in DESIGN_AND_BUILD_SPEC.md.
           Content loaded from the current app: {counts.cards} cards, {counts.questions} questions, {counts.lessons} lessons.
         </p>
         <MotionSample screen={screen} />
@@ -59,6 +61,10 @@ export default function App() {
      there when you come back from another screen. */
   const bench = useLabs();
   const onLabs = screen === 'handson';
+  /* The lesson you were reading is kept the same way. */
+  const guide = useGuide();
+  const onGuide = screen === 'guide';
+  const openLab = useCallback((id: string) => { bench.select(id); setScreen('handson'); }, [bench.select]);
   const { S, status } = useProgress();
 
   /* THE EVIDENCE DRAWER starts every item closed, so the card has the stage to itself. study/evidenceMode.ts says
@@ -74,7 +80,7 @@ export default function App() {
   const changeTrack = (id: string) => { setTrackId(id); session.restart(id); setPin(null); };
 
   // The sky and the scan line move for a few seconds after any of these change, then go still (motion/motion.ts).
-  useAmbient(screen, s.i, s.revealed, navOpen, prefs.theme, layout);
+  useAmbient(screen, s.i, s.revealed, navOpen, prefs.theme, layout, guide.key, guide.step);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -84,6 +90,12 @@ export default function App() {
       const k = e.key.toLowerCase();
       if (k === 't') { nextTheme(); return; }
       if (onLabs && k === 'h') { pressKey('h'); bench.hint(); return; }
+      if (onGuide) {
+        if ((k === 'enter' || k === ' ') && el?.closest('button, summary')) return;           // let the focused control act
+        if (k === 'enter' || k === 'arrowright') { pressKey(k); guide.main(); }
+        else if (k === 'arrowleft') { pressKey(k); guide.back(); }
+        return;
+      }
       if (!studying || done || !item) return;
       if (k === 'e') { toggleEvidence(); return; }
       // pressKey: the control that owns the shortcut shows the same press a click would (it finds it by data-key)
@@ -97,7 +109,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [studying, onLabs, bench.hint, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
+  }, [studying, onLabs, onGuide, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
 
   /* The strip shows the session's own counts, then what is SAVED (reviews due and XP come from the engine). The daily
      loop, the streak and the exam countdown arrive with the Today screen. */
@@ -110,6 +122,10 @@ export default function App() {
   ] : onLabs ? [
     { label: 'Labs', value: `${bench.passedCount}/${bench.labs.length} passed`, tone: bench.passedCount ? 'ok' : undefined },
     { label: 'Runs in', value: 'Ubuntu (WSL)', priority: 2 },
+    { label: 'XP', value: String(S.xp), priority: 2 },
+  ] : onGuide ? [
+    { label: 'Lessons', value: `${guide.readCount}/${guide.lessons.length} read`, tone: guide.readCount ? 'ok' : undefined },
+    { label: 'Today', value: `${guide.readTodayCount} read`, priority: 2 },
     { label: 'XP', value: String(S.xp), priority: 2 },
   ] : [{ label: 'Screen', value: screen }];
   /* A save that did not reach storage is never silent (README, "Progress safety"): it leads the strip until it is fixed. */
@@ -129,10 +145,11 @@ export default function App() {
         </label>
       )}
       evidence={evidence}
-      stage={studying ? <StudyStage session={session} evidence={evidence} /> : onLabs ? <HandsOnStage bench={bench} /> : <NotBuilt key={screen} screen={screen} />}
+      stage={studying ? <StudyStage session={session} evidence={evidence} /> : onLabs ? <HandsOnStage bench={bench} />
+        : onGuide ? <GuideStage guide={guide} onLab={openLab} /> : <NotBuilt key={screen} screen={screen} />}
       evidencePanel={studying ? <Evidence session={session} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}
       dock={studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)} />
-        : onLabs ? <HandsOnDock bench={bench} /> : undefined}
+        : onLabs ? <HandsOnDock bench={bench} /> : onGuide ? <GuideDock guide={guide} /> : undefined}
     />
     <ToastHost />
     </>

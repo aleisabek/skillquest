@@ -477,8 +477,8 @@
 @container sq-card (max-width: 46rem) {
   .sq-wb { grid-template-columns: minmax(0, 1fr); }
   .sq-wb-list { border-right: 0; }
-  .sq-frame[data-view="list"] .sq-wb-lab, .sq-frame[data-view="lab"] .sq-wb-list { display: none; }
-  .sq-frame[data-view="lab"] .sq-btn.sq-wb-back { display: inline-flex; }
+  .sq-frame[data-view="list"] .sq-wb-lab, .sq-frame[data-view="lab"] .sq-wb-list, .sq-frame[data-view="lesson"] .sq-wb-list { display: none; }
+  .sq-frame[data-view="lab"] .sq-btn.sq-wb-back, .sq-frame[data-view="lesson"] .sq-btn.sq-wb-back { display: inline-flex; }
 }
 /* rows: the option-card recipe, with a state mark where the keycap would be (○ not started, ◐ started, ✓ passed) */
 .sq-rows { display: grid; gap: .4rem; }
@@ -503,7 +503,10 @@
 .sq-wb-title { margin: 0; font: 600 1.2em/1.25 var(--sq-font-display); text-wrap: balance; }
 .sq-wb-goal { flex: none; margin: 0; font-size: .86em; line-height: 1.45; color: var(--sq-text-muted); }
 /* the run sheet takes the room that is left and scrolls inside itself */
-.sq-wb-lab > .sq-term { flex: 1 1 8rem; min-height: 6.5rem; overflow-y: auto; scrollbar-width: thin; }
+.sq-wb-lab > .sq-term { flex: 1 1 8rem; min-width: 0; max-width: 100%; min-height: 6.5rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+/* A long line of the run sheet wraps inside the well, at any character if it has to (a path, a pipeline): it is never
+   cut off at the right edge and never scrolls sideways. The line keeps its own spaces (pre-wrap), as a terminal does. */
+.sq-wb-lab > .sq-term > span { min-width: 0; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .sq-m-lines > [data-still] { animation: none; }   /* lines already on screen stay still; only the newest are revealed */
 /* HINTS, as `sq-lab hint` gives them: one more each time, each giving away more than the one before (the first says
    where to look, the last is next to the fix). The newest is the one to act on; earlier ones FADE back (muted, no fill). */
@@ -530,6 +533,138 @@
 .sq-codenote { flex: 1 1 12rem; min-width: 0; font-size: .8em; line-height: 1.4; color: var(--sq-text-muted); overflow-wrap: anywhere; }
 .sq-codenote[data-tone="bad"] { color: var(--sq-bad); }
 .sq-wb-lab > .sq-verdict { flex: none; font-size: .9em; }
+
+/* ---------- Guide: the lessons (guide/Guide.tsx) ---------- */
+/* The same wide card and two panes as the workbench above (.sq-wb): the list of lessons, and the lesson that is open.
+   The lesson pane NEVER scrolls: a section is one page, and a section too long for the page is laid out in columns as
+   wide as the page (.sq-ls-flow), one column showing at a time. Only the list scrolls, inside its own pane. */
+.sq-ls-filter { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .6rem; }
+.sq-ls-filter select {
+  min-width: 0; padding: .4rem .5rem; font-size: .86rem; color: var(--sq-text);
+  background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s);
+}
+.sq-ls-group { display: grid; gap: .4rem; min-width: 0; }
+/* the pane: its size comes from the card's grid, never from the lesson, so it can be a size container */
+.sq-ls { overflow: hidden; container: sq-lesson / size; }
+.sq-ls > .sq-wb-head > .sq-zone { min-width: 0; }
+.sq-ls > .sq-wb-head .sq-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the route: one numbered stop per section. It never grows past a comfortable stop size, however few stops there are. */
+.sq-ls-route { flex: none; max-width: min(100%, calc(var(--n, 8) * 2.6rem)); max-height: 1.6rem; }   /* its height follows its width: on a wide, short card it took the page's room */
+.sq-ls-route text { font-size: 11px; letter-spacing: 0; }
+.sq-ls-cap { flex: none; display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.sq-ls-cap > .sq-kicker { flex: 1 1 auto; min-width: 0; color: var(--sq-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* one line: a wrapped caption took the page's room on a phone */
+.sq-ls-cap > :last-child { flex: none; }
+.sq-ls-cap b { color: var(--sq-text); }
+/* the page. .sq-ls-stage clips the entrance (a page slides in from the side); .sq-ls-page is what enters. */
+.sq-ls-stage { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.sq-ls-page { min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.sq-ls-view { min-width: 0; min-height: 0; overflow: hidden; }
+/* Columns exactly as wide as the page, 2rem apart. --p is the column showing: the row of columns moves one page width
+   (100% of this element) plus the gap for each. Nothing is animated here; the page's entrance is on .sq-ls-page. */
+.sq-ls-flow {
+  height: 100%; column-count: 1; column-gap: 2rem; column-fill: auto; line-height: 1.55;
+  translate: calc(var(--p, 0) * (-100% - 2rem)) 0;
+}
+.sq-ls-flow > * + * { margin-top: .8em; }
+.sq-ls-flow p { margin: 0 0 .65em; }
+.sq-ls-flow :is(p, li, pre, .sq-ls-ask, .sq-answer, .sq-verdict) { break-inside: avoid; }
+.sq-ls-flow .sq-rich ul, .sq-ls-flow .sq-rich ol { margin: .3em 0 .65em; padding-left: 1.25em; }
+.sq-ls-flow .sq-rich ol { list-style: decimal; }
+.sq-ls-flow .sq-rich li { margin-bottom: .35em; }
+.sq-ls-flow .sq-rich pre {
+  margin: .4em 0 .65em; padding: .55em .7em; font: 500 .84em/1.5 var(--sq-font-mono); font-variant-ligatures: none; white-space: break-spaces; overflow-wrap: anywhere;   /* break-spaces: a run of spaces at a wrap point wraps too; with pre-wrap it hangs past the column, into the next page */
+  color: var(--sq-term-text); background: var(--sq-term-bg); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-s); box-shadow: inset 0 2px 6px var(--sq-lo);
+}
+.sq-ls-flow .sq-rich pre code { padding: 0; border: 0; background: none; font-size: 1em; }
+.sq-ls-flow .sq-note { display: block; }
+.sq-ls-flow .sq-note > .sq-label, .sq-ls-flow .sq-note > span, .sq-ls-flow .sq-note > code { display: block; margin-bottom: .4em; }
+.sq-ls-flow button.sq-answer { width: 100%; font-size: .86em; cursor: pointer; }
+.sq-ls-small { margin: 0; font-size: .86em; line-height: 1.45; color: var(--sq-text-muted); }
+.sq-ls-quote { font-style: italic; }
+.sq-ls-quote::before { content: "“"; } .sq-ls-quote::after { content: "”"; }
+.sq-ls-cmd {
+  width: fit-content; max-width: 100%; padding: .35em .55em; font: 600 .88em/1.4 var(--sq-font-mono); font-variant-ligatures: none; overflow-wrap: anywhere;
+  color: var(--sq-syn-cmd); background: var(--sq-term-bg); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-s);
+}
+.sq-btn.sq-ls-go { min-height: 2.2rem; padding: .3rem .8rem; font-size: .86em; }
+/* Inside the columns everything is block layout, never grid or flex: these boxes are split across the page's columns,
+   and Blink can lay out a grid or flex item that does not fit a short column again and again without end (the tab
+   froze and grew to many gigabytes at 360x640 with larger text, on a lesson's Mistakes page). A mark sits in its
+   box's left padding instead of in a grid column. */
+.sq-ls-mistakes { list-style: none; margin: 0; padding: 0; }
+.sq-ls-mistakes > li { position: relative; padding-left: 2.1em; }
+.sq-ls-mistakes > li + li { margin-top: .55em; }
+.sq-ls-mistakes .sq-mark { position: absolute; left: 0; top: .15em; color: var(--sq-bad); border-color: var(--sq-bad); }
+.sq-ls-flow .sq-verdict { display: block; position: relative; padding-left: 2.6em; }
+.sq-ls-flow .sq-verdict > .sq-mark { position: absolute; left: .7em; top: .55em; }
+.sq-ls-link { padding: .55em .75em; background: var(--sq-surface-2); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1); }
+.sq-ls-ask { display: block; width: 100%; padding: 0; font: inherit; font-weight: 600; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+.sq-ls-link > p { margin: .5em 0 .6em; color: var(--sq-text-muted); }
+/* the recall page: what you remember, typed (never saved). The box takes the room that is left. */
+.sq-ls-recall { min-height: 0; display: flex; flex-direction: column; gap: .6rem; line-height: 1.5; }
+.sq-ls-recall > p { flex: none; margin: 0; }
+.sq-ls-recall > textarea {
+  flex: 1 1 4rem; min-height: 3rem; width: 100%; resize: none; padding: .6em .75em; font: inherit; line-height: 1.5; color: var(--sq-text);
+  background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-m); box-shadow: inset 0 1px 3px var(--sq-lo);
+}
+/* the scene: the picture takes the room that is left, the strip under it has a fixed height, so nothing moves from step to step */
+.sq-ls-watch { min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: .6rem; }
+.sq-ls-strip { height: 8.2em; overflow-y: auto; scrollbar-width: thin; display: grid; align-content: start; gap: .45em; padding: .55em .75em; font-size: .88em; line-height: 1.45; background: var(--sq-well); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: inset 0 1px 2px var(--sq-lo); }
+.sq-ls-say { margin: 0; display: grid; gap: .2em; }
+.sq-ls-say b { color: var(--sq-accent); font-weight: 650; }
+.sq-ls-asks { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sq-ls-asks > .sq-btn { min-height: 2rem; padding: .25rem .7rem; font-size: .92em; }
+.sq-ls-asks > .sq-btn[aria-pressed="true"] { color: var(--sq-text); background: var(--sq-accent-soft); border-color: var(--sq-accent); }
+.sq-ls-reply { margin: 0; color: var(--sq-text-muted); }
+/* A short pane (a phone, or a short laptop window) gives the room to the page: first the line above the title goes,
+   then, on the scene's page only, the title and the route too. The caption line under them still says where you are. */
+@container sq-lesson (max-height: 30rem) {
+  .sq-ls > .sq-wb-head .sq-label { display: none; }
+  .sq-ls > .sq-wb-head .sq-wb-title { font-size: 1.05em; }
+  .sq-ls[data-kind="watch"] > .sq-wb-head, .sq-ls[data-kind="watch"] > .sq-ls-route { display: none; }
+  .sq-ls-strip { height: 7em; font-size: .82em; }
+}
+/* a very short pane (a short laptop window in Classic, larger text): the picture keeps a readable size, the strip
+   under it gives up a line (it scrolls its own words, never the page) */
+@container sq-lesson (max-height: 18rem) {
+  .sq-ls-strip { height: 4.8em; }
+}
+/* a section that has been opened: a full, solid, neutral box (to come = the low line; showing = the hollow box) */
+.sq-segs i[data-state="seen"] { transform: none; background: var(--sq-border-strong); }
+
+/* the scene's own picture (guide/Scene.tsx). The classes are the vanilla scenes' (../../src/scenes.js); the colors are tokens. */
+.sq-scene { display: block; width: 100%; height: 100%; min-height: 0; font-family: var(--sq-font-body); }
+.sq-scene .sc { transition: opacity var(--sq-dur-4) var(--sq-ease-out), fill var(--sq-dur-4) var(--sq-ease-out), stroke var(--sq-dur-4) var(--sq-ease-out), transform var(--sq-dur-4) var(--sq-ease-out); }
+.sq-scene text.sc { animation: sq-fade var(--sq-dur-3) var(--sq-ease-out) backwards; }   /* new words fade in (Scene.tsx re-makes a text whose words changed) */
+.sq-scene text { fill: var(--sq-text); font-size: 15px; }
+.sq-scene .sc-head, .sq-scene .sc-res { fill: var(--sq-text); font-size: 16px; font-weight: 700; }
+.sq-scene .sc-cell { fill: transparent; stroke: var(--sq-border-strong); stroke-width: 1; }
+.sq-scene .sc-cell.net { fill: var(--sq-accent-soft); stroke: var(--sq-accent); }
+.sq-scene .sc-cell.host { fill: transparent; stroke: var(--sq-accent-2); stroke-dasharray: 3 2; stroke-width: 1.4; }
+.sq-scene .sc-bitt { font-weight: 600; }
+.sq-scene .sc-bitt.dim { opacity: .6; }
+.sq-scene .sc-bitt.focus, .sq-scene .sc-val.focus { fill: var(--sq-accent-2); }
+.sq-scene .sc-oct, .sq-scene .sc-sub, .sq-scene .sc-lab, .sq-scene .sc-tick { fill: var(--sq-text-muted); }
+.sq-scene .sc-oct.focus { fill: var(--sq-text); font-weight: 700; }
+.sq-scene .sc-bar { fill: var(--sq-accent); transform-box: fill-box; transform-origin: left center; transform: scaleX(0); }
+.sq-scene .sc-bar.on { transform: scaleX(1); }
+.sq-scene .sc-legend { letter-spacing: .06em; }
+.sq-scene .sc-l-net { fill: var(--sq-accent); } .sq-scene .sc-l-host { fill: var(--sq-accent-2); }
+.sq-scene .sc-val { font-weight: 700; }
+.sq-scene .sc-rule { stroke: var(--sq-text-muted); stroke-width: 1.2; }
+.sq-scene .sc-block { fill: var(--sq-accent-soft); stroke: var(--sq-accent); stroke-width: 1.2; }
+.sq-scene .sc-tick.focus { fill: var(--sq-accent-2); font-weight: 700; }
+.sq-scene .sc-mark { fill: var(--sq-accent-2); font-weight: 700; }
+.sq-scene .sc-box { fill: var(--sq-surface-2); stroke: var(--sq-border-strong); stroke-width: 1; }
+.sq-scene .sc-box.hit { fill: var(--sq-accent-soft); stroke: var(--sq-accent); stroke-width: 1.6; }
+.sq-scene .sc-box.ok { fill: var(--sq-ok-soft); stroke: var(--sq-ok); stroke-width: 1.6; }
+.sq-scene .sc-box.bad, .sq-scene .sc-cell.bad { fill: var(--sq-bad-soft); stroke: var(--sq-bad); stroke-width: 1.6; }
+.sq-scene .sc-node { fill: var(--sq-surface-2); stroke: var(--sq-accent); stroke-width: 2; }
+.sq-scene .sc-node.bad { fill: var(--sq-bad-soft); stroke: var(--sq-bad); }
+.sq-scene text.ok { fill: var(--sq-ok); font-weight: 700; }
+.sq-scene text.bad { fill: var(--sq-bad); font-weight: 700; }
+.sq-scene .hide { opacity: 0; } .sq-scene .ghost { opacity: .15; } .sq-scene .skip { opacity: .4; }
+.sq-scene .strike { text-decoration: line-through; }
 
 /* ---------- toast: what the engine has to say (a rank, a lab passed, a save that failed). It never takes a click. ---------- */
 .sq-toast {
