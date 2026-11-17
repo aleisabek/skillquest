@@ -791,10 +791,31 @@ in the nav. Every screen now uses it for real (section 14.5 says which piece goe
    once it has been opened? The comment in the file says what to change.
 6. ~~What feeds the dial on Today?~~ The share of today's loop that is done (0 to 4 steps), captioned that way. Job
    prep's dial is the average share retained now. Change `today/Today.tsx` (`Loop`) if you want the practice score.
-7. `reviewsFirst()` in `web/src/today/loop.ts`: when should Next up send you to reviews before Practice? It returns
-   false (the vanilla order) until you choose; `AUTONOMOUS_DECISIONS.md` decision 1 lists the trade-offs.
-8. `mixOlder` in `src/mix.js` already picks one same-track older skill; picking by SY0-801 objective instead is the
-   open step (`V2_FULL_COUNCIL_REPORT.md`, item 1). Engine behaviour, so yours to approve.
+7. ~~`reviewsFirst()`~~ Decided in the V2 run: reviews first when due >= the day's cap, or when the exam is 14 days
+   away or less and due >= half the cap (`AUTONOMOUS_DECISIONS.md` V2-1). Change `REVIEWS_EXAM_WINDOW` or the rule to tune.
+8. ~~Same-objective `mixOlder`~~ Done in the V2 run: same SY0-801 domain first when both skills are tagged, else same
+   track (V2-9). 12 of 37 sec skills have no domain tags yet; tagging them would also change the exam's domain drills.
+
+## 13b. V2 upgrade (2026-11-17)
+
+What the V2 run added, with the reasons and how to revert each in `AUTONOMOUS_DECISIONS.md` (V2-1 to V2-15) and the
+checklist in `V2_UPGRADE_STATE.md`.
+
+- **Artifact split.** A question whose prompt holds a `<pre>` or `<table>` is `data-artifact` (`hasArtifact`,
+  `study/StudyStage.tsx`). At 1024px and wider its card widens to 68rem and, from a 46rem card, splits 50/50: the
+  artifact and question left, options and feedback right. PBQs already split at the same card width.
+- **Focus lighting.** Static, Calm-safe dimming: Today's non-next loop steps (.78, done .6), locked Job prep goals
+  (.62), and the hidden-answer panel of an unflipped card (.62) under a prompt in a soft accent pool.
+- **Semantic highlighting** (`study/highlight.ts`). JSON/IAM, HTTP, SQL and command lines inside content `<pre>` and
+  `<code>` get meaning colors from `--sq-syn-*` (tokens.css), which derive from each look's accent, ok, bad and warn.
+  Text nodes and spans only; prose and logs stay plain.
+- **Scene step glow** (`glow()` in `motion/motion.ts`, called by `guide/Scene.tsx`): elements a step changed glow once,
+  on `filter`, never in Calm.
+- **Phone scene balance.** A lesson pane under 27rem wide and at least 24rem tall gives the scene the height its shape
+  needs (at most 58% of the pane) and the caption the rest.
+- **Exam UX** (wave 1): pace in the clock pill, Next flagged (N), dock segments jump, flagged count on phones;
+  exam-focus tile on Today; `reviewsFirst()`.
+- **Shared helpers.** `pad()` lives in `shell/AppShell.tsx`. The Classic nav strip fades the edge that has more to scroll.
 
 ## 14. Motion system
 

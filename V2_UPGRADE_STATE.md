@@ -26,13 +26,15 @@ after every item. Decisions: `AUTONOMOUS_DECISIONS.md` (section "V2 upgrade").
 - [x] Guide SVG step transitions (changed elements glow once; none in Calm)
 - [x] Semantic highlighting for JSON/IAM, HTTP, CLI flags, SQL (`study/highlight.ts`)
 - [x] Phone diagram/prompt balance at 360-390 (captions scrolled at 390: 183 -> 117)
-- [ ] Checkpoint commit 3
+- [x] Checkpoint commit 3 (`e2f713d`)
 
 ## Wave 4: verification, docs, release build
-- [ ] root npm test
-- [ ] check:layout all 5 sizes, one at a time
-- [ ] final web build
-- [ ] docs + completion marker, commit 4
+- [x] root npm test (All checks passed)
+- [x] check:layout all 5 sizes, one at a time: 360 ok (last-resort scroll 1.7%), 390 ok (0.0%), 768 ok, 1280 ok, 1366 ok; 0 headless browsers left
+- [x] final web build (`web/dist/index.html`, 1.75 MB)
+- [x] docs (DESIGN_AND_BUILD_SPEC.md 13 and 13b, AUTONOMOUS_DECISIONS.md V2-1 to V2-15) + completion marker, commit 4
 
 ## Next action
-Wave 4: root npm test, then check:layout 360, 390, 768, 1280, 1366 one at a time.
+None. ALL_V2_WAVES_COMPLETE
+
+ALL_V2_WAVES_COMPLETE (2026-11-17)
