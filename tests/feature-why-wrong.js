@@ -19,7 +19,7 @@ let bad = 0; const fail = (...a) => { bad++; if (bad < 40) console.log('FAIL', .
 const txt = h => String(h).replace(/<[^>]+>/g, '').trim();
 
 /* the number of generators that give a reason for every wrong option they show: raise it as more are added, never lower it */
-const FLOOR = 41;
+const FLOOR = 132;
 /* tracks whose fixed QUIZ questions must all have reasons */
 const COMPLETE = ['sec'];
 

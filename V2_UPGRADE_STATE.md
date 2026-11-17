@@ -11,10 +11,10 @@ after every item. Decisions: `AUTONOMOUS_DECISIONS.md` (section "V2 upgrade").
 - [x] Polish: themed scrollbars, sliding pills on Labs|Terminal|SQL and Goals|Practice, `bad` pill tone, completion pulse on Today's dock
 - [x] CI: `web` job runs `npm ci && npm run build` (tsc + token contrast + vite) next to root `npm test`
 - [x] check:layout 360 / 390 / 768 / 1280 / 1366, one at a time: all ok, 0 headless browsers left
-- [ ] Checkpoint commit 1
+- [x] Checkpoint commit 1 (`50a3c83`)
 
 ## Wave 2: src/ content and engine
-- [ ] Wrong-option explanations: fixed questions and generators
+- [ ] Wrong-option explanations: fixed questions and generators (generators: 132/132 done, FLOOR raised to 132; fixed questions: 22/139)
 - [ ] "First moves" ordering PBQs: Cloud, SOC triage, Red Team
 - [ ] Lucky-guess promotion fix (`src/learning.js`) + tests
 - [ ] Remaining quick wins from the roadmap
@@ -35,4 +35,4 @@ after every item. Decisions: `AUTONOMOUS_DECISIONS.md` (section "V2 upgrade").
 - [ ] docs + completion marker, commit 4
 
 ## Next action
-Commit Wave 1.
+Wave 2: wrong-option reasons for the fixed QUIZ questions in src/content.js (q[6]), track by track.

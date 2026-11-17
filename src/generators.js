@@ -33,6 +33,13 @@ const ipStr = a=>a.join('.');
 function maskOf(p){ const m=[]; for(let i=0;i<4;i++){ const b=Math.max(0,Math.min(8,p-i*8)); m.push(256-Math.pow(2,8-b)); } return m.join('.'); }
 function permSym(n){ return [4,2,1].map((b,k)=>(n&b)?'rwx'[k]:'-').join(''); }
 function permStr(d){ return d.split('').map(x=>permSym(+x)).join(''); }
+/* rwxr-x--- back to 750, for the why-wrong reasons */
+function permNum(s){ return [0,1,2].map(i=>s.slice(i*3, i*3+3).split('').reduce((n,c,k)=>n + (c !== '-' ? [4,2,1][k] : 0), 0)).join(''); }
+/* why a public address is not private: names the look-alike trap when there is one */
+const notPrivate = ip=>{ const [a,b] = ip.split('.').map(Number);
+  return a === 172 ? ip+' is public: only 172.16.x.x to 172.31.x.x is private, and '+b+' is outside that.'
+    : a === 192 ? ip+' is public: only 192.168.x.x is private, not 192.'+b+'.x.x.'
+    : ip+' is public: private addresses start with 10, 172.16 to 172.31, or 192.168.'; };
 function privIP(){ return pick([()=>[10,rnd(0,255),rnd(0,255),rnd(1,254)], ()=>[172,rnd(16,31),rnd(0,255),rnd(1,254)], ()=>[192,168,rnd(0,255),rnd(1,254)]])(); }
 function pubIP(){ return pick([()=>[pick([8,23,34,52,66,98,104,151,185,203]),rnd(0,255),rnd(0,255),rnd(1,254)], ()=>[172,pick([15,32,33,40]),rnd(0,255),rnd(1,254)], ()=>[192,pick([167,169,170]),rnd(0,255),rnd(1,254)], ()=>[11,rnd(0,255),rnd(0,255),rnd(1,254)]])(); }
 const PORTS = [[21,'FTP'],[22,'SSH'],[25,'SMTP'],[53,'DNS'],[67,'DHCP (server)'],[80,'HTTP'],[110,'POP3'],[123,'NTP'],[143,'IMAP'],[161,'SNMP'],[389,'LDAP'],[443,'HTTPS'],[445,'SMB (file sharing)'],[3306,'MySQL'],[3389,'RDP (Remote Desktop)']];
@@ -51,7 +58,7 @@ const GEN = {
       ? mcq('net',1,'Which service uses port <code>'+p+'</code> by default?', s, PORTS.map(x=>x[1]), others('Port '+p+' = '+s+'.', PORTS.map(([q, v])=>[v, 'port '+q])))
       : mcq('net',1,'Which port does <b>'+s+'</b> use by default?', p, PORTS.map(x=>x[0]), others(s+' = port '+p+'.', PORTS.map(([q, v])=>[q, v]))); }, {lookup:true}),
   sk('IP addressing', ()=>{ const r = ipStr(privIP()); return mcq('net',1,'Which of these is a <b>private</b> IP address?', r, [ipStr(pubIP()),ipStr(pubIP()),ipStr(pubIP()),ipStr(pubIP())],
-      '<code>'+r+'</code> is private. Private ranges: 10.0.0.0/8, 172.16.0.0 to 172.31.255.255, and 192.168.0.0/16. Watch for look-alikes such as 172.32.x.x or 192.169.x.x, which are public.'); }, {noType:true}),
+      '<code>'+r+'</code> is private. Private ranges: 10.0.0.0/8, 172.16.0.0 to 172.31.255.255, and 192.168.0.0/16. Watch for look-alikes such as 172.32.x.x or 192.169.x.x, which are public.', notPrivate); }, {noType:true}),
   sk('Subnetting', ()=>{ const p = rnd(22,30), h = Math.pow(2,32-p)-2;
       return mcq('net',1,'How many usable host addresses are in a <code>/'+p+'</code> network?', h, [h+2, Math.pow(2,33-p)-2, Math.pow(2,31-p)-2, h+1],
       'Usable hosts = 2^(32 − '+p+') − 2 = '+(h+2)+' − 2 = '+h+'. The 2 removed are the network and broadcast addresses.',
@@ -64,7 +71,10 @@ const GEN = {
       Object.fromEntries([-2,-1,1,2].map(k=>[maskOf(p+k), 'that\'s /'+(p+k)+' ('+(p+k)+' ones), '+Math.abs(k)+' bit'+(Math.abs(k)>1?'s':'')+' '+(k<0?'short':'too many')+'.']))); }),
   sk('IP addressing', ()=>{ const kinds = [[()=>[127,0,0,rnd(1,9)],'Loopback: the device talking to itself'],[()=>[169,254,rnd(0,255),rnd(1,254)],'APIPA: the device could not reach a DHCP server'],[privIP,'A normal private address on a local network'],[pubIP,'A public address on the internet']];
       const [f,m] = pick(kinds); const ip = ipStr(f());
-      return mcq('net',1,'A device shows the address <code>'+ip+'</code>. What does that tell you?', m, kinds.map(k=>k[1]), '<code>'+ip+'</code>: '+m+'. How to tell: 127.x.x.x is loopback; 169.254.x.x is APIPA (no DHCP server answered); 10.x.x.x, 172.16.x.x to 172.31.x.x and 192.168.x.x are private; everything else is public.'); }, {lookup:true})
+      return mcq('net',1,'A device shows the address <code>'+ip+'</code>. What does that tell you?', m, kinds.map(k=>k[1]), '<code>'+ip+'</code>: '+m+'. How to tell: 127.x.x.x is loopback; 169.254.x.x is APIPA (no DHCP server answered); 10.x.x.x, 172.16.x.x to 172.31.x.x and 192.168.x.x are private; everything else is public.', {'Loopback: the device talking to itself':'Loopback addresses are 127.x.x.x only, and this is not one.',
+        'APIPA: the device could not reach a DHCP server':'APIPA addresses are 169.254.x.x only, and this is not one.',
+        'A normal private address on a local network':'Private addresses are 10.x.x.x, 172.16.x.x to 172.31.x.x and 192.168.x.x, and this is not one of those.',
+        'A public address on the internet':'This address sits in a reserved range (loopback, APIPA or private), so it is not a public address.'}); }, {lookup:true})
  ],2:[
   sk('Subnetting', ()=>{ const p = rnd(25,29), blk = Math.pow(2,32-p), a=[192,168,rnd(0,255),rnd(1,254)], net = a[3]-a[3]%blk, bc = net+blk-1, wantNet = Math.random()<.5;
       const pre = a.slice(0,3).join('.')+'.'; const right = pre+(wantNet?net:bc);
@@ -83,7 +93,8 @@ const GEN = {
       const others = [];
       for(let s=0;s<256;s+=blk) if(s!==net) others.push(s + rnd(1, blk-2));
       return mcq('net',2,'Which host is in the same subnet as <code>10.1.'+c+'.'+d+'/'+p+'</code>?', '10.1.'+c+'.'+inSame, shuffle(others).slice(0,5).map(x=>'10.1.'+c+'.'+x),
-        '/'+p+' makes blocks of '+blk+'. '+d+' is in the block '+net+' to '+(net+blk-1)+', and so is '+inSame+'.'); }, {noType:true}),
+        '/'+p+' makes blocks of '+blk+'. '+d+' is in the block '+net+' to '+(net+blk-1)+', and so is '+inSame+'.',
+        o=>{ const x = +o.split('.')[3], s = x - x % blk; return o+' is in the block '+s+' to '+(s+blk-1)+', not '+net+' to '+(net+blk-1)+'.'; }); }, {noType:true}),
   sk('DNS records', ()=>{ const [t,m] = pick(DNSR); return Math.random()<.5
       ? mcq('net',2,'What does a DNS <b>'+t+'</b> record do?', m, DNSR.map(x=>x[1]), others(t+': '+m+'.', DNSR.map(([k, v])=>[v, 'the '+k+' record'])))
       : mcq('net',2,'Which DNS record type: "'+m+'"?', t, DNSR.map(x=>x[0]), others(t+': '+m+'.', DNSR)); }, {lookup:true})
@@ -92,10 +103,10 @@ const GEN = {
   sk('Permissions', ()=>{ const d = [7,pick([7,5,4,6]),pick([5,4,0,6,1])].join(''), r = permStr(d);
       const wr = [permStr([d[0],d[2],d[1]].join('')), permStr('7'+d[1]+'7'), permStr(String(+d[0]-1 >= 0 ? (+d[0]===7?6:7) : 7)+d.slice(1)), permStr(d[1]+d[0]+d[2]), permStr('6'+d[1]+d[2])];
       return mcq('linux',1,'What permissions does <code>chmod '+d+' file</code> set?', r, wr,
-        'Each digit is owner, group, others. r=4, w=2, x=1. '+d.split('').map(x=>x+' = '+permSym(+x)).join(', ')+'.'); }),
+        'Each digit is owner, group, others. r=4, w=2, x=1. '+d.split('').map(x=>x+' = '+permSym(+x)).join(', ')+'.', o=>'That is what chmod '+permNum(o)+' sets, not chmod '+d+'.'); }),
   sk('Permissions', ()=>{ const d = [pick([7,6]),pick([5,4,6,0]),pick([4,0,5])].join(''), s = permStr(d);
       return mcq('linux',1,'Which number matches the permissions <code>'+s+'</code>?', d, [d[0]+d[2]+d[1], d[1]+d[0]+d[2], '7'+d.slice(1), d.slice(0,2)+'7', '777'],
-        'Add r=4, w=2, x=1 for each group of three: '+[0,1,2].map(i=>s.slice(i*3,i*3+3)+' = '+d[i]).join(', ')+'.'); }),
+        'Add r=4, w=2, x=1 for each group of three: '+[0,1,2].map(i=>s.slice(i*3,i*3+3)+' = '+d[i]).join(', ')+'.', o=>o+' gives '+permStr(o)+', not '+s+'.'); }),
   sk('Everyday commands', ()=>{ const f = pick(FILES), w = pick(WORDS);
       const T = [['Show the contents of '+f,'cat '+f],['Count the lines in '+f,'wc -l '+f],['Show the first 10 lines of '+f,'head '+f],['Show the last 10 lines of '+f,'tail '+f],['Delete '+f,'rm '+f],['Rename '+f+' to old_'+f,'mv '+f+' old_'+f],['Find lines containing "'+w+'" in '+f,'grep '+w+' '+f],['Copy '+f+' into /tmp','cp '+f+' /tmp/']];
       const [task, ans] = pick(T);
@@ -107,21 +118,29 @@ const GEN = {
  ],2:[
   sk('Permissions', ()=>{ const b = pick(['r--','--x','r-x','-wx','rwx','rw-','-w-']), r = b[0]==='r', x = b[2]==='x', w = b[1]==='w' && x;
       const can = (r,x,w)=>!r && !x ? 'Nothing: not list, open or create' : [r ? 'List the names' : 'Not list the names', x ? 'open a file by its name' : 'not open any file', w ? 'create or delete files' : 'not create or delete'].join(', ');
-      const all = []; for(const R of [0,1]) for(const X of [0,1]) for(const W of [0,1]) if(!W || X) all.push(can(R,X,W));
+      const all = [], bitsOf = new Map(); for(const R of [0,1]) for(const X of [0,1]) for(const W of [0,1]) if(!W || X){ const o = can(R,X,W); all.push(o);
+        bitsOf.set(o, !R && !X ? '--- (or -w-, since w does nothing without x)' : (R?'r':'-')+(W?'w':'-')+(X?'x':'-')); }
       return mcq('linux',2,'You own the folder <code>reports</code>; its owner permissions are <code>'+b+'</code>. The files inside are readable by you. What can you do in it?', can(r,x,w), all,
-        'On a folder, r lists the names, x lets you pass through to an entry by name, and w (only together with x) creates or deletes entries. '+b+': '+can(r,x,w).toLowerCase()+'.'); }),
+        'On a folder, r lists the names, x lets you pass through to an entry by name, and w (only together with x) creates or deletes entries. '+b+': '+can(r,x,w).toLowerCase()+'.', o=>'That is what '+bitsOf.get(o)+' would allow on a folder, and these are '+b+'.'); }),
   sk('Scheduling (cron)', ()=>{ const m = rnd(0,59), h = rnd(0,23), dw = Math.random()<.5 ? '*' : rnd(0,6);
       const when = (x,y)=>'At '+pad2(x)+':'+pad2(y)+(dw==='*'?' every day':' every '+DAYS[dw]);
-      const line = m+' '+h+' * * '+dw;
+      const line = m+' '+h+' * * '+dw, cronWhy = new Map();
+      const note = (o, r)=>{ if(!cronWhy.has(o)) cronWhy.set(o, r); };
+      if(h<60&&m<24) note(when(m,h), 'That swaps the fields: cron lists the minute first ('+m+'), then the hour ('+h+').');
+      else note('Every '+m+' minutes', 'Every few minutes would need */N in the minute field; '+m+' is one fixed minute.');
+      note('Every '+(m||5)+' minutes', 'Every few minutes would need */N in the minute field; '+m+' is one fixed minute.');
+      note(when(h,m).replace(dw==='*'?'every day':'every '+DAYS[dw], dw==='*'?'every Monday':'every day'), dw==='*' ? 'The weekday field is *, so it runs every day, not only on Mondays.' : 'The weekday field is '+dw+' ('+DAYS[dw]+'), so it runs only on that day.');
+      note('On day '+(h||1)+' of every month at '+pad2(0)+':'+pad2(m), 'The day-of-month field is *, so this is not a monthly job: '+h+' is the hour.');
+      note('At '+pad2((h+12)%24)+':'+pad2(m)+(dw==='*'?' every day':' every '+DAYS[dw]), 'Cron uses a 24-hour clock: the hour field '+h+' means '+pad2(h)+':'+pad2(m)+', not '+pad2((h+12)%24)+':'+pad2(m)+'.');
       return mcq('linux',2,'When does the cron line <code>'+line+' /opt/job.sh</code> run?', when(h,m),
         [h<60&&m<24?when(m,h):'Every '+m+' minutes', 'Every '+(m||5)+' minutes', when(h,m).replace(dw==='*'?'every day':'every '+DAYS[dw], dw==='*'?'every Monday':'every day'), 'On day '+(h||1)+' of every month at '+pad2(0)+':'+pad2(m), 'At '+pad2((h+12)%24)+':'+pad2(m)+(dw==='*'?' every day':' every '+DAYS[dw])],
-        'Cron fields: minute ('+m+'), hour ('+h+'), day of month (*), month (*), weekday ('+dw+(dw==='*'?' = any':' = '+DAYS[dw])+').'); }),
+        'Cron fields: minute ('+m+'), hour ('+h+'), day of month (*), month (*), weekday ('+dw+(dw==='*'?' = any':' = '+DAYS[dw])+').', cronWhy); }),
   sk('Admin tools', ()=>{ const T = [['See which filesystem is full','df -h'],['Find which folders use the most space','du -sh /var/* | sort -h'],['Check memory usage','free -h'],['See which programs listen on which ports','ss -tulpn'],['Restart a service','systemctl restart nginx'],['Read a service\'s log','journalctl -u nginx'],['Edit scheduled jobs','crontab -e'],['Change a file\'s owner','chown user:group file']];
       const [t,a] = pick(T); return mcq('linux',2,'Task: <b>'+t+'</b>. Which command does it?', '<code>'+a+'</code>', T.map(x=>'<code>'+x[1]+'</code>'), others('<code>'+a+'</code> does it.', T.map(([k, v])=>['<code>'+v+'</code>', k]))); }, {lookup:true})
  ]},
  code:{1:[
   sk('HTTP & APIs', ()=>{ const [c,m] = pick(HTTP); return Math.random()<.5
-      ? mcq('code',1,'An API returns status <code>'+c+'</code>. What does it mean?', m, HTTP.map(x=>x[1]), c+' = '+m+'. 2xx success, 3xx redirect, 4xx client error, 5xx server error.')
+      ? mcq('code',1,'An API returns status <code>'+c+'</code>. What does it mean?', m, HTTP.map(x=>x[1]), c+' = '+m+'. 2xx success, 3xx redirect, 4xx client error, 5xx server error.', o=>{ const h = HTTP.find(x=>x[1]===o); return h ? 'That meaning is status '+h[0]+', not '+c+'.' : ''; })
       : mcq('code',1,'Which status code means: "'+m+'"?', c, HTTP.map(x=>x[0]), others(c+' = '+m+'.', HTTP)); }, {lookup:true}),
   sk('Python', ()=>{ const kind = rnd(0,4);
       /* rank rows by a computed score (the "score a CSV, sort it" scripting pattern): the answer is worked out from the rows */
@@ -130,12 +149,17 @@ const GEN = {
         if(rows.filter(r=>score(r) === top).length > 1) return null;   /* a tie would make sorted()'s order the real lesson */
         const best = rows.find(r=>score(r) === top)[0];
         return mcq('code',1,'What does this print?<br><code>rows = ['+rows.map(r=>'("'+r[0]+'", '+r[1]+', '+r[2]+')').join(', ')+']</code><br><code>top = sorted(rows, key=lambda r: r[1]*'+w+' + r[2], reverse=True)[0]</code><br><code>print(top[0])</code>',
-          best, hosts, 'Each row is (host, failed logins, alerts). The key scores each row: '+rows.map(r=>r[0]+' = '+r[1]+'×'+w+' + '+r[2]+' = '+score(r)).join(', ')+'. reverse=True puts the highest score first, so [0] is '+best+'.'); }
-      if(kind===0){ const a = rnd(7,40), b = rnd(2,6), r = Math.floor(a/b); return mcq('code',1,'What does Python print? <code>print('+a+' // '+b+')</code>', r, [r+1, r-1, (a/b).toFixed(1), a%b], '// is floor division: '+a+' ÷ '+b+' = '+(a/b).toFixed(2)+', rounded down to '+r+'.'); }
-      if(kind===1){ const a = rnd(7,40), b = rnd(2,6), r = a%b; return mcq('code',1,'What does Python print? <code>print('+a+' % '+b+')</code>', r, [Math.floor(a/b), r+1, b-r===r?r+2:b-r, 0, 1], '% gives the remainder: '+a+' = '+b+' × '+Math.floor(a/b)+' + '+r+'.'); }
+          best, hosts, 'Each row is (host, failed logins, alerts). The key scores each row: '+rows.map(r=>r[0]+' = '+r[1]+'×'+w+' + '+r[2]+' = '+score(r)).join(', ')+'. reverse=True puts the highest score first, so [0] is '+best+'.', o=>{ const r = rows.find(x=>x[0]===o); return r ? o+' scores '+score(r)+', lower than '+best+'\'s '+top+'.' : ''; }); }
+      if(kind===0){ const a = rnd(7,40), b = rnd(2,6), r = Math.floor(a/b); return mcq('code',1,'What does Python print? <code>print('+a+' // '+b+')</code>', r, [r+1, r-1, (a/b).toFixed(1), a%b], '// is floor division: '+a+' ÷ '+b+' = '+(a/b).toFixed(2)+', rounded down to '+r+'.',
+        new Map([[String(r+1), 'That rounds up, and // always rounds down.'], [(a/b).toFixed(1), 'That is ordinary division (/), and // drops the fraction.'], [String(a%b), 'That is the remainder ('+a+' % '+b+'), not the quotient.'], [String(r-1), 'That is one less than '+a+' ÷ '+b+' rounded down.']])); }
+      if(kind===1){ const a = rnd(7,40), b = rnd(2,6), r = a%b; return mcq('code',1,'What does Python print? <code>print('+a+' % '+b+')</code>', r, [Math.floor(a/b), r+1, b-r===r?r+2:b-r, 0, 1], '% gives the remainder: '+a+' = '+b+' × '+Math.floor(a/b)+' + '+r+'.',
+        o=>+o === Math.floor(a/b) ? 'That is the quotient ('+a+' // '+b+'), not the remainder.' : 'The remainder is what is left over: '+a+' − '+b+' × '+Math.floor(a/b)+' = '+r+'.'); }
       if(kind===2){ const xs = shuffle(['web','db','vpn','dns','mail','pos']).slice(0,rnd(3,5)), i = rnd(-1, xs.length-1), r = xs[(i+xs.length)%xs.length];
-        return mcq('code',1,'What does this print?<br><code>items = ['+xs.map(x=>'"'+x+'"').join(', ')+']</code><br><code>print(items['+i+'])</code>', r, xs, 'Python counts from 0'+(i<0?', and -1 means the last item':'')+', so items['+i+'] is "'+r+'" and print shows it without quotes.'); }
-      const xs = Array.from({length:rnd(2,6)},()=>rnd(1,9)); return mcq('code',1,'What does Python print? <code>print(len(['+xs.join(', ')+']))</code>', xs.length, [xs.length+1, xs.length-1, xs.reduce((s,x)=>s+x,0), Math.max(...xs)], 'len() counts the items: '+xs.length+'.'); }),
+        return mcq('code',1,'What does this print?<br><code>items = ['+xs.map(x=>'"'+x+'"').join(', ')+']</code><br><code>print(items['+i+'])</code>', r, xs, 'Python counts from 0'+(i<0?', and -1 means the last item':'')+', so items['+i+'] is "'+r+'" and print shows it without quotes.',
+        o=>'"'+o+'" is items['+xs.indexOf(o)+'], counting from 0.'); }
+      const xs = Array.from({length:rnd(2,6)},()=>rnd(1,9)); return mcq('code',1,'What does Python print? <code>print(len(['+xs.join(', ')+']))</code>', xs.length, [xs.length+1, xs.length-1, xs.reduce((s,x)=>s+x,0), Math.max(...xs)], 'len() counts the items: '+xs.length+'.',
+        new Map([[String(xs.reduce((s,x)=>s+x,0)), 'That is the sum of the items, and len() counts them.'], [String(Math.max(...xs)), 'That is the largest item, and len() counts the items.'],
+          [String(xs.length+1), 'Count the items again: there are '+xs.length+'.'], [String(xs.length-1), 'Count the items again: there are '+xs.length+'.']])); }),
   sk('Git', ()=>{ const T = [['Save a snapshot of staged changes','git commit -m "message"'],['Stage every changed file','git add .'],['Send your commits to GitHub','git push'],['Get teammates\' latest commits','git pull'],['See what changed and what is staged','git status'],['Create a branch and switch to it','git switch -c new-feature'],['See commit history in short form','git log --oneline'],['Safely undo a pushed commit','git revert &lt;commit&gt;']];
       const [t,a] = pick(T); return mcq('code',1,'Task: <b>'+t+'</b>. Which Git command does it?', '<code>'+a+'</code>', T.map(x=>'<code>'+x[1]+'</code>'), others('<code>'+a+'</code> does it.', T.map(([k, v])=>['<code>'+v+'</code>', k]))); }, {lookup:true})
  ],2:[
@@ -160,12 +184,12 @@ const GEN = {
       const [re, ok, bad] = pick(P), R = new RegExp(re);
       if(!R.test(ok) || bad.some(b=>R.test(b))) return null;
       return mcq('code',2,'Which line matches the regex <code>'+esc(re)+'</code>?', '<code>'+esc(ok)+'</code>', bad.map(b=>'<code>'+esc(b)+'</code>'),
-        esc(ok)+' matches: '+WHY[re]+' Symbols: ^ = start of line, $ = end of line, \\d = a digit, {n} = exactly n.'); }, {lookup:true}),
+        esc(ok)+' matches: '+WHY[re]+' Symbols: ^ = start of line, $ = end of line, \\d = a digit, {n} = exactly n.', ()=>'It does not match: '+WHY[re]); }, {lookup:true}),
   sk('Logging', ()=>{ const L = [['Disk is 90% full','WARNING'],['Payment service crashed','ERROR'],['User logged in','INFO'],['Variable x = 42 inside loop','DEBUG'],['Database is unreachable; nothing works','CRITICAL'],
         ['Retrying connection, attempt 2 of 5','WARNING'],['Server started on port 8080','INFO'],['Config file missing; using defaults','WARNING'],
         ['Order 1234 failed to save','ERROR'],['Request headers dumped for troubleshooting','DEBUG'],['Every server in the cluster is down','CRITICAL'],
         ['Nightly backup finished','INFO'],['Disk write failed; file not saved','ERROR'],['Function called with a=1, b=2','DEBUG'],['TLS certificate expires in 7 days','WARNING']];
-      const [m,l] = pick(L); return mcq('code',2,'Which logging level fits: "'+m+'"?', l, ['DEBUG','INFO','WARNING','ERROR','CRITICAL'], m+' = '+l+'. DEBUG < INFO < WARNING < ERROR < CRITICAL.'); }, {lookup:true})
+      const [m,l] = pick(L); return mcq('code',2,'Which logging level fits: "'+m+'"?', l, ['DEBUG','INFO','WARNING','ERROR','CRITICAL'], m+' = '+l+'. DEBUG < INFO < WARNING < ERROR < CRITICAL.', LEVEL_DEF); }, {lookup:true})
  ]},
  sql:{1:[], 2:[]}
 };
@@ -179,6 +203,30 @@ const EVENTS = [[4624,'A successful logon'],[4625,'A failed logon'],[4634,'A log
 const STEPS = ['Identify the problem','Establish a theory of probable cause','Test the theory','Make a plan of action','Implement the fix or escalate','Verify it works and prevent repeats','Document everything'];
 const STLC = ['Requirement analysis','Test planning','Test case design','Test environment setup','Test execution','Test closure'];
 const BUGFLOW = ['New','Assigned','Open','Fixed','Retest','Verified','Closed'];
+/* why-wrong reasons for the support, QA and code lookups */
+const STEP_DEF = {'Identify the problem':'Identifying the problem is gathering facts: asking the user, checking who else is affected, reproducing it.',
+  'Establish a theory of probable cause':'Establishing a theory is naming a likely cause before changing anything.',
+  'Test the theory':'Testing the theory is checking that one cause, for example by swapping a part or rolling back one PC.',
+  'Make a plan of action':'Making a plan is deciding how and when to fix it, and who to warn.',
+  'Implement the fix or escalate':'Implementing is doing the fix, or handing it to the team that can.',
+  'Verify it works and prevent repeats':'Verifying is confirming the fix works and adding checks so it does not come back.',
+  'Document everything':'Documenting is writing the cause and the fix in the ticket.'};
+const PRIO_NEEDS = {P1:'high impact and high urgency', P2:'one high and one medium', P3:'medium and medium, or high and low', P4:'something lower than medium and medium'};
+const ITIL_DEF = {Incident:'An incident is something broken that needs service restored.',
+  'Service request':'A service request is a standard ask, such as access or new equipment, where nothing is broken.',
+  Problem:'A problem is the hidden root cause behind repeated incidents.',
+  Change:'A change is a planned, approved modification to a system.'};
+const LEVEL_DEF = {DEBUG:'DEBUG is for detail only a developer needs while troubleshooting.', INFO:'INFO records normal events that went as expected.',
+  WARNING:'WARNING flags something odd or risky while the app still works.', ERROR:'ERROR means one operation failed, but the app keeps running.',
+  CRITICAL:'CRITICAL means the whole app or service is down or unusable.'};
+const RESEARCH_WHY = ['A sound test fixes its rules and pass mark before seeing results, and reports every run, which is not what happened here.',
+  'Moving the goalposts means changing the pass mark after seeing results, which is not what happened here.',
+  'Cherry-picking means reporting only the best runs or dropping bad data, which is not what happened here.',
+  'Overfitting means tuning rules until the past looks perfect, which is not what happened here.'];
+const HOLDOUT_WHY = ['A clean holdout is used once, after the rules are frozen, which is not the case here.',
+  'That contamination comes from looking at the holdout to choose or tweak rules, which is not what happened here.',
+  'That contamination comes from running the holdout again after changes, which is not what happened here.',
+  'That contamination comes from training on the holdout data, which is not what happened here.'];
 const TOOLS = [['See which program is using all the CPU','Task Manager'],['Read system and application error logs','Event Viewer'],['Restart the Print Spooler','Services'],['Update or roll back a driver','Device Manager'],['Clear the DNS cache','ipconfig /flushdns'],['Pull the latest Group Policy now','gpupdate /force'],['Scan for and repair damaged system files','sfc /scannow'],['See drives and partitions','Disk Management']];
 const ITIL = [['A laptop will not turn on','Incident'],['Outlook crashes every time it opens','Incident'],['The Wi-Fi is down in the break room','Incident'],['A new hire needs a laptop and accounts','Service request'],['Someone asks for access to a shared mailbox','Service request'],['A user asks to have Adobe Reader installed','Service request'],
   ['Find out why the VPN drops every Monday morning','Problem'],['The same printer fails every week; find the root cause','Problem'],['Upgrade the firewall firmware this weekend, with approval','Change'],['Move email to a new server next month','Change']];
@@ -192,44 +240,63 @@ const TESTTYPES = [['A quick check that a new build\'s main features work','Smok
   ['Checking a screen reader can use every form','Accessibility testing'],['Testing a single calculateTax() function with a test framework','Unit testing'],
   ['Running the full checkout flow end to end on a staging server','System testing'],['After a hotfix, re-running the old test suite to check nothing else broke','Regression testing']];
 const LV3 = ['High','Medium','Low'];
+/* why-wrong reasons for the Security+ L1/L2 lookups below (mcq stores them as d[6]) */
+const CIA_WHY = {Confidentiality:'Confidentiality is about who can see the data, and the main harm here is not that the wrong people saw it.',
+  Integrity:'Integrity is about data staying accurate and unchanged, and the main harm here is not altered data.',
+  Availability:'Availability is about systems working when they are needed, and the main harm here is not an outage.',
+  Authentication:'Authentication is not one of the three: it proves who someone is, which supports the triad but is not part of it.',
+  'Non-repudiation':'Non-repudiation is not one of the three: it means someone cannot deny an action they took, such as signing a message.'};
+const FACTOR_WHY = {'Something you know':'Something you know is a secret in your head, such as a password, a PIN or a security answer.',
+  'Something you have':'Something you have is a physical thing you hold, such as a phone with an authenticator app, a smart card or a security key.',
+  'Something you are':'Something you are is a body trait (biometric), such as a fingerprint, a face or a voice.',
+  'Somewhere you are':'Somewhere you are is a location factor, judged from where you log in (GPS or network location).'};
+const CRYPTO_IS = {hash:'a hashing algorithm (one-way, no key to reverse it)', sym:'symmetric encryption (one shared key)', asym:'asymmetric encryption (a public/private key pair)'};
+const cryptoKindOf = alg=>Object.keys(CRYPTO).find(k=>CRYPTO[k].includes(alg));
+const CVSS_RANGE = {None:'a score of 0.0', Low:'0.1 to 3.9', Medium:'4.0 to 6.9', High:'7.0 to 8.9', Critical:'9.0 to 10.0'};
 GEN.sec = {1:[
   sk('CIA triad', ()=>{ const [s,a] = pick(CIA); return mcq('sec',1,'"'+s+'." Which part of the CIA triad is hurt most?', a, ['Confidentiality','Integrity','Availability','Authentication','Non-repudiation'],
-      'Confidentiality = who can see it. Integrity = whether it is accurate and unchanged. Availability = whether it works when needed. Here: '+a+'.'); }, {lookup:true}),
+      'Confidentiality = who can see it. Integrity = whether it is accurate and unchanged. Availability = whether it works when needed. Here: '+a+'.', CIA_WHY); }, {lookup:true}),
   sk('Authentication & MFA', ()=>{ const types = Object.keys(FACTORS), t = pick(types), item = pick(FACTORS[t]);
-      return mcq('sec',1,'Logging in with <b>'+item+'</b> is which type of authentication factor?', t, [...types, 'Somewhere you are'], item+' = '+t.toLowerCase()+'.'); }, {lookup:true}),
+      return mcq('sec',1,'Logging in with <b>'+item+'</b> is which type of authentication factor?', t, [...types, 'Somewhere you are'], item+' = '+t.toLowerCase()+'.', o=>FACTOR_WHY[o]+' '+item.charAt(0).toUpperCase()+item.slice(1)+' is '+t.toLowerCase()+'.'); }, {lookup:true}),
   sk('Authentication & MFA', ()=>{ const types = Object.keys(FACTORS), [t1,t2] = shuffle(types).slice(0,2), right = pick(FACTORS[t1])+' + '+pick(FACTORS[t2]);
-      const same = ()=>{ const t = pick(types.filter(x=>FACTORS[x].length>1)); const [a,b] = shuffle(FACTORS[t]).slice(0,2); return a+' + '+b; };
+      const kind = {}, same = ()=>{ const t = pick(types.filter(x=>FACTORS[x].length>1)); const [a,b] = shuffle(FACTORS[t]).slice(0,2); kind[a+' + '+b] = t; return a+' + '+b; };
       return mcq('sec',1,'Which login combination is true multi-factor authentication (MFA)?', right, [same(), same(), same(), same()],
-        'MFA needs two DIFFERENT factor types. '+right+' combines '+t1.toLowerCase()+' and '+t2.toLowerCase()+'. Two of the same type is not MFA.'); }),
+        'MFA needs two DIFFERENT factor types. '+right+' combines '+t1.toLowerCase()+' and '+t2.toLowerCase()+'. Two of the same type is not MFA.',
+        o=>kind[o] ? 'Both parts are '+kind[o].toLowerCase()+', and two of the same factor type is still single-factor.' : ''); }),
   sk('Cryptography', ()=>{ const k = pick(['hash','sym','asym']), right = pick(CRYPTO[k]);
       const others = Object.entries(CRYPTO).filter(([x])=>x!==k).flatMap(([,v])=>v);
       const name = {hash:'a <b>hashing</b> algorithm (one-way)', sym:'<b>symmetric</b> encryption (one shared key)', asym:'<b>asymmetric</b> encryption (public/private key pair)'}[k];
       return mcq('sec',1,'Which of these is '+name+'?', right, others,
-        'Hashing: SHA-256, SHA-1, MD5, bcrypt, Argon2. Symmetric: AES, ChaCha20, 3DES. Asymmetric: RSA, ECC.'); }, {noType:true})
+        'Hashing: SHA-256, SHA-1, MD5, bcrypt, Argon2. Symmetric: AES, ChaCha20, 3DES. Asymmetric: RSA, ECC.', o=>o+' is '+CRYPTO_IS[cryptoKindOf(o)]+'.'); }, {noType:true})
  ],2:[
   sk('Windows logs', ()=>{ const [id,m] = pick(EVENTS); return Math.random()<.5
-      ? mcq('sec',2,'Windows Security Event ID <code>'+id+'</code> means:', m, EVENTS.map(x=>x[1]), id+' = '+m.toLowerCase()+'.')
+      ? mcq('sec',2,'Windows Security Event ID <code>'+id+'</code> means:', m, EVENTS.map(x=>x[1]), id+' = '+m.toLowerCase()+'.', o=>{ const e = EVENTS.find(x=>x[1]===o); return e ? 'That one is Event ID '+e[0]+', not '+id+'.' : ''; })
       : mcq('sec',2,'Which Windows Event ID records: <b>'+m.toLowerCase()+'</b>?', id, EVENTS.map(x=>x[0]), others(m+' = '+id+'.', EVENTS)); }, {lookup:true}),
   sk('Vulnerabilities', ()=>{ const s = (rnd(1,100)/10).toFixed(1), v = +s, r = v>=9?'Critical':v>=7?'High':v>=4?'Medium':'Low';
       return mcq('sec',2,'A vulnerability has a CVSS score of <b>'+s+'</b>. What is its severity rating?', r, ['Low','Medium','High','Critical','None'],
-        'CVSS ratings: 0.1–3.9 Low, 4.0–6.9 Medium, 7.0–8.9 High, 9.0–10.0 Critical. '+s+' is '+r+'.'); }),
+        'CVSS ratings: 0.1–3.9 Low, 4.0–6.9 Medium, 7.0–8.9 High, 9.0–10.0 Critical. '+s+' is '+r+'.', o=>o+' covers '+CVSS_RANGE[o]+', and '+s+' is outside that range.'); }),
   sk('Backups', ()=>{ const fail = rnd(0,3), copies = fail===1 ? rnd(1,2) : rnd(3,4), media = fail===2 ? 1 : rnd(2,3), off = fail===3 ? 0 : 1;
       const right = ['Yes, it meets 3-2-1','No: it needs at least 3 copies','No: it needs 2 different types of storage','No: it needs 1 copy offsite'][fail];
       return mcq('sec',2,'A backup plan keeps <b>'+copies+'</b> cop'+(copies===1?'y':'ies')+' of the data, on <b>'+media+'</b> type'+(media===1?'':'s')+' of storage, with <b>'+(off?'one copy offsite':'no copy offsite')+'</b>. Does it meet the 3-2-1 rule?', right,
         ['Yes, it meets 3-2-1','No: it needs at least 3 copies','No: it needs 2 different types of storage','No: it needs 1 copy offsite'],
-        '3-2-1 = 3 copies, 2 types of storage, 1 offsite. This plan: '+copies+' copies, '+media+' type'+(media===1?'':'s')+', '+(off?'1':'0')+' offsite.'); })
+        '3-2-1 = 3 copies, 2 types of storage, 1 offsite. This plan: '+copies+' copies, '+media+' type'+(media===1?'':'s')+', '+(off?'1':'0')+' offsite.',
+        o=>({'Yes, it meets 3-2-1':'It misses one part of 3-2-1: count the copies, the storage types and the offsite copy again.',
+          'No: it needs at least 3 copies':'It already keeps '+copies+' copies, so the copy count is fine.',
+          'No: it needs 2 different types of storage':'It already uses '+media+' types of storage, so that part is fine.',
+          'No: it needs 1 copy offsite':'It already keeps one copy offsite, so that part is fine.'})[o]); })
  ]};
 GEN.support = {1:[
   sk('Troubleshooting method', ()=>{ const i = rnd(0, STEPS.length-2); return mcq('support',1,'Troubleshooting method: what comes right after "<b>'+STEPS[i]+'</b>"?', STEPS[i+1], STEPS.filter((x,k)=>k!==i),
-      'The 7 steps: '+STEPS.map((s,k)=>(k+1)+'. '+s).join(' ')); }),
+      'The 7 steps: '+STEPS.map((s,k)=>(k+1)+'. '+s).join(' '), o=>'"'+o+'" is step '+(STEPS.indexOf(o)+1)+' of 7, and the step after "'+STEPS[i]+'" is step '+(i+2)+'.'); }),
   sk('Windows tools', ()=>{ const [t,a] = pick(TOOLS); return mcq('support',1,'Task: <b>'+t+'</b>. Which Windows tool or command does it?', a, TOOLS.map(x=>x[1]), others(a+' does it.', TOOLS.map(([k, v])=>[v, k]))); }, {lookup:true}),
   sk('Ticket priority', ()=>{ const im = rnd(0,2), ur = rnd(0,2), score = (3-im)+(3-ur), p = score>=6?'P1':score===5?'P2':score===4?'P3':'P4';
       const who = ['The whole restaurant (many users)','One team of about 5 people','One user'][im], how = ['Work is completely stopped right now','Work is slowed, but there is a workaround','It can wait; nothing is blocked'][ur];
       return mcq('support',1,'Using a standard impact × urgency matrix, what priority is this ticket?<br>• <b>Who is affected:</b> '+who+'<br>• <b>Urgency:</b> '+how, p, ['P1','P2','P3','P4'],
-        'Impact '+LV3[im]+' + urgency '+LV3[ur]+'. High + High = P1. One High and one Medium = P2. Medium + Medium, or High + Low = P3. Lower than that = P4.'); })
+        'Impact '+LV3[im]+' + urgency '+LV3[ur]+'. High + High = P1. One High and one Medium = P2. Medium + Medium, or High + Low = P3. Lower than that = P4.',
+        o=>o+' needs '+PRIO_NEEDS[o]+', and this is impact '+LV3[im]+' with urgency '+LV3[ur]+'.'); })
  ],2:[
   sk('ITIL', ()=>{ const [s,a] = pick(ITIL); return mcq('support',2,'In ITIL terms, "'+s+'" is:', a, ['Incident','Service request','Problem','Change'],
-      'Incident: something broke, restore service. Service request: a standard ask. Problem: find the root cause of repeat incidents. Change: a planned, approved modification.'); }, {lookup:true}),
+      'Incident: something broke, restore service. Service request: a standard ask. Problem: find the root cause of repeat incidents. Change: a planned, approved modification.', ITIL_DEF); }, {lookup:true}),
   sk('Microsoft 365 admin', ()=>{ const [t,a] = pick(ADMIN); return mcq('support',2,'Task: <b>'+t+'</b>. Where do you go to do it?', a, ADMIN.map(x=>x[1]), others(a+'.', ADMIN.map(([k, v])=>[v, k]))); }, {lookup:true})
  ]};
 GEN.qa = {1:[
@@ -237,20 +304,28 @@ GEN.qa = {1:[
       return mcq('qa',1,'A field accepts whole numbers from <b>'+lo+'</b> to <b>'+hi+'</b>. Which set is the best boundary-value test?', [lo-1,lo,hi,hi+1].join(', '),
         /* every choice is four values, so the right one can't be spotted by being the only full set */
         [[lo,lo+1,hi-1,hi].join(', '), [lo-1,lo+1,hi-1,hi+1].join(', '), [lo-2,lo,hi,hi+2].join(', '), [lo-1,mid,mid+1,hi+1].join(', '), [lo+1,lo+2,hi-2,hi-1].join(', ')],
-        'Test just outside and just inside each edge: '+(lo-1)+' (invalid), '+lo+' (valid), '+hi+' (valid), '+(hi+1)+' (invalid).'); }),
+        'Test just outside and just inside each edge: '+(lo-1)+' (invalid), '+lo+' (valid), '+hi+' (valid), '+(hi+1)+' (invalid).',
+        {[[lo,lo+1,hi-1,hi].join(', ')]:'Those are all valid values, so nothing tests just outside the range.',
+         [[lo-1,lo+1,hi-1,hi+1].join(', ')]:'It skips the edges themselves ('+lo+' and '+hi+'), which is where off-by-one bugs hide.',
+         [[lo-2,lo,hi,hi+2].join(', ')]:'It tests two away from each edge ('+(lo-2)+' and '+(hi+2)+') instead of just outside it.',
+         [[lo-1,mid,mid+1,hi+1].join(', ')]:'The middle values are not boundaries, and it misses the edges '+lo+' and '+hi+'.',
+         [[lo+1,lo+2,hi-2,hi-1].join(', ')]:'Those are all inside the range, away from the edges.'}); }),
   sk('Test design', ()=>{ const lo = rnd(10,60), hi = lo + rnd(10,80), grp = pick(['valid','too low','too high']);
       const v = {valid:()=>rnd(lo+1,hi-1), 'too low':()=>rnd(Math.max(0,lo-30),lo-1), 'too high':()=>rnd(hi+1,hi+40)};
       const right = v[grp](), wrongs = Object.keys(v).filter(g=>g!==grp).flatMap(g=>[v[g](), v[g]()]);
       return mcq('qa',1,'A field accepts '+lo+' to '+hi+'. Using equivalence partitioning, which value belongs to the <b>'+grp+'</b> group?', right, wrongs,
-        'The groups are: too low (below '+lo+'), valid ('+lo+' to '+hi+'), too high (above '+hi+'). '+right+' is '+grp+'.'); }, {noType:true}),
+        'The groups are: too low (below '+lo+'), valid ('+lo+' to '+hi+'), too high (above '+hi+'). '+right+' is '+grp+'.', o=>o+' is in the '+(+o<lo?'too low':+o>hi?'too high':'valid')+' group, not the '+grp+' group.'); }, {noType:true}),
   sk('Test types', ()=>{ const [s,a] = pick(TESTTYPES); return mcq('qa',1,'What is this called? "'+s+'"', a, TESTTYPES.map(x=>x[1]), others(a+'.', TESTTYPES.map(([k, v])=>[v, k]))); }, {lookup:true})
  ],2:[
   sk('Testing process', ()=>{ const i = rnd(0, STLC.length-2); return mcq('qa',2,'In the Software Testing Life Cycle, what comes right after "<b>'+STLC[i]+'</b>"?', STLC[i+1], STLC.filter((x,k)=>k!==i),
-      'STLC order: '+STLC.join(' → ')+'.'); }),
+      'STLC order: '+STLC.join(' → ')+'.', o=>o+' is phase '+(STLC.indexOf(o)+1)+' of 6, and the phase after '+STLC[i]+' is phase '+(i+2)+'.'); }),
   sk('Defect life cycle', ()=>{ const reopen = Math.random()<.3;
-      if(reopen) return mcq('qa',2,'A bug is in <b>Retest</b>, and the retest <b>fails</b>. What happens next?', 'Reopened', ['Closed','Verified','New','Deferred'], 'If the fix does not work, the bug is Reopened and goes back to the developer.');
+      if(reopen) return mcq('qa',2,'A bug is in <b>Retest</b>, and the retest <b>fails</b>. What happens next?', 'Reopened', ['Closed','Verified','New','Deferred'], 'If the fix does not work, the bug is Reopened and goes back to the developer.',
+        {Closed:'A bug is Closed only after its retest passes, and this one failed.', Verified:'Verified means the retest passed, and this one failed.',
+         New:'New is for a bug that has just been reported, not one that was already fixed once.', Deferred:'Deferred means the fix is postponed on purpose, not that the fix failed.'});
       const i = rnd(0, BUGFLOW.length-2); return mcq('qa',2,'In the defect life cycle, a bug is in <b>'+BUGFLOW[i]+'</b>. What is the next state (when everything goes well)?', BUGFLOW[i+1], BUGFLOW.filter((x,k)=>k!==i).concat(['Reopened']),
-        'Life cycle: '+BUGFLOW.join(' → ')+' (or Reopened if the retest fails).'); }, {lookup:true})
+        'Life cycle: '+BUGFLOW.join(' → ')+' (or Reopened if the retest fails).',
+        o=>o === 'Reopened' ? 'Reopened is only for a fix that fails its retest, and here everything goes well.' : o+' is not the state after '+BUGFLOW[i]+': the order is '+BUGFLOW.join(' → ')+'.'); }, {lookup:true})
  ]};
 
 /* ---- More question types for skills that had only a few (2026-10-27) ---- */
@@ -260,6 +335,10 @@ const CRYPTO_USE = [['Check that a downloaded file was not changed','Hashing'],[
   ['Let a browser and a website agree on a key over the internet','Asymmetric encryption'],['Digitally sign an email so others can prove it came from you','Asymmetric encryption'],
   ['Log in to a server with an SSH key pair','Asymmetric encryption'],['Put binary data inside a JSON field or an email attachment','Encoding (not encryption)']];
 const CRYPTO_KIND = {hash:'Hashing (one-way)', sym:'Symmetric encryption', asym:'Asymmetric encryption'};
+const CRYPTO_USE_WHY = {Hashing:'Hashing is a one-way fingerprint: it checks integrity or stores passwords, and nothing can be decrypted back from it.',
+  'Symmetric encryption':'Symmetric encryption uses one shared key for fast bulk encryption, and that key has to be agreed safely first.',
+  'Asymmetric encryption':'Asymmetric encryption uses a key pair for key exchange and signatures, and is too slow for bulk data.',
+  'Encoding (not encryption)':'Encoding only changes the format (such as Base64) and keeps nothing secret.'};
 const STLC_OUT = [['The test plan: scope, schedule and who tests what','Test planning'],['Detailed test cases with steps and expected results','Test case design'],
   ['A requirements traceability matrix','Requirement analysis'],['A list of questions about unclear requirements','Requirement analysis'],
   ['A ready test server with test data loaded','Test environment setup'],['Bug reports from running the tests','Test execution'],
@@ -272,15 +351,16 @@ const TS_ACTS = [['You ask the user what changed and when the problem started','
   ['You write the cause and the fix in the ticket','Document everything']];
 GEN.sec[1].push(
   sk('Cryptography', ()=>{ const [t,a] = pick(CRYPTO_USE); return mcq('sec',1,'Which fits this job best: <b>'+t+'</b>?', a, ['Hashing','Symmetric encryption','Asymmetric encryption','Encoding (not encryption)'],
-      'Hashing = one-way fingerprint (integrity, passwords). Symmetric = one shared key, fast (disks, bulk data). Asymmetric = key pair (key exchange, signatures, SSH). Encoding = format only, no secrecy.'); }, {lookup:true}),
+      'Hashing = one-way fingerprint (integrity, passwords). Symmetric = one shared key, fast (disks, bulk data). Asymmetric = key pair (key exchange, signatures, SSH). Encoding = format only, no secrecy.', CRYPTO_USE_WHY); }, {lookup:true}),
   sk('Cryptography', ()=>{ const k = pick(Object.keys(CRYPTO)), alg = pick(CRYPTO[k]); return mcq('sec',1,'<b>'+alg+'</b> is which kind of algorithm?', CRYPTO_KIND[k], [...Object.values(CRYPTO_KIND), 'Encoding (not encryption)'],
-      alg+' is '+CRYPTO_KIND[k].toLowerCase()+'. Hashing: SHA-256, SHA-1, MD5, bcrypt, Argon2. Symmetric: AES, ChaCha20, 3DES. Asymmetric: RSA, ECC.'); }, {lookup:true})
+      alg+' is '+CRYPTO_KIND[k].toLowerCase()+'. Hashing: SHA-256, SHA-1, MD5, bcrypt, Argon2. Symmetric: AES, ChaCha20, 3DES. Asymmetric: RSA, ECC.', o=>alg+' is not '+o.replace(/ \(.*\)$/, '').toLowerCase()+': it is '+CRYPTO_KIND[k].toLowerCase()+'.'); }, {lookup:true})
 );
 GEN.qa[2].push(
-  sk('Testing process', ()=>{ const [t,a] = pick(STLC_OUT); return mcq('qa',2,'Which Software Testing Life Cycle phase produces: <b>'+t+'</b>?', a, STLC, t+' comes out of '+a+'. Order: '+STLC.join(' → ')+'.'); }, {lookup:true})
+  sk('Testing process', ()=>{ const [t,a] = pick(STLC_OUT); return mcq('qa',2,'Which Software Testing Life Cycle phase produces: <b>'+t+'</b>?', a, STLC, t+' comes out of '+a+'. Order: '+STLC.join(' → ')+'.',
+      o=>{ const x = STLC_OUT.find(y=>y[1]===o); return x ? o+' produces other things, such as '+lc1(x[0])+'.' : ''; }); }, {lookup:true})
 );
 GEN.support[1].push(
-  sk('Troubleshooting method', ()=>{ const [t,a] = pick(TS_ACTS); return mcq('support',1,'Which troubleshooting step is this: <b>'+t+'</b>?', a, STEPS, 'This is "'+a+'". The 7 steps: '+STEPS.map((x,k)=>(k+1)+'. '+x).join(' ')); }, {lookup:true})
+  sk('Troubleshooting method', ()=>{ const [t,a] = pick(TS_ACTS); return mcq('support',1,'Which troubleshooting step is this: <b>'+t+'</b>?', a, STEPS, 'This is "'+a+'". The 7 steps: '+STEPS.map((x,k)=>(k+1)+'. '+x).join(' '), STEP_DEF); }, {lookup:true})
 );
 
 /* ---- Research discipline (from the trading research lab) and secrets handling ---- */
@@ -305,6 +385,10 @@ const HOLDOUT = [
   ['You add the sealed months to the training data to get more examples.', 3]
 ];
 const SECRET_ACTIONS = ['Revoke and rotate it first, then remove it from the code and history','Read it without running it until it has been reviewed','Keep it outside the repo, in an environment variable or secrets manager','Stop the commit and move the secret out of the file'];
+const SECRET_ACTIONS_WHY = ['Revoking and rotating is for a secret that has already been exposed, which is not this situation.',
+  'Reading before running is for untrusted code, which is not what this situation is about.',
+  'That says where a secret should live long term, which does not answer this situation.',
+  'Stopping a commit only helps before the secret is committed, which is not this situation.'];
 const SECRETS = [
   ['A teammate finds a live API key that was committed to GitHub last week.', 0],
   ['An access token was pasted into a public chat by mistake.', 0],
@@ -319,23 +403,28 @@ const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','
 const monthName = (m,y)=>{ while(m<0){ m+=12; y--; } while(m>11){ m-=12; y++; } return MON[m]+' '+y; };
 GEN.qa[2].push(
   sk('Pre-registration', ()=>{ const [s,v] = pick(PREREG); return mcq('qa',2,'A trading-strategy backtest: "'+s+'" Which describes it?', RESEARCH_VERDICTS[v], RESEARCH_VERDICTS,
-      ['Fixing the rules and the pass mark before seeing results, and reporting every run, is what makes a test honest.','Changing the pass mark after seeing results is moving the goalposts: the test can no longer fail.','Reporting only the best run, or removing bad data, is cherry-picking: luck looks like skill.','Tuning rules until the past looks perfect is overfitting: it memorizes history and fails on new data.'][v]); }, {lookup:true}),
+      ['Fixing the rules and the pass mark before seeing results, and reporting every run, is what makes a test honest.','Changing the pass mark after seeing results is moving the goalposts: the test can no longer fail.','Reporting only the best run, or removing bad data, is cherry-picking: luck looks like skill.','Tuning rules until the past looks perfect is overfitting: it memorizes history and fails on new data.'][v], o=>RESEARCH_WHY[RESEARCH_VERDICTS.indexOf(o)]); }, {lookup:true}),
   sk('Walk-forward testing', ()=>{ const y0 = rnd(2012,2018), span = rnd(6,10), y1 = y0+span-1, tr = rnd(2,4), folds = span-tr;
-      if(Math.random()<.5) return mcq('qa',2,'Walk-forward test on yearly data from <b>'+y0+'</b> to <b>'+y1+'</b>: train on <b>'+tr+'</b> years, test on the <b>next 1</b> year, then roll forward 1 year. How many test years (folds) are there?', folds, [folds-1, folds+1, folds+2, span, tr],
-        'The first test year is '+(y0+tr)+', right after '+tr+' training years. Test years run from '+(y0+tr)+' to '+y1+': '+folds+' folds.');
+      if(Math.random()<.5){ const fw = new Map([[String(span), 'That counts every year, but the first '+tr+' are training only.'], [String(tr), 'That is the number of training years, not test years.']]);
+        [folds-1, folds+1, folds+2].map(String).forEach(x=>{ if(!fw.has(x)) fw.set(x, 'Count again: the test years run from '+(y0+tr)+' to '+y1+'.'); });
+        return mcq('qa',2,'Walk-forward test on yearly data from <b>'+y0+'</b> to <b>'+y1+'</b>: train on <b>'+tr+'</b> years, test on the <b>next 1</b> year, then roll forward 1 year. How many test years (folds) are there?', folds, [folds-1, folds+1, folds+2, span, tr],
+        'The first test year is '+(y0+tr)+', right after '+tr+' training years. Test years run from '+(y0+tr)+' to '+y1+': '+folds+' folds.', fw); }
       const k = rnd(1,folds), ts = y0+tr+k-1;
       return mcq('qa',2,'Walk-forward on '+y0+' to '+y1+', training on '+tr+' years and testing on the next 1, rolling forward 1 year. In fold <b>'+k+'</b>, which year is the <b>test</b> year?', ts, [ts-1, ts+1, y0+k-1, y1],
-        'Fold '+k+' trains on '+(ts-tr)+' to '+(ts-1)+', then tests on the next unseen year: '+ts+'. A test year is never in its own training data.'); }),
+        'Fold '+k+' trains on '+(ts-tr)+' to '+(ts-1)+', then tests on the next unseen year: '+ts+'. A test year is never in its own training data.',
+        new Map([[String(ts-1), 'That is the last training year of fold '+k+'.'], [String(y0+k-1), 'That is the first training year of fold '+k+'.'], [String(ts+1), 'That is the test year of fold '+(k+1)+'.'], [String(y1), 'That is the last year in the data, the test year of fold '+folds+'.']])); }),
   sk('Holdout data', ()=>{ if(Math.random()<.5){ const [s,v] = pick(HOLDOUT); return mcq('qa',2,'Holdout ("sealed") data: "'+s+'" Is the holdout still a fair test?', HOLDOUT_VERDICTS[v], HOLDOUT_VERDICTS,
-        ['Still clean: the holdout is used once, after the rules are frozen.','Looking at the holdout to choose or tweak rules lets it shape the strategy, so it no longer tests anything new.','Re-running the holdout after changes turns it into a second training set.','Data used for training can never be a fair test of the same model.'][v]); }
+        ['Still clean: the holdout is used once, after the rules are frozen.','Looking at the holdout to choose or tweak rules lets it shape the strategy, so it no longer tests anything new.','Re-running the holdout after changes turns it into a second training set.','Data used for training can never be a fair test of the same model.'][v], o=>HOLDOUT_WHY[HOLDOUT_VERDICTS.indexOf(o)]); }
       const endY = rnd(2023,2026), endM = rnd(0,11), k = rnd(3,9), right = monthName(endM-k+1, endY);
       return mcq('qa',2,'Your data runs through <b>'+MON[endM]+' '+endY+'</b>. You seal the last <b>'+k+' months</b> as a holdout nobody looks at until the rules are frozen. What is the <b>first</b> sealed month?', right,
         [monthName(endM-k, endY), monthName(endM-k+2, endY), monthName(endM-k+1, endY-1), monthName(endM-k-1, endY)],
-        'Count back '+k+' months ending in '+MON[endM]+' '+endY+': the sealed period starts in '+right+'. Everything before it is development data.'); }, {lookup:true})
+        'Count back '+k+' months ending in '+MON[endM]+' '+endY+': the sealed period starts in '+right+'. Everything before it is development data.',
+        {[monthName(endM-k, endY)]:'That is one month too early: it would seal '+(k+1)+' months.', [monthName(endM-k+2, endY)]:'That is one month too late: it would seal only '+(k-1)+' months.',
+         [monthName(endM-k+1, endY-1)]:'That is the right month but a year too early.', [monthName(endM-k-1, endY)]:'That is two months too early: it would seal '+(k+2)+' months.'}); }, {lookup:true})
 );
 GEN.sec[2].push(
   sk('Secrets & untrusted code', ()=>{ const [s,v] = pick(SECRETS); return mcq('sec',2,'"'+s+'" What is the right move?', SECRET_ACTIONS[v], SECRET_ACTIONS,
-      ['Once a secret is exposed, deleting it is not enough: anyone may have copied it. Revoke and rotate first, then clean the code and history.','Untrusted code is read and reviewed before it ever runs; running it is how malware gets in.','Secrets live outside the code (environment variables or a secrets manager), so the repo never holds them.','Catch it before it is committed: stop, move the secret out, and only then commit.'][v]); }, {lookup:true})
+      ['Once a secret is exposed, deleting it is not enough: anyone may have copied it. Revoke and rotate first, then clean the code and history.','Untrusted code is read and reviewed before it ever runs; running it is how malware gets in.','Secrets live outside the code (environment variables or a secrets manager), so the repo never holds them.','Catch it before it is committed: stop, move the secret out, and only then commit.'][v], o=>SECRET_ACTIONS_WHY[SECRET_ACTIONS.indexOf(o)]); }, {lookup:true})
 );
 
 /* ---- Security foundations: access control, attack types, firewalls, incident response ---- */
@@ -370,6 +459,27 @@ const ATK = [
   ['A comment box saves text that later runs as script in other visitors\' browsers.', 'Cross-site scripting (XSS)']
 ];
 const ATK_ALL = ATK.map(a=>a[1]).filter((v,i,a)=>a.indexOf(v)===i);
+/* why-wrong reasons: what each option means, so a wrong pick is told what it would have looked like */
+const ACM_WHY = {'RBAC (role-based)':'RBAC grants access by job role or group alone, and a role is not what decides here.',
+  'ABAC (attribute-based)':'ABAC decides from conditions such as department, device, time and location, and those are not what decides here.',
+  'DAC (discretionary)':'DAC lets the owner of a resource decide who may use it, and here the owner is not the one deciding.',
+  'MAC (mandatory)':'MAC uses labels and clearances set by policy that users cannot change, and there are no such labels here.'};
+const PRINC_WHY = {'Separation of duties':'Separation of duties breaks when one person can both do and approve risky work, which is not the gap here.',
+  'Least privilege':'Least privilege breaks when an account has more access than its job needs, which is not the main gap here.',
+  'Defense in depth':'Defense in depth breaks when one control is the only layer, which is not what happened here.',
+  'Accountability':'Accountability breaks when shared logins or missing logs hide who did what, which is not the gap here.'};
+const ATK_WHY = {'Smishing':'Smishing is phishing by text message (SMS).', 'Vishing':'Vishing is phishing by phone call (voice).',
+  'Phishing':'Phishing is a fake email that tricks you into clicking, paying or giving something away.',
+  'Ransomware':'Ransomware encrypts files and demands payment to unlock them.',
+  'DDoS':'A DDoS floods a service with traffic from many machines until it goes down.',
+  'On-path (man-in-the-middle)':'An on-path attacker sits between two parties and relays or reads their traffic.',
+  'Trojan':'A Trojan is malware hidden inside something that looks useful.',
+  'SQL injection':'SQL injection puts input into a database query so the input changes the query.',
+  'Cross-site scripting (XSS)':'XSS gets script saved or reflected into a page so it runs in other visitors\' browsers.'};
+const LOGIN_CAUSE_WHY = {'Brute force':'Brute force is many passwords against one account, which does not match these counts.',
+  'Password spraying':'Password spraying is one password tried across many accounts, which does not match these counts.',
+  'Credential stuffing':'Credential stuffing is many accounts, each tried once with its own leaked password, which does not match these counts.',
+  'A user mistyping their password':'A mistyped password is two or three failures on one account, which does not match these counts.'};
 const LOGIN_CAUSE = {brute:'Brute force', spray:'Password spraying', stuff:'Credential stuffing', typo:'A user mistyping their password'};
 const LOGIN_WHY = {
   brute:'One account, many passwords: brute force. Defense: account lockout or throttling, MFA, strong passwords.',
@@ -382,6 +492,13 @@ function inCidr(ip, cidr){ const [n,b] = cidr.split('/'), m = +b === 0 ? 0 : (0x
 const FW_STATEFUL = ['Lets reply traffic back in automatically because it tracks connections.', 'Keeps a table of active connections and checks packets against it.', 'Most cloud security groups: responses to allowed requests return without an extra rule.'];
 const FW_STATELESS = ['Judges every packet on its own, so return traffic needs its own rule.', 'A basic router ACL (access control list) that checks only each packet\'s header.', 'An AWS network ACL, which needs rules for traffic in both directions.'];
 const IR_STEPS = ['Preparation','Detection','Analysis','Containment','Eradication','Recovery','Lessons learned'];
+const IR_DEF = {Preparation:'Preparation is the work done before any incident: plans, call lists, logging and tested backups.',
+  Detection:'Detection is noticing something may be wrong: an alert fires or a user reports it.',
+  Analysis:'Analysis is confirming the incident is real and working out how far it reaches.',
+  Containment:'Containment stops the spread, for example by isolating a machine or disabling an account.',
+  Eradication:'Eradication removes the cause: the malware and the hole it came in through.',
+  Recovery:'Recovery brings systems back from clean sources and watches for the problem to return.',
+  'Lessons learned':'Lessons learned is the review afterward that decides what to change.'};
 const IR_ACTS = [
   ['Writing the incident response plan and call list before anything happens', 'Preparation'],
   ['Making sure logging is on and backups are tested', 'Preparation'],
@@ -396,19 +513,19 @@ const IR_ACTS = [
 ];
 GEN.sec[1].push(
   sk('Least privilege & access control', ()=>{ const [s,a] = pick(ACM); return mcq('sec',1,'"'+s+'" Which access control model is this?', a, ACM_ALL,
-      'RBAC = by job role. ABAC = by attributes (department, device, time, location). DAC = the owner decides. MAC = labels set by policy that users cannot change. Here: '+a+'.'); }, {lookup:true}),
+      'RBAC = by job role. ABAC = by attributes (department, device, time, location). DAC = the owner decides. MAC = labels set by policy that users cannot change. Here: '+a+'.', ACM_WHY); }, {lookup:true}),
   sk('Least privilege & access control', ()=>{ const [s,a] = pick(PRINC); return mcq('sec',1,'"'+s+'" Which principle does this break?', a, PRINC_ALL,
       {'Separation of duties':'Risky work should need two people, so one person can\'t both do and approve it.', 'Least privilege':'Give only the access the job needs, for as long as it is needed.',
-       'Defense in depth':'Layer several controls so one failure isn\'t fatal.', 'Accountability':'Individual accounts and logs show who did what; shared logins hide it.'}[a]); }, {lookup:true, noType:true}),
+       'Defense in depth':'Layer several controls so one failure isn\'t fatal.', 'Accountability':'Individual accounts and logs show who did what; shared logins hide it.'}[a], PRINC_WHY); }, {lookup:true, noType:true}),
   sk('Attack types', ()=>{ const [s,a] = pick(ATK); return mcq('sec',1,'"'+s+'" What kind of attack is this?', a, ATK_ALL,
-      a+'. Recognizing the attack tells you the first move: report and block phishing, isolate for ransomware, fix input handling for injection.'); }, {lookup:true, noType:true}),
+      a+'. Recognizing the attack tells you the first move: report and block phishing, isolate for ransomware, fix input handling for injection.', ATK_WHY); }, {lookup:true, noType:true}),
   sk('Attack types', ()=>{ const kind = pick(Object.keys(LOGIN_CAUSE)); let fails, users, pws;
       if(kind==='brute'){ users = 1; fails = rnd(25,90); pws = fails; }
       else if(kind==='spray'){ users = rnd(15,80); fails = users; pws = 1; }
       else if(kind==='stuff'){ users = rnd(15,80); fails = users; pws = users; }
       else { users = 1; fails = rnd(2,3); pws = rnd(1,2); }
       return mcq('sec',1,'In 10 minutes from one IP address: <b>'+fails+'</b> failed logins, across <b>'+users+'</b> account'+(users>1?'s':'')+', using <b>'+pws+'</b> '+(pws>1?'different passwords':'password')+'. What is the most likely cause?',
-        LOGIN_CAUSE[kind], Object.values(LOGIN_CAUSE), LOGIN_WHY[kind]); }),
+        LOGIN_CAUSE[kind], Object.values(LOGIN_CAUSE), LOGIN_WHY[kind], LOGIN_CAUSE_WHY); }),
   sk('Firewalls', ()=>{ const admin = '10.'+rnd(0,9)+'.'+rnd(0,255)+'.0/24', svc = pick([22,3389,3306,445]), web = pick([80,443]);
       const rules = [['allow', admin, svc], ['deny', 'any', svc], ['allow', 'any', web], ['deny', 'any', 'any']];
       if(Math.random() < .35){ const t = rules[0]; rules[0] = rules[1]; rules[1] = t; }   /* sometimes the deny sits first and blocks the admins too */
@@ -416,18 +533,23 @@ GEN.sec[1].push(
       const src = pick([insider, outsider]), port = pick([svc, svc, web, 8080]);
       const hit = rules.findIndex(r=>(r[1]==='any' || inCidr(src, r[1])) && (r[2]==='any' || r[2]===port));
       const say = i=>(rules[i][0]==='allow' ? 'Allowed' : 'Denied')+' by rule '+(i+1);
+      const srcOk = r=>r[1]==='any' || inCidr(src, r[1]);
+      const notIt = i=>i > hit ? 'Rule '+(hit+1)+' matches first, so rule '+(i+1)+' never runs.'
+        : 'Rule '+(i+1)+' does not match: '+(!srcOk(rules[i]) ? src+' is not in '+rules[i][1] : 'it is for port '+rules[i][2]+', not '+port)+'.';
       return mcq('sec',1,'Firewall rules (checked top to bottom, first match wins):'+tableHTML(['#','Action','Source','Port'], rules.map((r,i)=>[i+1, r[0], r[1], r[2]]))+
         'A packet from <code>'+src+'</code> to port <code>'+port+'</code> arrives. What happens?', say(hit), rules.map((r,i)=>say(i)),
-        'Rule '+(hit+1)+' is the first one that matches source '+src+' and port '+port+', so the packet is '+(rules[hit][0]==='allow'?'allowed':'denied')+'. Rules below it never run.'); }, {obj:{'N10-009':['4.3']}}),
+        'Rule '+(hit+1)+' is the first one that matches source '+src+' and port '+port+', so the packet is '+(rules[hit][0]==='allow'?'allowed':'denied')+'. Rules below it never run.', o=>{ const i = rules.findIndex((r,k)=>say(k)===o); return i < 0 || i === hit ? '' : notIt(i); }); }, {obj:{'N10-009':['4.3']}}),
   sk('Firewalls', ()=>{ const stateful = Math.random() < .5, right = pick(stateful ? FW_STATEFUL : FW_STATELESS);
       return mcq('sec',1,'Which statement describes a <b>'+(stateful?'stateful':'stateless')+'</b> firewall?', right, stateful ? FW_STATELESS : FW_STATEFUL,
-        'Stateful firewalls track connections, so replies to allowed traffic come back in. Stateless ones judge each packet alone and need rules for both directions.'); }, {lookup:true})
+        'Stateful firewalls track connections, so replies to allowed traffic come back in. Stateless ones judge each packet alone and need rules for both directions.',
+        ()=>'That describes a '+(stateful?'stateless':'stateful')+' firewall, the opposite kind.'); }, {lookup:true})
 );
 GEN.sec[2].push(
   sk('Incident response', ()=>{ const [s,a] = pick(IR_ACTS); return mcq('sec',2,'"'+s+'." Which incident response step is this?', a, IR_STEPS,
-      'Preparation, Detection, Analysis, Containment, Eradication, Recovery, Lessons learned. This one is '+a+'.'); }, {lookup:true}),
+      'Preparation, Detection, Analysis, Containment, Eradication, Recovery, Lessons learned. This one is '+a+'.', IR_DEF); }, {lookup:true}),
   sk('Incident response', ()=>{ const i = rnd(0, IR_STEPS.length-2); return mcq('sec',2,'In incident response, what comes right after "'+IR_STEPS[i]+'"?', IR_STEPS[i+1], IR_STEPS.filter((x,k)=>k!==i),
-      'The order: '+IR_STEPS.join(' → ')+'. Contain before you eradicate, and recover only once the cause is gone.'); })
+      'The order: '+IR_STEPS.join(' → ')+'. Contain before you eradicate, and recover only once the cause is gone.',
+      o=>o+' is step '+(IR_STEPS.indexOf(o)+1)+' of 7, and the step after '+IR_STEPS[i]+' is step '+(i+2)+'.'); })
 );
 /* SSH hardening (Phase 5, with the ssh-harden lab). OpenSSH uses the FIRST value it reads for a setting; Ubuntu's
    sshd_config includes sshd_config.d/*.conf at the top, in name order, so a drop-in beats the main file. */
@@ -447,9 +569,13 @@ GEN.sec[2].push(
       const right = files.find(f=>lines[f][0].startsWith('PasswordAuthentication')) || 'sshd_config';
       const show = files.map(f=>'== sshd_config.d/'+f+' ==\n'+lines[f].join('\n')).join('\n')+'\n== sshd_config ==\n'+main.join('\n');
       return mcq('sec',2,'An Ubuntu server\'s SSH config:<pre>'+show+'</pre>Which file\'s line decides whether passwords are allowed?', right, files.concat('sshd_config'),
-        'sshd keeps the first value it reads. The Include at the top pulls in sshd_config.d/*.conf in name order before the rest of sshd_config, so the first drop-in that sets PasswordAuthentication wins.'); }, {noType:true}),
+        'sshd keeps the first value it reads. The Include at the top pulls in sshd_config.d/*.conf in name order before the rest of sshd_config, so the first drop-in that sets PasswordAuthentication wins.',
+        o=>o === 'sshd_config' ? 'sshd_config is read after the drop-ins its Include line pulls in, so a drop-in\'s value comes first and wins.'
+          : !lines[o][0].startsWith('PasswordAuthentication') ? o+' does not set PasswordAuthentication, so it cannot decide it.'
+          : o+' sets it too, but it is read after '+right+' (name order), and the first value wins.'); }, {noType:true}),
   sk('SSH hardening', ()=>{ const [l, e] = pick(SSH_SETTINGS); return mcq('sec',2,'What does <code>'+l+'</code> do in sshd_config?', e, SSH_SETTINGS.map(x=>x[1]),
-      'Typical hardening: keys instead of passwords, no direct root login, a limited list of allowed users, few attempts per connection.'); }, {lookup:true, noType:true})
+      'Typical hardening: keys instead of passwords, no direct root login, a limited list of allowed users, few attempts per connection.',
+      o=>{ const x = SSH_SETTINGS.find(y=>y[1]===o); return x ? 'That is what '+x[0]+' does.' : ''; }); }, {lookup:true, noType:true})
 );
 
 /* ---- Cloud Security (path track; opens once Security and Networking foundations are solid) ---- */
@@ -511,11 +637,25 @@ const ENC_TERMS = [
   ['Protecting data stored on disks, databases and backups', 'Encryption at rest']
 ];
 const ENC_ALL = ENC_TERMS.map(t=>t[1]);
+/* why-wrong reasons for the cloud lookups */
+const RESP_WHY = {'You (the customer)':'For this service model that task sits on the provider\'s side, not yours.',
+  'The cloud provider':'For this service model that task sits on your side: the provider does not do it for you.',
+  'Neither: the service handles it on its own':'Security tasks never handle themselves: either you or the provider is responsible.',
+  'The internet service provider':'The internet service provider only carries traffic and has no part in the cloud shared responsibility model.'};
+const IAM_DEF = {Role:'A role gives temporary credentials that an app or server takes on.', 'Root user':'The root user is the account\'s first, all-powerful login.',
+  'Access key':'An access key is a long-lived ID and secret pair used by scripts.', Policy:'A policy is the JSON permission document (Effect, Action, Resource).',
+  Group:'A group is a set of users who share the same permissions.'};
+const LOG_WHY = {'AWS CloudTrail':'CloudTrail records who did what through the AWS API, in AWS.', 'Microsoft Entra sign-in logs':'Entra sign-in logs record sign-ins to Microsoft cloud accounts.',
+  'Azure Activity Log':'The Azure Activity Log records who changed resources in Azure.', 'VPC Flow Logs':'VPC Flow Logs record network connections (addresses and ports), not who made changes.'};
+const ENC_WHY = {'Customer managed key':'A customer managed key is a key you create and control in the provider\'s key service.',
+  'Envelope encryption':'Envelope encryption encrypts data with a data key, then encrypts that data key with a key in the key service.',
+  'Key rotation':'Key rotation replaces key material on a schedule.', 'Encryption in transit':'Encryption in transit protects data moving over the network.',
+  'Encryption at rest':'Encryption at rest protects stored data on disks, databases and backups.'};
 GEN.cloud = {1:[
   sk('Shared responsibility', ()=>{ const [model, task, who] = pick(RESP); return mcq('cloud',1,'<b>'+model+'</b>: who is responsible for <b>'+lc1(task)+'</b>?', who, RESP_ALL,
-      'The provider secures the cloud itself (buildings, hardware, the virtualization layer, and more of the stack as you go from IaaS to PaaS to SaaS). You always own your data, your users\' access and your settings.'); }, {lookup:true, noType:true}),
+      'The provider secures the cloud itself (buildings, hardware, the virtualization layer, and more of the stack as you go from IaaS to PaaS to SaaS). You always own your data, your users\' access and your settings.', RESP_WHY); }, {lookup:true, noType:true}),
   sk('IAM & least privilege', ()=>{ const [d, t] = pick(IAM_TERMS); return mcq('cloud',1,'"'+d+'." What is this called in cloud IAM?', t, IAM_ALL,
-      'Role = temporary credentials. Root user = the all-powerful first login. Access key = a long-lived secret for scripts. Policy = the JSON permission document. Group = users who share permissions.'); }, {lookup:true}),
+      'Role = temporary credentials. Root user = the all-powerful first login. Access key = a long-lived secret for scripts. Policy = the JSON permission document. Group = users who share permissions.', IAM_DEF); }, {lookup:true}),
   sk('IAM & least privilege', ()=>{ const res = ['arn:aws:s3:::reports/*', 'arn:aws:s3:::payroll/*', '*'], acts = ['s3:GetObject', 's3:PutObject', 's3:DeleteObject', 's3:Get*', 's3:*'];
       const n = rnd(1,3), stmts = [];
       for(let i=0;i<n;i++) stmts.push({Effect: i===0 ? 'Allow' : pick(['Allow','Deny']), Action: pick(acts), Resource: pick(res)});
@@ -523,17 +663,23 @@ GEN.cloud = {1:[
       const hits = stmts.filter(s=>iamMatch(s.Action, action) && iamMatch(s.Resource, resource));
       const right = hits.some(s=>s.Effect==='Deny') ? IAM_RESULTS[1] : hits.some(s=>s.Effect==='Allow') ? IAM_RESULTS[0] : IAM_RESULTS[2];
       return mcq('cloud',1,'This is the only policy on a user (same account; no bucket policy, SCP or permissions boundary applies):<pre>'+JSON.stringify({Version:'2012-10-17', Statement:stmts}, null, 1)+'</pre>Request: <code>'+action+'</code> on <code>'+resource+'</code>. What happens?', right, IAM_RESULTS,
-        'IAM checks every statement: an explicit Deny that matches always wins; otherwise a matching Allow allows it; if nothing matches, the default is deny. Statement order never matters.'); }, {noType:true}),
+        'IAM checks every statement: an explicit Deny that matches always wins; otherwise a matching Allow allows it; if nothing matches, the default is deny. Statement order never matters.',
+        o=>o === IAM_RESULTS[3] ? 'Statement order never matters in IAM: every statement is checked.'
+          : o === IAM_RESULTS[2] ? 'At least one statement matches this request, so it is not an implicit deny.'
+          : o === IAM_RESULTS[1] ? 'No Deny statement matches this request.'
+          : hits.length ? 'A matching Deny always beats a matching Allow.' : 'No statement matches both '+action+' and '+resource+', so nothing allows it.'); }, {noType:true}),
   sk('Audit logging', ()=>{ const [q, src] = pick(LOG_SOURCES); return mcq('cloud',1,'Which log answers this: <b>'+q+'</b>?', src, LOG_ALL,
-      'CloudTrail and the Azure Activity Log record control-plane actions (who changed what). Entra sign-in logs record sign-ins. VPC Flow Logs record network connections, not who made changes.'); }, {lookup:true, noType:true}),
+      'CloudTrail and the Azure Activity Log record control-plane actions (who changed what). Entra sign-in logs record sign-ins. VPC Flow Logs record network connections, not who made changes.', LOG_WHY); }, {lookup:true, noType:true}),
   sk('Audit logging', ()=>{ const user = pick(TRAIL_USERS), ip = pick(['198.51.100.','203.0.113.'])+rnd(2,250), ev = pick(['DeleteBucket','CreateAccessKey','StopLogging','AttachUserPolicy']);
       const rec = {eventTime:'2026-10-'+pad2(rnd(1,28))+'T'+pad2(rnd(0,23))+':'+pad2(rnd(0,59))+':00Z', eventName:ev, userIdentity:{type:'IAMUser', userName:user}, sourceIPAddress:ip, awsRegion:'us-east-1'};
       /* wrong "who" options come from the record itself, so the answer can't be found by spotting the only familiar name */
       const askWho = Math.random() < .5, others = askWho ? [user, 'IAMUser', ev, 'us-east-1'] : [ip, '10.0.0.'+rnd(2,250), '198.51.100.'+rnd(2,250), '203.0.113.'+rnd(2,250), '192.0.2.'+rnd(2,250)];
       return mcq('cloud',1,'A CloudTrail record:<pre>'+JSON.stringify(rec, null, 1)+'</pre>'+(askWho ? 'Who made this call?' : 'From which IP address was the call made?'), askWho ? user : ip, others,
-        'In a CloudTrail record, userIdentity says who made the call, sourceIPAddress where it came from, eventName what they did, and eventTime when.'); }),
+        'In a CloudTrail record, userIdentity says who made the call, sourceIPAddress where it came from, eventName what they did, and eventTime when.',
+        o=>!askWho ? o+' is not in the record: sourceIPAddress is '+ip+'.' : o === 'IAMUser' ? 'IAMUser is the type of identity, not who it was.'
+          : o === ev ? 'That is the eventName: what was done, not who did it.' : o === 'us-east-1' ? 'That is the region the call went to, not who made it.' : ''); }),
   sk('Misconfigurations', ()=>{ const [f, fix] = pick(MISCONF); return mcq('cloud',1,'A posture scan reports: "'+f+'" What is the right fix?', fix, MISCONF_ALL,
-      'Misconfigurations are among the most common causes of cloud breaches. Posture tools find them; the fix removes the exposure at its source.'); }, {lookup:true, noType:true}),
+      'Misconfigurations are among the most common causes of cloud breaches. Posture tools find them; the fix removes the exposure at its source.', o=>{ const m = MISCONF.find(x=>x[1]===o); return m ? 'That fix is for a different finding: '+lc1(m[0]) : ''; }); }, {lookup:true, noType:true}),
   sk('Security groups & NACLs', ()=>{ const port = pick([22, 3389, 443, 3306]), other = pick([80, 8080, 5432].filter(p=>p!==port));
       const kind = pick(['open', 'private', 'none']);
       const rules = [[other===80?'HTTP':'Custom TCP', other, '0.0.0.0/0']];
@@ -541,17 +687,23 @@ GEN.cloud = {1:[
       if(kind==='private') rules.push(['Custom TCP', port, '10.'+rnd(0,9)+'.0.0/16']);
       const right = {open:SG_RESULTS[0], private:SG_RESULTS[1], none:SG_RESULTS[2]}[kind];
       return mcq('cloud',1,'A security group\'s inbound rules:'+tableHTML(['Type','Port','Source'], shuffle(rules))+'Does this security group allow inbound traffic from anywhere on the internet to port <code>'+port+'</code>?', right, SG_RESULTS,
-        'Security groups deny inbound traffic unless a rule allows it. 0.0.0.0/0 means every IPv4 address; a private range such as 10.x.0.0/16 covers only your own network. (Actually reaching the server also needs a public IP, a route and the network ACL.)'); }),
+        'Security groups deny inbound traffic unless a rule allows it. 0.0.0.0/0 means every IPv4 address; a private range such as 10.x.0.0/16 covers only your own network. (Actually reaching the server also needs a public IP, a route and the network ACL.)',
+        o=>o === SG_RESULTS[3] ? 'Security groups deny inbound traffic by default: only rules let it in.'
+          : o === SG_RESULTS[2] ? 'There is a rule for port '+port+'.'
+          : o === SG_RESULTS[1] ? (kind==='open' ? 'The rule for port '+port+' allows 0.0.0.0/0, not just a private range.' : 'No rule mentions port '+port+' at all.')
+          : kind==='private' ? 'The rule for port '+port+' allows only a private range, not 0.0.0.0/0.' : 'No rule mentions port '+port+'; the 0.0.0.0/0 rule is for port '+other+'.'); }),
   sk('Security groups & NACLs', ()=>{ const nacl = Math.random() < .5, right = pick(nacl ? NACL_FACTS : SG_FACTS);
       return mcq('cloud',1,'Which statement is true of an AWS <b>'+(nacl ? 'network ACL' : 'security group')+'</b>?', right, nacl ? SG_FACTS : NACL_FACTS,
-        'Security groups: per server, stateful, allow-only, every rule considered. Network ACLs: per subnet, stateless, numbered rules where the lowest match wins, allow and deny.'); }, {lookup:true})
+        'Security groups: per server, stateful, allow-only, every rule considered. Network ACLs: per subnet, stateless, numbered rules where the lowest match wins, allow and deny.',
+        ()=>'That describes a '+(nacl ? 'security group' : 'network ACL')+', not a '+(nacl ? 'network ACL' : 'security group')+'.'); }, {lookup:true})
 ], 2:[
   sk('Leaked key response', ()=>{ const [s, a] = pick(KEY_ACTS); return mcq('cloud',2,'A cloud access key was pushed to a public repository. "'+s+'." Which step handles that?', a, KEY_STEPS,
-      'Order: deactivate and replace the key, check the audit log for what it did, clean it out of the code and history, then add secret scanning.'); }, {lookup:true, noType:true}),
-  sk('Leaked key response', ()=>{ const i = rnd(0, KEY_STEPS.length-2); return mcq('cloud',2,'After a key leak, what comes right after "'+KEY_STEPS[i]+'"?', KEY_STEPS[i+1], KEY_STEPS.filter((x,k)=>k!==i),
-      'Contain first (deactivate), then investigate (audit log), then clean up (code and history), then prevent (secret scanning).'); }, {noType:true}),
+      'Order: deactivate and replace the key, check the audit log for what it did, clean it out of the code and history, then add secret scanning.', o=>{ const k = KEY_ACTS.find(x=>x[1]===o); return k ? 'That step is for a different need: '+lc1(k[0])+'.' : ''; }); }, {lookup:true, noType:true}),
+  sk('Leaked key response', ()=>{ const i = rnd(0, KEY_STEPS.length-2); return mcq('cloud',2,'After a key leak, what comes right after "'+KEY_STEPS[i]+'"?', KEY_STEPS[i+1], KEY_STEPS.filter((x,k)=>k!==i+1),
+      'Contain first (deactivate), then investigate (audit log), then clean up (code and history), then prevent (secret scanning).',
+      o=>o === KEY_STEPS[i] ? 'That is the step you just finished.' : 'That is step '+(KEY_STEPS.indexOf(o)+1)+' of 4, and the one you need is step '+(i+2)+'.'); }, {noType:true}),
   sk('Encryption & key management', ()=>{ const [d, t] = pick(ENC_TERMS); return mcq('cloud',2,'"'+d+'." What is this called?', t, ENC_ALL,
-      'At rest = stored data; in transit = data on the network (TLS). A customer managed key gives you control over its policy and rotation; envelope encryption wraps data keys with a KMS key.'); }, {lookup:true, noType:true})
+      'At rest = stored data; in transit = data on the network (TLS). A customer managed key gives you control over its policy and rotation; envelope encryption wraps data keys with a KMS key.', ENC_WHY); }, {lookup:true, noType:true})
 ]};
 
 /* ---- Offensive Security: concepts, authorization and defense only (no payloads or tool commands; see
@@ -616,6 +768,25 @@ const TACTICS = [
    options here so no question depends on which version a learner studied */
 const TACTIC_ALL = ['Reconnaissance', 'Resource Development', 'Initial Access', 'Execution', 'Persistence', 'Privilege Escalation', 'Credential Access', 'Discovery', 'Lateral Movement', 'Collection', 'Command and Control', 'Exfiltration', 'Impact'];
 const KILL = ['Reconnaissance', 'Weaponization', 'Delivery', 'Exploitation', 'Installation', 'Command and Control', 'Actions on Objectives'];
+/* why-wrong reasons for the offensive security lookups (definitions only; no attack steps) */
+const ENGAGE_DEF = {'Vulnerability scan':'A vulnerability scan is automated and broad: it lists likely weaknesses without proving them.',
+  'Penetration test':'A penetration test is scoped and time-boxed, and proves which weaknesses can really be exploited.',
+  'Red team exercise':'A red team exercise pursues one goal over time while the defenders are not told, so it tests detection too.',
+  'Purple team exercise':'A purple team exercise has attackers and defenders working together to tune detections.',
+  'Bug bounty program':'A bug bounty pays outside researchers for each valid issue reported under a published policy.'};
+const SQL_STYLE_SAYS = {concat:'concatenation (+)', fstring:'an f-string', percent:'%-formatting'};
+const OWASP_DEF = {'Broken access control':'Broken access control means the server does not check what this user may reach.',
+  'Authentication failures':'Authentication failures are weak sign-in and session handling.',
+  'Security misconfiguration':'Security misconfiguration is unsafe settings or leftover defaults.',
+  'Cryptographic failures':'Cryptographic failures leave data unprotected, for example sent unencrypted.',
+  Injection:'Injection is input treated as code, such as SQL or script.'};
+const TACTIC_DEF = {Reconnaissance:'Reconnaissance is gathering information before any access.', 'Resource Development':'Resource Development is setting up infrastructure or tools before the attack.',
+  'Initial Access':'Initial Access is getting the first foothold inside.', Execution:'Execution is running the attacker\'s code on a system.',
+  Persistence:'Persistence is keeping access across reboots and password changes.', 'Privilege Escalation':'Privilege Escalation is gaining higher permissions, such as admin rights.',
+  'Credential Access':'Credential Access is stealing passwords, hashes or tokens.', Discovery:'Discovery is looking around once inside: users, groups and hosts.',
+  'Lateral Movement':'Lateral Movement is moving from one system to another.', Collection:'Collection is gathering the data of interest before taking it.',
+  'Command and Control':'Command and Control is the channel the attacker uses to send instructions to malware.', Exfiltration:'Exfiltration is moving stolen data out of the network.',
+  Impact:'Impact is disrupting or destroying, such as encrypting files for ransom.'};
 const REPORT_PARTS = [
   ['A one-page overview of the results for leadership, with no jargon', 'Executive summary'],
   ['Which hosts were tested, when, how, and what was off-limits', 'Scope and methodology'],
@@ -631,46 +802,61 @@ GEN.offsec = {1:[
       const hour = kind==='time' ? rnd(end, start-1) : inside();
       const roe = 'In scope:  10.20.'+third+'.0/24\nExcluded:  10.20.'+third+'.'+excl+' (production database)\nWindow:    '+pad2(start)+':00-'+pad2(end)+':00 UTC, every night';
       return mcq('offsec',1,'From the rules of engagement:<pre>'+roe+'</pre>May you test <code>'+ip+'</code> at <code>'+pad2(hour)+':30 UTC</code>?', ROE_RESULTS[{ok:0, out:1, excl:2, time:3}[kind]], ROE_RESULTS,
-        'Check in order: is the target explicitly excluded, is it inside the scoped range, is it inside the window? A /24 covers only the last number (0 to 255) of that one range. When in doubt, stop and ask in writing.'); }, {noType:true}),
+        'Check in order: is the target explicitly excluded, is it inside the scoped range, is it inside the window? A /24 covers only the last number (0 to 255) of that one range. When in doubt, stop and ask in writing.',
+        o=>{ const win = pad2(start)+':00-'+pad2(end)+':00';
+          if(o === ROE_RESULTS[0]) return {out:ip+' is outside the scoped range 10.20.'+third+'.0/24.', excl:ip+' is on the excluded list.', time:pad2(hour)+':30 UTC is outside the '+win+' window.'}[kind] || '';
+          if(o === ROE_RESULTS[1]) return ip+' is inside 10.20.'+third+'.0/24, so it is in scope.';
+          if(o === ROE_RESULTS[2]) return 'Only 10.20.'+third+'.'+excl+' is excluded, and the target is '+ip+'.';
+          return pad2(hour)+':30 UTC is inside the '+win+' window.'; }); }, {noType:true}),
   sk('Scoping & authorization', ()=>{ const [s, a] = pick(SCOPE_ACTS); return mcq('offsec',1,'During a penetration test: <b>'+s+'</b>. What is the right move?', a, SCOPE_ACTS.map(x=>x[1]),
-      'Authorization and scope come first: only test what the owner has approved in writing, stop when something breaks, and handle sensitive data minimally.'); }, {lookup:true, noType:true}),
+      'Authorization and scope come first: only test what the owner has approved in writing, stop when something breaks, and handle sensitive data minimally.', o=>{ const x = SCOPE_ACTS.find(y=>y[1]===o); return x ? 'That move is for a different situation: '+lc1(x[0])+'.' : ''; }); }, {lookup:true, noType:true}),
   sk('Engagement types', ()=>{ const [d, t] = pick(ENGAGE); return mcq('offsec',1,'"'+d+'." What kind of assessment is this?', t, ENGAGE.map(x=>x[1]),
-      'Scan = automated and broad. Pentest = scoped, time-boxed, proves what can be exploited. Red team = goal-based adversary emulation that also tests detection. Purple team = attack and defense together. Bug bounty = paid outside reports under a policy.'); }, {lookup:true, noType:true}),
+      'Scan = automated and broad. Pentest = scoped, time-boxed, proves what can be exploited. Red team = goal-based adversary emulation that also tests detection. Purple team = attack and defense together. Bug bounty = paid outside reports under a policy.', ENGAGE_DEF); }, {lookup:true, noType:true}),
   sk('Injection', ()=>{ const [t, c] = pick([['users','name'], ['orders','id'], ['tickets','email']]), style = pick(Object.keys(SQL_STYLES));
       const base = 'SELECT * FROM '+t+' WHERE '+c+' = ';
       const code = {concat:'cur.execute("'+base+'\'" + '+c+' + "\'")', fstring:'cur.execute(f"'+base+'\'{'+c+'}\'")', percent:'cur.execute("'+base+'\'%s\'" % '+c+')',
         param:'cur.execute("'+base+pick(['%s','?'])+'", ('+c+',))'}[style];
       return mcq('offsec',1,'<code>'+c+'</code> comes from a web form. Is this Python database call safe from SQL injection?<pre>'+code+'</pre>', SQL_STYLES[style], Object.values(SQL_STYLES),
-        'Only a parameter keeps the input as data: the query text and the value travel separately. Concatenation, f-strings and %-formatting all paste the input into the SQL before the database sees it.'); }, {noType:true}),
+        'Only a parameter keeps the input as data: the query text and the value travel separately. Concatenation, f-strings and %-formatting all paste the input into the SQL before the database sees it.',
+        o=>style === 'param' ? 'Here the value is passed separately as a parameter, so the input never becomes part of the query text.'
+          : o === SQL_STYLES.param ? 'The input is pasted into the query text before the database sees it, so it is not a parameter.'
+          : 'It is vulnerable, but this line uses '+SQL_STYLE_SAYS[style]+'.'); }, {noType:true}),
   sk('Injection', ()=>{ const [s, f] = pick(INJ_FIX); return mcq('offsec',1,'<b>'+s+'</b>. What is the right fix?', f, INJ_FIX.map(x=>x[1]),
-      'Injection is input treated as code. Keep data separate: parameters for SQL, no shell for commands, output encoding for pages. And never show raw errors to visitors.'); }, {lookup:true, noType:true}),
+      'Injection is input treated as code. Keep data separate: parameters for SQL, no shell for commands, output encoding for pages. And never show raw errors to visitors.', o=>{ const x = INJ_FIX.find(y=>y[1]===o); return x ? 'That fix is for a different problem: '+lc1(x[0])+'.' : ''; }); }, {lookup:true, noType:true}),
   sk('Access control failures', ()=>{ const name = pick(['alice','omar','mei','dev']), uid = rnd(10,40), role = pick(['customer','customer','support admin']);
       const own = role==='customer' && Math.random() < .5, owner = own ? uid : uid + rnd(1,30), inv = rnd(1000,1999);
       const right = role==='support admin' ? AC_RESULTS[1] : own ? AC_RESULTS[0] : AC_RESULTS[2];
       return mcq('offsec',1,'Policy: customers may see only their own invoices; support admins may see any invoice.<pre>user='+name+' (id '+uid+', role '+role+')  GET /api/invoices/'+inv+'  owner='+owner+'</pre>Should the server return this invoice?', right, AC_RESULTS,
-        'Being logged in isn\'t enough: the server must check the role or the ownership of the record on every request. Returning someone else\'s invoice is broken access control (an IDOR).'); }, {noType:true}),
+        'Being logged in isn\'t enough: the server must check the role or the ownership of the record on every request. Returning someone else\'s invoice is broken access control (an IDOR).',
+        o=>o === AC_RESULTS[0] ? 'The invoice owner is '+owner+' and the user is '+uid+', so it is not their own.'
+          : o === AC_RESULTS[1] ? 'The user\'s role is customer, not support admin.'
+          : o === AC_RESULTS[2] ? (role === 'support admin' ? 'Support admins may see any invoice, whoever owns it.' : 'The owner id '+owner+' matches the user\'s id '+uid+'.')
+          : 'Being logged in is not enough: the server must check the role or who owns the record.'); }, {noType:true}),
   sk('Access control failures', ()=>{ const [s, c] = pick(OWASP_CASES); return mcq('offsec',1,'Which OWASP Top 10 category fits? <b>'+s+'</b>', c, OWASP_ALL,
-      'Broken access control = the server doesn\'t check what this user may reach. Authentication failures = weak login and session handling. Security misconfiguration = unsafe settings. Cryptographic failures = data not properly protected, such as sent unencrypted.'); }, {lookup:true, noType:true})
+      'Broken access control = the server doesn\'t check what this user may reach. Authentication failures = weak login and session handling. Security misconfiguration = unsafe settings. Cryptographic failures = data not properly protected, such as sent unencrypted.', OWASP_DEF); }, {lookup:true, noType:true})
 ], 2:[
   sk('Password attacks & detection', ()=>{ const [s, d] = pick(PW_DEF); return mcq('offsec',2,'<b>'+s+'</b>. What is the best defense or detection?', d, PW_DEF.map(x=>x[1]),
-      'Online attacks are stopped by MFA, lockouts and monitoring; offline attacks only by strong, slow, salted hashing. Length and breached-password checks beat forced rotation.'); }, {lookup:true, noType:true}),
+      'Online attacks are stopped by MFA, lockouts and monitoring; offline attacks only by strong, slow, salted hashing. Length and breached-password checks beat forced rotation.', o=>{ const x = PW_DEF.find(y=>y[1]===o); return x ? 'That defense is for a different problem: '+lc1(x[0])+'.' : ''; }); }, {lookup:true, noType:true}),
   sk('Password attacks & detection', ()=>{ const [cs, set] = pick([[26,'lowercase letters only'], [62,'upper- and lowercase letters and digits']]), len = pick([6,8,10,12,14]);
       const [rate, hash] = pick([[1e10,'a fast, unsalted hash (10,000,000,000 guesses a second)'], [1e4,'bcrypt (10,000 guesses a second)']]);
       const secs = Math.pow(cs, len) / rate, right = CRACK_TIME[secs < 60 ? 0 : secs < 86400 ? 1 : secs < 31536000 ? 2 : 3];
       return mcq('offsec',2,'A password hash leaks. It was made with '+hash+'. The password is '+len+' characters of '+set+', chosen at random. About how long would it take to try every possible password?', right, CRACK_TIME,
-        'Possible passwords = '+cs+' characters to the power of '+len+' = '+Math.pow(cs, len).toExponential(1).replace('e+', ' × 10^')+'. At '+rate.toLocaleString('en-US')+' guesses a second that is about '+ago(secs)+'. Each extra character multiplies the work by '+cs+', and a slow hash like bcrypt cuts the guessing rate by about a million.'); }, {noType:true}),
+        'Possible passwords = '+cs+' characters to the power of '+len+' = '+Math.pow(cs, len).toExponential(1).replace('e+', ' × 10^')+'. At '+rate.toLocaleString('en-US')+' guesses a second that is about '+ago(secs)+'. Each extra character multiplies the work by '+cs+', and a slow hash like bcrypt cuts the guessing rate by about a million.', o=>'Trying them all takes about '+ago(secs)+', which is not '+o.toLowerCase()+'.'); }, {noType:true}),
   sk('MITRE ATT&CK & kill chain', ()=>{ const [a, t] = pick(TACTICS); return mcq('offsec',2,'Which MITRE ATT&CK tactic (the attacker\'s goal) fits this? <b>'+a+'</b>', t, TACTIC_ALL,
-      'Tactics are the why. Reconnaissance happens before access; Discovery is looking around once inside. Others: Initial Access, Persistence, Credential Access, Lateral Movement, Collection, Command and Control, Exfiltration, Impact. Techniques are the how.'); }, {lookup:true}),
+      'Tactics are the why. Reconnaissance happens before access; Discovery is looking around once inside. Others: Initial Access, Persistence, Credential Access, Lateral Movement, Collection, Command and Control, Exfiltration, Impact. Techniques are the how.', TACTIC_DEF); }, {lookup:true}),
   sk('MITRE ATT&CK & kill chain', ()=>{ const i = rnd(0, KILL.length-2); return mcq('offsec',2,'In the Cyber Kill Chain, what comes right after "'+KILL[i]+'"?', KILL[i+1], KILL.filter((x,k)=>k!==i),
-      'Reconnaissance, Weaponization, Delivery, Exploitation, Installation, Command and Control, Actions on Objectives. Breaking any link stops the attack.'); }),
+      'Reconnaissance, Weaponization, Delivery, Exploitation, Installation, Command and Control, Actions on Objectives. Breaking any link stops the attack.', o=>o+' is stage '+(KILL.indexOf(o)+1)+' of 7, and the stage after '+KILL[i]+' is stage '+(i+2)+'.'); }),
   sk('Findings report', ()=>{ const scores = shuffle([5.3, 6.5, 7.2, 7.5, 8.1, 8.8, 9.1, 9.8]).slice(0, 4);
       const rows = scores.map((c, i)=>({id:'F-0'+(i+1), c, net:Math.random() < .5, kev:Math.random() < .3}));
       const first = rows.slice().sort((a,b)=>(b.kev - a.kev) || (b.net - a.net) || (b.c - a.c))[0].id;
       return mcq('offsec',2,'Team rule: anything in CISA\'s Known Exploited Vulnerabilities (KEV) catalog first, then internet-facing, then higher CVSS.'+
         tableHTML(['Finding','CVSS','Internet-facing','In KEV'], rows.map(r=>[r.id, r.c.toFixed(1), r.net ? 'Yes' : 'No', r.kev ? 'Yes' : 'No']))+'Which finding gets fixed first?', first, rows.map(r=>r.id),
-        'CVSS measures technical severity. Exposure and active exploitation (KEV) decide what is most likely to hurt you first, so a lower score can outrank a higher one.'); }),
+        'CVSS measures technical severity. Exposure and active exploitation (KEV) decide what is most likely to hurt you first, so a lower score can outrank a higher one.',
+        o=>{ const r = rows.find(x=>x.id===o), f = rows.find(x=>x.id===first); if(!r || !f) return '';
+          return f.kev && !r.kev ? o+' is not in KEV, and '+first+' is.' : f.net && !r.net ? o+' is not internet-facing, and '+first+' is (both have the same KEV status).'
+            : o+' has a lower CVSS ('+r.c.toFixed(1)+') than '+first+' ('+f.c.toFixed(1)+'), and they tie on KEV and exposure.'; }); }),
   sk('Findings report', ()=>{ const [c, p] = pick(REPORT_PARTS); return mcq('offsec',2,'Which part of a penetration test report holds this? <b>'+c+'</b>', p, REPORT_PARTS.map(x=>x[1]),
-      'Executive summary for leaders, scope and methodology for context, then per finding: evidence, business impact, remediation and retest status.'); }, {lookup:true, noType:true})
+      'Executive summary for leaders, scope and methodology for context, then per finding: evidence, business impact, remediation and retest status.', o=>{ const x = REPORT_PARTS.find(y=>y[1]===o); return x ? 'That part holds '+lc1(x[0])+'.' : ''; }); }, {lookup:true, noType:true})
 ]};
 
 /* SQL generators use a fresh random tickets table every time */
@@ -683,23 +869,35 @@ function miniTable(rows){ return tableHTML(['id','priority','status','assigned_t
 function countWrongs(right, n){ return Array.from({length:n+2},(_,i)=>i).filter(x=>x!==right); }
 GEN.sql[1].push(
   sk('Filtering', ()=>{ const rows = randTickets(), col = pick([1,2]), val = rows[rnd(0,rows.length-1)][col], name = col===1?'priority':'status', c = rows.filter(r=>r[col]===val).length;
-      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets WHERE '+name+' = \''+val+'\';</code> return?', c, countWrongs(c, rows.length), c+' rows have '+name+' = \''+val+'\'.'); }),
+      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets WHERE '+name+' = \''+val+'\';</code> return?', c, countWrongs(c, rows.length), c+' rows have '+name+' = \''+val+'\'.',
+        o=>+o === rows.length ? 'That is every row in the table, but WHERE keeps only the rows with '+name+' = \''+val+'\'.'
+          : +o > c ? 'That is more than match: only '+c+' rows have '+name+' = \''+val+'\'.' : 'That misses some: '+c+' rows have '+name+' = \''+val+'\'.'); }),
   sk('Filtering', ()=>{ const rows = randTickets(), c = rows.filter(r=>r[3]===null).length;
-      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets WHERE assigned_to IS NULL;</code> return?', c, countWrongs(c, rows.length), c+' rows have no assignee (NULL).'); }),
+      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets WHERE assigned_to IS NULL;</code> return?', c, countWrongs(c, rows.length), c+' rows have no assignee (NULL).',
+        o=>+o === rows.length ? 'That is every row, but IS NULL keeps only the rows with no assignee.'
+          : +o > c ? 'That is more than match: only '+c+' rows have no assignee.' : 'That misses some: '+c+' rows have no assignee (NULL).'); }),
   sk('Grouping', ()=>{ const rows = randTickets(), c = new Set(rows.map(r=>r[2])).size;
-      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT status, COUNT(*) FROM tickets GROUP BY status;</code> return?', c, [1,2,3,4,rows.length], 'GROUP BY makes one row per different status. There are '+c+' different statuses here.'); }),
+      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT status, COUNT(*) FROM tickets GROUP BY status;</code> return?', c, [1,2,3,4,rows.length], 'GROUP BY makes one row per different status. There are '+c+' different statuses here.',
+        o=>+o === rows.length ? 'That is one row per ticket, but GROUP BY makes one row per different status.' : 'GROUP BY makes one row per different status, and this table has '+c+'.'); }),
   sk('Sorting & limiting', ()=>{ const rows = randTickets(), want = pick(['high','low']), f = rows.filter(r=>r[1]===want);
       if(!f.length) return null; const top = Math.max(...f.map(r=>r[0]));
-      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'What id does <code>SELECT id FROM tickets WHERE priority = \''+want+'\' ORDER BY id DESC LIMIT 1;</code> return?', top, rows.map(r=>r[0]), 'Filter to '+want+' priority, sort ids from biggest to smallest, take the first: '+top+'.'); })
+      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'What id does <code>SELECT id FROM tickets WHERE priority = \''+want+'\' ORDER BY id DESC LIMIT 1;</code> return?', top, rows.map(r=>r[0]), 'Filter to '+want+' priority, sort ids from biggest to smallest, take the first: '+top+'.',
+        o=>{ const r = rows.find(x=>String(x[0])===String(o)); if(!r) return '';
+          return r[1] !== want ? 'Ticket '+o+' has priority '+r[1]+', so the WHERE drops it.' : 'Ticket '+o+' is '+want+' too, but '+top+' is bigger, and DESC puts the biggest first.'; }); })
 );
 GEN.sql[2].push(
   sk('Joins', ()=>{ const rows = randTickets(), left = Math.random()<.5, c = left ? rows.length : rows.filter(r=>r[3]!==null).length;
       return mcq('sql',2,'Using this tickets table (every assigned_to value exists in users):'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets '+(left?'LEFT ':'')+'JOIN users ON tickets.assigned_to = users.id;</code> return?', c, countWrongs(c, rows.length),
-        left ? 'LEFT JOIN keeps every ticket, even unassigned ones: '+c+' rows.' : 'An inner JOIN drops tickets with no assignee: '+c+' rows.'); }),
+        left ? 'LEFT JOIN keeps every ticket, even unassigned ones: '+c+' rows.' : 'An inner JOIN drops tickets with no assignee: '+c+' rows.',
+        o=>{ const assigned = rows.filter(r=>r[3]!==null).length;
+          if(!left && +o === rows.length) return 'That counts every ticket, but an inner JOIN drops the ones with no assignee.';
+          if(left && +o === assigned) return 'That drops the unassigned tickets, but LEFT JOIN keeps them.';
+          return left ? 'LEFT JOIN keeps all '+rows.length+' tickets, one row each here.' : 'Only the '+c+' tickets with an assignee find a matching user.'; }); }),
   sk('Grouping', ()=>{ const rows = randTickets(), counts = {}; rows.forEach(r=>counts[r[2]]=(counts[r[2]]||0)+1);
       const c = Object.values(counts).filter(v=>v>1).length;
       return mcq('sql',2,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT status, COUNT(*) FROM tickets GROUP BY status HAVING COUNT(*) &gt; 1;</code> return?', c, [0,1,2,3,4],
-        'Counts per status: '+Object.entries(counts).map(([k,v])=>k+' = '+v).join(', ')+'. HAVING keeps the ones above 1: '+c+'.'); })
+        'Counts per status: '+Object.entries(counts).map(([k,v])=>k+' = '+v).join(', ')+'. HAVING keeps the ones above 1: '+c+'.',
+        o=>+o === Object.keys(counts).length ? 'That counts every status, but HAVING keeps only those with more than 1 ticket.' : 'HAVING keeps the statuses with more than 1 ticket, and there are '+c+'.'); })
 );
 /* ---- Randomized Terminal tasks, grouped by skill. Each returns [task, accepted patterns, model answer, hint, level]. ---- */
 const reEsc = s=>s.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&');
@@ -1206,6 +1404,25 @@ const RECOVERY = [
   ['On average, how long a device runs between one failure and the next.', 'MTBF (mean time between failures)']
 ];
 const RECOVERY_ALL = RECOVERY.map(x=>x[1]);
+const RECOVERY_WHY = {'RTO (recovery time objective)':'RTO is the target time to get service working again.',
+  'RPO (recovery point objective)':'RPO is the most data, measured in time, the business can afford to lose.',
+  'MTTR (mean time to repair)':'MTTR is the average time it takes to fix a failed device.',
+  'MTBF (mean time between failures)':'MTBF is the average time a device runs between one failure and the next.'};
+const AGREE_WHY = {'SLA (service-level agreement)':'An SLA sets measured service levels, such as uptime or response times, often with credits when they are missed.',
+  'MOU (memorandum of understanding)':'An MOU records shared intent between parties and is not legally binding.',
+  'NDA (non-disclosure agreement)':'An NDA is a promise to keep shared information secret.',
+  'MSA (master service agreement)':'An MSA sets the general terms (payment, liability, confidentiality) for all future work with a vendor.',
+  'SOW (statement of work)':'A SOW lists one project\'s deliverables, timeline and price.'};
+const AUDIT_WHY = {'Right to be forgotten':'The right to be forgotten is a person asking an organization to erase the personal data it holds about them.',
+  'Data retention':'Data retention is the rule for how long records are kept before they are deleted.',
+  Attestation:'Attestation is a formal signed statement that the required controls are in place.',
+  'Internal audit':'An internal audit is done by the organization\'s own audit team.',
+  'External audit':'An external audit is done from outside, by regulators or an independent firm.'};
+const PENTEST_WHY = {'Known environment':'In a known environment test the testers get full information: diagrams, code and credentials.',
+  'Partially known environment':'In a partially known environment test the testers get some information, such as IP ranges or one account.',
+  'Unknown environment':'In an unknown environment test the testers start with almost nothing, like an outside attacker.',
+  'Passive reconnaissance':'Passive reconnaissance gathers public information without touching the target\'s systems.',
+  'Active reconnaissance':'Active reconnaissance interacts with the target\'s systems, for example by scanning them.'};
 const AGREE = [
   ['The hosting company promises 99.9% uptime each month, with a fee credit if it misses.', 'SLA (service-level agreement)'],
   ['A help desk vendor must answer priority-1 tickets within 15 minutes, measured every month.', 'SLA (service-level agreement)'],
@@ -1272,6 +1489,24 @@ const AWARE = [
   ['A colleague asks to borrow your login for the day because their own account is locked.', 'Decline, and send them to the help desk to unlock their account',
     ['Share it, then change your password tomorrow', 'Write it on a sticky note so they can give it back', 'Share it if your manager agrees in chat']]
 ];
+const AWARE_WHY = {'Click the link to see whether the page looks real':'Clicking is what the attacker wants: one visit can steal your sign-in or install malware.',
+  'Reply and ask whether the email is genuine':'A reply goes to the attacker, who will simply say yes. Check through a channel you already trust.',
+  'Forward it to your team so they know about it':'Forwarding spreads the phishing email to more people who might click. Report it to security instead.',
+  'Plug it in to find out who owns it':'A dropped USB stick is classic bait: plugging it in can run malware the moment it connects.',
+  'Plug it into a computer that isn\'t on the network':'Malware on the stick still infects that computer, and can spread once it is used again. Leave it to security.',
+  'Keep it as a spare drive':'Using an unknown drive carries the same malware risk, and the data on it may belong to someone else.',
+  'Hold the door; refusing would be rude':'Holding the door lets an unknown person past the badge check. That is tailgating, and politeness is what it exploits.',
+  'Ignore it: door security is facilities\' job':'Everyone is part of physical security: the person is already inside, and only you saw it.',
+  'Mention it to your team at the end of the week':'By the end of the week the person is long gone. It needs dealing with now.',
+  'Switch to your phone\'s hotspot so the café can\'t see it':'A hotspot protects the network connection, not the screen: the person behind you can still read it.',
+  'Turn the brightness down so the screen is harder to read':'A dimmer screen is still readable from behind. Move, or use a privacy screen.',
+  'Keep working, since the screen locks itself when idle':'The lock only helps when you stop working. While you work, anyone behind you can read the screen.',
+  'Read out the code if they know your name and department':'Names and departments are easy to find online, and the help desk never needs your MFA code.',
+  'Give the code, then change your password afterwards':'The code lets them sign in right away, so changing your password afterwards is too late.',
+  'Ask them to email instead, then send the code by reply':'An emailed request still comes from the attacker, and the code is still what lets them in.',
+  'Share it, then change your password tomorrow':'Sharing a login breaks accountability and lets someone act as you until tomorrow.',
+  'Write it on a sticky note so they can give it back':'A written password can be seen or copied by anyone, and it is still sharing your login.',
+  'Share it if your manager agrees in chat':'A manager cannot approve sharing a login. The help desk can unlock the colleague\'s own account.'};
 const NET_ATK = [
   ['A switch\'s MAC address table is filled with thousands of fake source addresses, so it floods every frame out of every port.', 'MAC flooding'],
   ['An attacker sends forged ARP replies, so other PCs send the gateway\'s traffic to the attacker\'s laptop.', 'ARP poisoning (spoofing)', ['On-path attack']],
@@ -1346,60 +1581,70 @@ const REGS_WHY = {'PCI DSS':'PCI DSS (Payment Card Industry Data Security Standa
 
 GEN.sec[2].push(
   sk('Governance & policy', ()=>{ const {s, a, wrongs} = pickSc(GOV_DOCS, GOV_ALL);
-      return mcq('sec',2,'"'+s+'" Which kind of governance document is this?', a, wrongs, GOV_WHY[a]+' Policy says what and why; standards make it specific and mandatory; procedures say how, step by step; guidelines advise.'); },
+      return mcq('sec',2,'"'+s+'" Which kind of governance document is this?', a, wrongs, GOV_WHY[a]+' Policy says what and why; standards make it specific and mandatory; procedures say how, step by step; guidelines advise.', GOV_WHY); },
     {lookup:true, obj:S701_801(['5.1'], ['5.1'])}),
   sk('Governance & policy', ()=>{ const {s, a, wrongs} = pickSc(DATA_ROLES, ROLE_ALL);
-      return mcq('sec',2,'"'+s+'" Which role is this?', a, wrongs, ROLE_WHY[a]); },
+      return mcq('sec',2,'"'+s+'" Which role is this?', a, wrongs, ROLE_WHY[a], ROLE_WHY); },
     {lookup:true, obj:S701_801(['5.1'], ['3.3', '5.4'])}),
   sk('Governance & policy', ()=>{ const {s, a, wrongs} = pickSc(CUSTODY, ROLE_ALL);
-      return mcq('sec',2,'"'+s+'" Which role is this?', a, wrongs, ROLE_WHY[a]+' The owner decides; the custodian carries it out.'); },
+      return mcq('sec',2,'"'+s+'" Which role is this?', a, wrongs, ROLE_WHY[a]+' The owner decides; the custodian carries it out.', ROLE_WHY); },
     {lookup:true, obj:S701_801(['5.1'], ['3.3'])}),
   sk('Risk management', ()=>{ const av = rnd(5, 150) * 2000, ef = pick([10, 20, 25, 40, 50, 60, 75]), yrs = pick([2, 4, 5, 10]), aro = 1 / yrs;
       const sle = av * ef / 100, ale = sle * aro, askAle = Math.random() < .5;
       const q = 'Equipment worth '+money(av)+' would lose about '+ef+'% of its value in one incident (the exposure factor). Incidents like this happen about once every '+yrs+' years. What is the '+(askAle ? 'annualized loss expectancy (ALE)' : 'single loss expectancy (SLE)')+'?';
       const right = money(askAle ? ale : sle);
       const wrong = askAle ? [money(sle), money(av * aro), money(sle * yrs), money(av), money(ale * 2), money(ale / 2)] : [money(av), money(av * aro), money(av * (100 - ef) / 100), money(sle * aro), money(sle * 2), money(sle / 2)];
-      return mcq('sec',2,q, right, wrong, 'SLE = asset value × exposure factor = '+money(av)+' × '+ef+'% = '+money(sle)+'. ARO (annualized rate of occurrence) = 1/'+yrs+' = '+aro+'. ALE = SLE × ARO = '+money(ale)+' a year. (The exposure factor is the share of the value one incident destroys.)'); },
+      const said = askAle ? ['That is the SLE, the loss from one incident, before multiplying by the ARO.', 'That multiplies the full asset value by the ARO and skips the exposure factor.',
+          'That multiplies the SLE by '+yrs+' years instead of by the ARO (1/'+yrs+').', 'That is the full asset value, not a yearly loss.', 'That is double the ALE.', 'That is half the ALE.']
+        : ['That is the full asset value, but one incident destroys only '+ef+'% of it.', 'That multiplies the asset value by the ARO, which is neither the SLE nor the ALE.',
+          'That is the value left after the incident, not the loss.', 'That is the ALE (SLE × ARO), the yearly figure, not the loss from one incident.', 'That is double the SLE.', 'That is half the SLE.'];
+      const whyOf = new Map(); wrong.forEach((w, k)=>{ if(!whyOf.has(w)) whyOf.set(w, said[k]); });
+      return mcq('sec',2,q, right, wrong, 'SLE = asset value × exposure factor = '+money(av)+' × '+ef+'% = '+money(sle)+'. ARO (annualized rate of occurrence) = 1/'+yrs+' = '+aro+'. ALE = SLE × ARO = '+money(ale)+' a year. (The exposure factor is the share of the value one incident destroys.)', whyOf); },
     {obj:S701_801(['5.2'], ['5.2'])}),
   sk('Risk management', ()=>{ const {s, a, wrongs} = pickSc(TREAT, TREAT_ALL);
-      return mcq('sec',2,'"'+s+'" Which risk treatment is this?', a, wrongs, TREAT_WHY[a]); },
+      return mcq('sec',2,'"'+s+'" Which risk treatment is this?', a, wrongs, TREAT_WHY[a], TREAT_WHY); },
     {lookup:true, obj:S701_801(['5.2'], ['5.2'])}),
   sk('Risk management', ()=>{ const {s, a, wrongs} = pickSc(RISK_TERMS, RISK_TERMS_ALL);
-      return mcq('sec',2,'"'+s+'" What is this called?', a, wrongs, RISK_TERMS_WHY[a]); },
+      return mcq('sec',2,'"'+s+'" What is this called?', a, wrongs, RISK_TERMS_WHY[a], RISK_TERMS_WHY); },
     {lookup:true, obj:S701_801(['5.2'], ['5.2'])}),
   sk('Risk management', ()=>{ const {s, a, wrongs} = pickSc(RECOVERY, RECOVERY_ALL);
-      return mcq('sec',2,'"'+s+'" Which measure is this?', a, wrongs, 'RTO = the target time to restore service. RPO = how much data (in time) you can lose. MTTR = average time to fix. MTBF = average time between failures.'); },
+      return mcq('sec',2,'"'+s+'" Which measure is this?', a, wrongs, 'RTO = the target time to restore service. RPO = how much data (in time) you can lose. MTTR = average time to fix. MTBF = average time between failures.', RECOVERY_WHY); },
     {lookup:true, obj:S701_801(['5.2'], ['3.4'])}),
   sk('Risk management', ()=>{ const rpo = pick([1, 2, 4, 6, 12, 24]), every = pick([1, 2, 4, 6, 8, 12, 24].filter(h=>h !== rpo));
       const ok = every <= rpo;
       return mcq('sec',2,'The business can afford to lose at most '+rpo+' hour'+(rpo > 1 ? 's' : '')+' of order data (its RPO, recovery point objective). Backups run every '+every+' hour'+(every > 1 ? 's' : '')+'. Does the backup schedule meet the RPO?',
         ok ? 'Yes: at worst '+every+' hour'+(every > 1 ? 's' : '')+' of data is lost, within the RPO' : 'No: up to '+every+' hours of data could be lost, more than the RPO allows',
         [ok ? 'No: up to '+every+' hours of data could be lost, more than the RPO allows' : 'Yes: at worst '+every+' hour'+(every > 1 ? 's' : '')+' of data is lost, within the RPO', 'It depends on the RTO (recovery time objective), not the backups', 'It depends on how fast the restore runs (MTTR)'],
-        'Data written just after a backup is lost if the system fails just before the next one, so the worst case is one full backup interval ('+every+'h) against an RPO of '+rpo+'h. How long the restore takes is the RTO side, a different question.'); },
+        'Data written just after a backup is lost if the system fails just before the next one, so the worst case is one full backup interval ('+every+'h) against an RPO of '+rpo+'h. How long the restore takes is the RTO side, a different question.',
+        o=>o.startsWith('Yes') ? every+' hours of data could be lost, more than the '+rpo+'-hour RPO allows.' : o.startsWith('No') ? 'At worst '+every+' hour'+(every > 1 ? 's' : '')+' of data is lost, which is within the '+rpo+'-hour RPO.'
+          : o.includes('RTO') ? 'The RTO is about how fast service comes back, not how much data the backups can lose.' : 'Restore speed (MTTR) is about time to fix, not how much data the backups can lose.'); },
     {obj:S701_801(['5.2'], ['3.4'])}),
   sk('Third-party risk', ()=>{ const {s, a, wrongs} = pickSc(AGREE, AGREE_ALL);
-      return mcq('sec',2,'"'+s+'" Which agreement is this?', a, wrongs, a+'. SLA = measured service levels; MOU = shared intent, not binding; NDA = keep it secret; MSA = the general terms for all work; SOW = one project\'s deliverables, timeline and price.'); },
+      return mcq('sec',2,'"'+s+'" Which agreement is this?', a, wrongs, a+'. SLA = measured service levels; MOU = shared intent, not binding; NDA = keep it secret; MSA = the general terms for all work; SOW = one project\'s deliverables, timeline and price.', AGREE_WHY); },
     {lookup:true, obj:S701_801(['5.3'], ['5.3'])}),
   sk('Third-party risk', ()=>{ const {s, a, wrongs} = pickSc(VENDOR, VENDOR_ALL);
-      return mcq('sec',2,'"'+s+'" Which part of managing vendor risk is this?', a, wrongs, VENDOR_WHY[a]); },
+      return mcq('sec',2,'"'+s+'" Which part of managing vendor risk is this?', a, wrongs, VENDOR_WHY[a], VENDOR_WHY); },
     {lookup:true, obj:S701_801(['5.3'], ['5.3'])}),
   sk('Compliance & audits', ()=>{ const {s, a, wrongs} = pickSc(CONSEQ, CONSEQ_ALL);
-      return mcq('sec',2,'"'+s+'" Which consequence of non-compliance is this?', a, wrongs, CONSEQ_WHY[a]); },
+      return mcq('sec',2,'"'+s+'" Which consequence of non-compliance is this?', a, wrongs, CONSEQ_WHY[a], CONSEQ_WHY); },
     {lookup:true, obj:S701_801(['5.4'], ['5.4'])}),
   sk('Compliance & audits', ()=>{ const {s, a, wrongs} = pickSc(AUDIT, AUDIT_ALL);
-      return mcq('sec',2,'"'+s+'" What is this?', a, wrongs, a+'. Internal audits are done by the organization\'s own auditors; external audits by regulators or independent firms.'); },
+      return mcq('sec',2,'"'+s+'" What is this?', a, wrongs, a+'. Internal audits are done by the organization\'s own auditors; external audits by regulators or independent firms.', AUDIT_WHY); },
     {lookup:true, obj:S701_801(['5.4', '5.5'], ['5.4', '5.5'])}),
   sk('Compliance & audits', ()=>{ const {s, a, wrongs} = pickSc(PENTEST, PENTEST_ALL);
-      return mcq('sec',2,'Penetration test: "'+s+'" Which term fits?', a, wrongs, 'Known, partially known and unknown environment = how much the testers are told. Passive reconnaissance gathers public information without touching the target; active reconnaissance interacts with its systems.'); },
+      return mcq('sec',2,'Penetration test: "'+s+'" Which term fits?', a, wrongs, 'Known, partially known and unknown environment = how much the testers are told. Passive reconnaissance gathers public information without touching the target; active reconnaissance interacts with its systems.', PENTEST_WHY); },
     {lookup:true, obj:S701_801(['5.5'], ['5.5'])}),
   sk('Security awareness', ()=>{ const [s, a, w] = pick(AWARE);
-      return mcq('sec',2,'"'+s+'" What should you do?', a, w, a+'. When a request feels off, check it through a channel you already trust, and report it to security: reporting is what lets them protect everyone else.'); },
+      return mcq('sec',2,'"'+s+'" What should you do?', a, w, a+'. When a request feels off, check it through a channel you already trust, and report it to security: reporting is what lets them protect everyone else.', AWARE_WHY); },
     {lookup:true, obj:S701_801(['5.6'], ['5.6'])}),
   sk('Security awareness', ()=>{ const n = pick([200, 300, 400, 500, 800, 1000]), cp = rnd(3, 30), rp = rnd(5, 60), clicked = n * cp / 100, reported = n * rp / 100, askClick = Math.random() < .5;
-      const right = (askClick ? cp : rp)+'%', other = (askClick ? rp : cp)+'%';
+      const right = (askClick ? cp : rp)+'%', other = (askClick ? rp : cp)+'%', what = askClick ? 'click' : 'report';
+      const rateWhy = new Map(); [[other, 'That is the '+(askClick ? 'report' : 'click')+' rate, not the '+what+' rate.'], [(cp + rp)+'%', 'That adds the click and report rates together.'],
+        [(100 - (askClick ? cp : rp))+'%', 'That is the share of staff who did not '+what+'.'], [Math.min(99, 2 * (askClick ? cp : rp))+'%', 'That is about double the real '+what+' rate.'],
+        [Math.max(1, Math.round((askClick ? cp : rp) / 2))+'%', 'That is about half the real '+what+' rate.']].forEach(([v, r])=>{ if(!rateWhy.has(v)) rateWhy.set(v, r); });
       return mcq('sec',2,'A phishing simulation goes to '+n+' staff. '+clicked+' click the link and '+reported+' report the email. What is the '+(askClick ? 'click' : 'report')+' rate?', right,
         [other, (cp + rp)+'%', (100 - (askClick ? cp : rp))+'%', Math.min(99, 2 * (askClick ? cp : rp))+'%', Math.max(1, Math.round((askClick ? cp : rp) / 2))+'%'],
-        (askClick ? clicked : reported)+' of '+n+' = '+right+'. Over repeated campaigns, a falling click rate and a rising report rate show the training is working.'); },
+        (askClick ? clicked : reported)+' of '+n+' = '+right+'. Over repeated campaigns, a falling click rate and a rising report rate show the training is working.', rateWhy); },
     {obj:S701_801(['5.6'], ['5.6'])})
 );
 /* Security tools by job (Security+ security operations): which kind of tool fits a task. Concepts only: no commands,
@@ -1418,7 +1663,7 @@ const SEC_TOOLS = [
 ];
 GEN.sec[2].push(
   sk('Security tools by job', ()=>{ const [job, tool] = pick(SEC_TOOLS);
-      return mcq('sec',2,'Which kind of tool fits this job: <b>'+job+'</b>?', tool, SEC_TOOLS.map(t=>t[1]), 'Know a tool by its job first: '+tool+'. The names change; the job stays.'); }, {lookup:true})
+      return mcq('sec',2,'Which kind of tool fits this job: <b>'+job+'</b>?', tool, SEC_TOOLS.map(t=>t[1]), 'Know a tool by its job first: '+tool+'. The names change; the job stays.', o=>{ const t = SEC_TOOLS.find(x=>x[1]===o); return t ? 'That kind of tool is for a different job: '+lc1(t[0])+'.' : ''; }); }, {lookup:true})
 );
 /* Security+ SY0-801 domain 2 (Threats, Vulnerabilities, and Attacks): who attacks and why (2.2), how they get in (2.3),
    which weaknesses they use (2.1, 2.4), what an attack looks like in the logs (2.5) and AI-specific threats (2.6).
@@ -1942,16 +2187,16 @@ GEN.sec[2].push(
 );
 GEN.net[2].push(
   sk('Network attacks', ()=>{ const {s, a, wrongs} = pickSc(NET_ATK, NET_ATK_ALL);
-      return mcq('net',2,'"'+s+'" Which attack is this?', a, wrongs, NET_ATK_WHY[a]); },
+      return mcq('net',2,'"'+s+'" Which attack is this?', a, wrongs, NET_ATK_WHY[a], NET_ATK_WHY); },
     {lookup:true, obj:{'N10-009':['4.2']}}),
   sk('Network security', ()=>{ const {s, a, wrongs} = pickSc(NET_DEF, NET_DEF_ALL);
-      return mcq('net',2,'"'+s+'" Which control fits best?', a, wrongs, NET_DEF_WHY[a]); },
+      return mcq('net',2,'"'+s+'" Which control fits best?', a, wrongs, NET_DEF_WHY[a], NET_DEF_WHY); },
     {lookup:true, obj:{'N10-009':['4.1', '4.3']}}),
   sk('Network security', ()=>{ const {s, a, wrongs} = pickSc(AAA, AAA_ALL);
-      return mcq('net',2,'"'+s+'" Which protocol or standard is this?', a, wrongs, AAA_WHY[a]); },
+      return mcq('net',2,'"'+s+'" Which protocol or standard is this?', a, wrongs, AAA_WHY[a], AAA_WHY); },
     {lookup:true, obj:{'N10-009':['4.1']}}),
   sk('Network security', ()=>{ const {s, a, wrongs} = pickSc(REGS, REGS_ALL);
-      return mcq('net',2,'"'+s+'" Which applies?', a, wrongs, REGS_WHY[a]); },
+      return mcq('net',2,'"'+s+'" Which applies?', a, wrongs, REGS_WHY[a], REGS_WHY); },
     {lookup:true, obj:{'N10-009':['4.1']}})
 );
 

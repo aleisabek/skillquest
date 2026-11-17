@@ -135,3 +135,14 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
 - **Chose:** a separate `web` job: `npm ci && npm run build` (tsc, the per-look contrast check, vite). check:layout
   stays manual: it needs a desktop browser and minutes per size.
 - **Files:** `.github/workflows/test.yml`.
+
+## V2-5. Wrong-option reasons for every generator
+- **Chose:** each reason is either a definition of the option picked ("Smishing is phishing by text message") or a
+  fact worked out from the question's own numbers ("That swaps the fields: cron lists the minute first (19), then the
+  hour (5)"). A definition never claims more than the option means, so it stays true for every random scenario.
+  Computed reasons use the same values the generator used to compute the answer. Floor in
+  `tests/feature-why-wrong.js` raised from 41 to 132 (every generator), so a new generator without reasons fails the suite.
+- **Found and fixed:** the cloud "Leaked key response: what comes right after" generator never produced a question
+  (4 steps minus the current one left only 2 wrong options, and `mcq` needs 3). It now offers the step you just did as
+  the third wrong option.
+- **Files:** `src/generators.js`, `tests/feature-why-wrong.js`. Revert: lower FLOOR; the reasons are the last argument of each `mcq(...)`.
