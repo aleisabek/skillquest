@@ -182,7 +182,7 @@ function WhatNext({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: 
         <div className="sq-note">
           <span className="sq-label">Practice · six fresh problems</span>
           <span>Problems on {lesson.name}, made new each time. Today’s Practice step mixes them with your other skills.</span>
-          <button className="sq-btn sq-ls-go" data-practice-lesson={lesson.id} onClick={() => onPractice(lesson.id)}>Practice {lesson.name} →</button>
+          <button className="sq-btn sq-ls-go" data-practice-lesson={lesson.id} onClick={() => onPractice(lesson.id)} title={`Six fresh problems on ${lesson.name}`}>Practice now →</button>
         </div>
       )}
     </>

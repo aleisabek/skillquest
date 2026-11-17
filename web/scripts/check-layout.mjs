@@ -388,18 +388,20 @@ const WALK = async (LABS, GUIDE) => {
           await navTo('Hands-on');
           q('[data-tab="term"]')?.click(); await at('terminal menu');
           q('[data-set="term:1"] .sq-btn')?.click(); await at('terminal set');
+          // a console set can be left in the middle of a task (it once could not: no ✕ End until a task was solved)
+          if (!qa('.sq-dock .sq-btn').some(b => /^✕ End/.test(b.textContent.trim()))) say('a terminal task cannot be left mid-task');
           const cmd = q('#sq-cmd');
           if (!cmd) say('the terminal set has no command line');
           else {
             await typeIn(cmd, 'definitely-not-a-command'); cmd.form.requestSubmit(); await at('wrong command');
             if (!q('.sq-dr-log .e')) say('a wrong command got no answer');
-            qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Show answer'))?.click(); await at('answer shown');
+            q('.sq-drill [data-show]')?.click(); await at('answer shown');
             const model = [...qa('.sq-dr-log .n')].map(s => s.textContent.match(/^answer: (.*?)  \(/)?.[1]).find(Boolean);
             if (!model) say('Show answer did not show the command');
             else { await typeIn(q('#sq-cmd'), model); q('#sq-cmd').form.requestSubmit(); await at('answer typed');
               if (!q('.sq-dr-log .k')) say('the shown answer, typed in, was not accepted'); }
             for (let i = 0; i < 16 && !q('.sq-drill .sq-tally'); i++) {
-              const skip = q('.sq-dr-input .sq-btn');
+              const skip = q('.sq-dr-input .sq-btn:not([data-show])');
               if (skip) skip.click(); else primary().click();
               await at(`terminal step ${i + 1}`);
             }
@@ -417,7 +419,7 @@ const WALK = async (LABS, GUIDE) => {
             qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Run'))?.click(); await at('sql wrong');
             if (!q('.sq-dr-out .sq-verdict')) say('a wrong query got no answer');
             if (q('[data-sq-probe]')) say('text from a query result was rendered as markup');
-            qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Show answer'))?.click(); await at('sql answer shown');
+            q('.sq-drill [data-show]')?.click(); await at('sql answer shown');
             const model = q('.sq-dr-out .sq-verdict')?.textContent.match(/Answer: (.*) · Type it in/)?.[1];
             if (!model) say('Show answer did not show the query');
             else { await typeArea(q('#sq-sql'), model); qa('.sq-dock .sq-btn').find(b => b.textContent.startsWith('Run'))?.click(); await at('sql answer typed');

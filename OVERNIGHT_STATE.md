@@ -25,10 +25,10 @@ audit is bigger than one night), `council` (it needs your answers).
 - [x] build + commit Milestone 1 (see `git log`)
 
 ## Milestone 2: visual, theme and zero-scroll review
-- [ ] no "not connected in this preview" text or dead buttons in `web/src/`
-- [ ] screenshots: every drill in Watchfloor and one glass look, phone and laptop, both text sizes
-- [ ] check:layout 360 / 390 / 768 / 1280 / 1366, one at a time
-- [ ] commit Milestone 2
+- [x] no "not connected in this preview" text or dead buttons in `web/src/` (grep: none; the Guide's was the last)
+- [x] screenshots: every drill, five looks, phone and laptop, both text sizes (fixes: decision 11)
+- [x] check:layout 360 / 390 / 768 / 1280 / 1366, one at a time: all ok, 0 headless browsers left after each
+- [x] commit Milestone 2
 
 ## Milestone 3: CI, offline build, morning briefing
 - [ ] root `npm test`; `.github/workflows/test.yml` runs `npm test` and the labs only (web/ is not in CI)
@@ -38,4 +38,4 @@ audit is bigger than one night), `council` (it needs your answers).
 - [ ] commit Milestone 3, write the completion marker
 
 ## Next action
-Milestone 2: check:layout one size at a time (360, 390, 768, 1280, 1366), then look at screenshots.
+Milestone 3: root npm test, CI check, final build, README/spec notes, roadmap, briefing.

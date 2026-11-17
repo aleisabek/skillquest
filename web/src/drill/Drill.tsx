@@ -113,7 +113,8 @@ function TermBody({ r, d }: { r: SetRun; d: Drills }) {
       ) : (
         <form className="sq-dr-input" onSubmit={ev => { ev.preventDefault(); d.set.command(w.draft); }}>
           <label className="sq-label" htmlFor="sq-cmd">alei@skillquest:~$</label>
-          <input id="sq-cmd" ref={input} value={w.draft} onChange={ev => d.set.draft(ev.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label="Command" />
+          <input id="sq-cmd" ref={input} value={w.draft} onChange={ev => d.set.draft(ev.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label="Command" placeholder="type a command" />
+          <button type="button" className="sq-btn" data-kind="quiet" data-show onClick={d.set.show} disabled={w.shown} title="Typing it in afterwards is practice only: no XP">Show answer</button>
           <button type="button" className="sq-btn" data-kind="quiet" onClick={d.set.skip} title="Counted as a miss, and noted in the journal">Skip</button>
         </form>
       )}
@@ -139,6 +140,8 @@ function SqlBody({ r, d }: { r: SetRun; d: Drills }) {
             onChange={ev => d.set.draft(ev.target.value)} onKeyDown={ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); d.set.query(w.draft); } }} />
           <div className="sq-dr-row">
             <button type="button" className="sq-btn" data-kind="quiet" aria-pressed={tables} onClick={() => setTables(v => !v)}>{tables ? 'Hide' : 'Show'} the tables</button>
+            <span className="flex-1" />
+            <button type="button" className="sq-btn" data-kind="quiet" data-show onClick={() => { setTables(false); d.set.show(); }} disabled={w.shown} title="Typing it in afterwards is practice only: no XP">Show answer</button>
             <button type="button" className="sq-btn" data-kind="quiet" onClick={d.set.skip} title="Counted as a miss, and noted in the journal">Skip</button>
           </div>
         </div>
@@ -491,7 +494,8 @@ function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: num
       return { segs, at: r.i, quiet: end, second: hint, main: next };
     }
     if (w.settled) return { segs, at: r.i, quiet: end, second: { label: <>Hint {kbd('H')}</>, disabled: true }, main: next };
-    return { segs, at: r.i, quiet: { label: 'Show answer', on: d.set.show, disabled: w.shown, title: 'Typing it in afterwards is practice only: no XP' },
+    /* the quiet slot is ✕ End here too: a console set must be leavable mid-task (Show answer sits beside Skip in the card) */
+    return { segs, at: r.i, quiet: end,
       second: { label: <>Hint {kbd('H')}</>, on: d.set.hint, disabled: w.hinted, dataKey: 'h' },
       main: { label: <>Run {kbd(ex.kind === 'sql' ? 'Ctrl+Enter' : 'Enter')}</>, on: () => (ex.kind === 'term' ? d.set.command(w.draft) : d.set.query(w.draft)), disabled: !w.draft.trim() } };   // Enter in the input runs it already
   }
@@ -508,7 +512,7 @@ function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: num
     const last = r.at + 1 >= r.list.length;
     if (!r.revealed) return { segs, at: r.at, quiet: { label: `⏱ ${IV_SECS}s`, on: d.iv.timer, pressed: r.timer !== null, title: 'A 90-second timer, as in a real interview' },
       second: { label: last ? 'Skip' : 'Skip ›', on: d.iv.next, disabled: last && r.list.length === 1, title: 'Not rated: nothing is recorded' },
-      main: { label: <>Reveal model answer {kbd('Enter')}</>, on: d.iv.reveal, dataKey: 'enter' } };
+      main: { label: <>Reveal answer {kbd('Enter')}</>, on: d.iv.reveal, dataKey: 'enter' } };
     return { segs, at: r.at, quiet: end, second: { label: 'Skip ›', on: d.iv.next, disabled: r.rated !== null || last },
       main: { label: <>{r.rated === null ? 'Rate it: 1 to 3' : last ? 'Finish' : 'Next question'} {r.rated === null ? null : kbd('Enter')}</>, on: d.iv.next, disabled: r.rated === null, dataKey: 'enter' } };
   }

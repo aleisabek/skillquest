@@ -833,9 +833,10 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-dr-task { flex: none; }
 .sq-dr-log { flex: 1 1 6rem; min-height: 4.5rem; }
 .sq-dr-log > span { display: block; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.sq-dr-input { flex: none; display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .35rem .5rem; background: var(--sq-term-bg); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); }
+.sq-dr-input { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; min-width: 0; padding: .35rem .5rem; background: var(--sq-term-bg); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); }
 .sq-dr-input > label { flex: none; font-family: var(--sq-font-mono); color: var(--sq-term-prompt); letter-spacing: 0; text-transform: none; }
-.sq-dr-input > input { flex: 1 1 auto; min-width: 0; padding: .3rem 0; font: 500 .9rem/1.3 var(--sq-font-mono); color: var(--sq-text); background: none; border: 0; outline: 0; }
+/* the command box keeps room to type: the quiet buttons wrap below it before it shrinks under ~12 characters */
+.sq-dr-input > input { flex: 1 1 12ch; min-width: 12ch; padding: .3rem 0; font: 500 .9rem/1.3 var(--sq-font-mono); color: var(--sq-text); background: none; border: 0; outline: 0; }
 .sq-dr-input:focus-within { border-color: var(--sq-accent); box-shadow: 0 0 0 1px var(--sq-accent); }
 .sq-dr-input > .sq-btn { flex: none; min-height: 2rem; }
 @container sq-card (max-width: 27rem) { .sq-dr-input > label { display: none; } }

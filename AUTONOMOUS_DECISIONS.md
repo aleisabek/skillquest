@@ -73,6 +73,19 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
   card, exactly like the vanilla lesson button (`startSkill(s, 6, null)`: no plan mission). Not shown for a locked
   lesson. Files: `web/src/guide/Guide.tsx`, `web/src/drill/drills.ts` (`start.skill`), `web/src/App.tsx`.
 
+## 11. Milestone 2 friction fixes (from the layout runs and screenshots)
+- **Guide practice button cut at 360 (fixed).** "Practice <long lesson name> →" did not fit; it is "Practice now →"
+  with the lesson name in its tooltip (the name is already in the text above it). File: `web/src/guide/Guide.tsx`.
+- **A Terminal/SQL set could not be left mid-task (fixed).** The dock's quiet slot was "Show answer", so ✕ End only
+  appeared after a task was settled (the flaky 1366 failure: "Today does not show Apply as done"). ✕ End is now
+  always the quiet slot; Show answer moved into the card beside Skip. `check-layout` asserts End is there.
+  Files: `web/src/drill/Drill.tsx`, `web/scripts/check-layout.mjs`.
+- **Command box squeezed to nothing at 360 with larger text (fixed).** The input row wraps; the box keeps ~12
+  characters and has a "type a command" placeholder. File: `web/src/styles/shell.css`.
+- **"Reveal model answer" cramped at 768 (fixed):** now "Reveal answer".
+- **Classic nav strip cuts the last tab on narrow widths (kept).** It is a sideways-scrolling strip by design; an edge
+  fade to show there is more is in the roadmap.
+
 ## 6. Layout checks, one size per run
 - **What came up:** one run over all five sizes outlived the 10-minute command limit and left 14 headless browsers.
 - **Chose:** one size per run (`node scripts/check-layout.mjs 360`, then 390, 768, 1280, 1366), and only processes
