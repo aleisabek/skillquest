@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { DomainTag, Flashcard, Html, StudyItem } from '../data/model';
 import { plain } from '../data/model';
 import { cardFacts, quizFacts } from '../engine/engine';
@@ -7,13 +7,21 @@ import { Icon } from '../shell/AppShell';
 import { STORAGE_KEY, useProgress } from '../state/store';
 import { useTheme } from '../theme/ThemeProvider';
 import type { EvidenceMode } from './evidenceMode';
+import { highlightIn } from './highlight';
 import { useFit } from './fit';
 import type { Session } from './useSession';
 
 /** The ONLY place content HTML is rendered. It accepts the branded Html type, never a plain string. */
 export function Rich({ html, className = '', title }: { html: Html; className?: string; title?: string }) {
-  return <div className={`sq-rich ${className}`} title={title} dangerouslySetInnerHTML={{ __html: html }} />;
+  const ref = useRef<HTMLDivElement>(null);
+  /* code in the content (JSON, HTTP, SQL, a command line) gets meaning colors; see study/highlight.ts */
+  useLayoutEffect(() => { if (ref.current) highlightIn(ref.current); }, [html]);
+  return <div ref={ref} className={`sq-rich ${className}`} title={title} dangerouslySetInnerHTML={{ __html: html }} />;
 }
+
+/** A prompt that carries an artifact to read (a log, a table, a block of code or JSON). On a wide screen such a
+ *  question splits 50/50: the artifact on the left, the options on the right (see .sq-ask[data-artifact]). */
+export const hasArtifact = (h: Html) => /<(pre|table)/i.test(h);
 
 /** The first few words of an answer, for the flashcard hint. */
 const opening = (h: Html) => plain(h).split(' ').slice(0, 4).join(' ') + ' …';
@@ -80,7 +88,7 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
     );
   }
   return (
-    <div key={at + ':quiz'} className="sq-ask">
+    <div key={at + ':quiz'} className="sq-ask" data-artifact={hasArtifact(item.prompt) || undefined}>
       <div className="sq-zone">
         <span className="sq-label sq-kicker">Question</span>
         <Rich html={item.prompt} className="sq-question" />

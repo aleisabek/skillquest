@@ -5,9 +5,10 @@
 
    Nothing plays by itself: the step is the dock's Back / Next (spec section 14.5). The vanilla "Try it yourself"
    panel under a scene is DOM code written for that page and is not shown here. */
-import { createElement, type ReactNode } from 'react';
+import { createElement, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { engine } from '../engine/engine';
 import type { LegacyScene } from '../legacy/loadLegacy';
+import { glow } from '../motion/motion';
 
 /* 'text-anchor' -> 'textAnchor', 'transition-delay' -> 'transitionDelay' (React's names). data-* keeps its hyphen. */
 const camel = (k: string) => (k.startsWith('data-') ? k : k.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()));
@@ -23,18 +24,28 @@ function styleOf(text: string): Record<string, string> {
 
 export function ScenePicture({ scene, step }: { scene: LegacyScene; step: number }) {
   const state = engine.sceneState(scene, step);
+  /* Step transitions: the CSS carries each element from the old picture to the new one; on top of that, the elements
+     whose look or words changed glow for a moment, so you see WHAT this step changed. Not on the first picture, not
+     when the lesson's scene itself changes, and never in Calm (glow() checks). */
+  const svg = useRef<SVGSVGElement>(null), last = useRef<{ scene: LegacyScene; state: typeof state } | null>(null);
+  useLayoutEffect(() => {
+    const before = last.current; last.current = { scene, state };
+    if (!before || before.scene !== scene || !svg.current) return;
+    const changed = Object.keys(state).filter(id => JSON.stringify(state[id]) !== JSON.stringify(before.state[id]));
+    glow(changed.flatMap(id => [...svg.current!.querySelectorAll(`[data-sc="${CSS.escape(id)}"]`)]));
+  }, [scene, step]);   // eslint-disable-line react-hooks/exhaustive-deps -- state is derived from scene and step
   const draw = (parent: string | null): ReactNode[] => scene.els.filter(e => (e[4] ?? null) === parent).map(([tag, id, attrs]) => {
     const { 'data-base': base, style, ...rest } = attrs ?? {};
     const now = state[id];
     const css = { ...(typeof style === 'string' ? styleOf(style) : {}) };
     for (const [k, v] of Object.entries(now?.s ?? {})) css[camel(k)] = v;
     // A text is re-made when its words change, so the new words fade in (the .sc text entrance); shapes stay and transition.
-    const props: Record<string, unknown> = { key: tag === 'text' ? `${id}:${now?.t ?? ''}` : id, className: `sc ${base ?? ''} ${now?.c ?? ''}`.replace(/\s+/g, ' ').trim() };
+    const props: Record<string, unknown> = { key: tag === 'text' ? `${id}:${now?.t ?? ''}` : id, 'data-sc': id, className: `sc ${base ?? ''} ${now?.c ?? ''}`.replace(/\s+/g, ' ').trim() };
     for (const [k, v] of Object.entries(rest)) props[camel(k)] = v;
     if (Object.keys(css).length) props.style = css;
     return createElement(tag, props, now?.t ?? undefined, ...draw(id));
   });
-  return <svg className="sq-scene" viewBox={`0 0 ${scene.w} ${scene.h}`} role="img" aria-label={scene.label ?? scene.title}>{draw(null)}</svg>;
+  return <svg ref={svg} className="sq-scene" viewBox={`0 0 ${scene.w} ${scene.h}`} role="img" aria-label={scene.label ?? scene.title}>{draw(null)}</svg>;
 }
 
 /* A caption may hold several lines. When it does, a line that starts with a short label ("Rule 1:") gets the label in

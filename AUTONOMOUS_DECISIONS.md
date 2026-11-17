@@ -182,3 +182,42 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
   edge fade on the Classic nav strip, shown only on the side where there is more to scroll (`data-more` set by
   AppShell, a CSS mask so it fits every look).
 - **Files:** `web/src/shell/AppShell.tsx`, `web/src/styles/shell.css`, the eight screen files. Revert: per file.
+
+## V2-11. 50/50 split for artifact-heavy questions
+- **Chose:** a question whose prompt holds a `<pre>` or `<table>` (logs, IAM JSON, firewall and SQL tables) is marked
+  `data-artifact` (`hasArtifact` in `study/StudyStage.tsx`, used by Study and by drill sets). At 1024px and wider its
+  card widens to 68rem and, once the card is 46rem or more (the PBQ split's threshold), splits 50/50: artifact and
+  question left, options and feedback right. Under 1024px nothing changes. PBQs already split this way. Checked at
+  1280 (two ~501px columns), 768 (one column) on a synthetic card, since artifact items come up at random.
+- **Files:** `web/src/study/StudyStage.tsx`, `web/src/drill/Drill.tsx`, `web/src/styles/shell.css`. Revert: drop the
+  `data-artifact` attribute.
+
+## V2-12. Focus lighting
+- **Chose:** static dimming, no new motion. Today: while a loop step is next, the other steps step back (opacity .78,
+  done ones .6) and the next one gets a soft accent pool; hover or keyboard focus restores any step. Job prep: locked
+  goals at .62. An unflipped Study card: the prompt sits in a soft accent pool and the hidden-answer panel steps back
+  until you flip. Only the transitions move, and Calm removes them.
+- **Files:** `web/src/styles/shell.css`. Revert: delete the three "Focus lighting" blocks.
+
+## V2-13. Guide scene step transitions
+- **Chose:** the scene's CSS already cross-fades every element between steps. On top, the elements whose look or
+  words changed on this step glow once (an accent `drop-shadow` on `filter`, which the scene's transitions never
+  touch). Not on a scene's first picture, never in Calm (`glow()` checks `motionOn()`; checked: 9 glows in Full, 0 in Calm).
+- **Files:** `web/src/guide/Scene.tsx`, `web/src/motion/motion.ts`. Revert: remove the `useLayoutEffect` in ScenePicture.
+
+## V2-14. Semantic highlighting
+- **Chose:** `web/src/study/highlight.ts` colors JSON (IAM: "Deny" as bad, "Allow" as ok, wildcards as warn), HTTP
+  (method, header names, status by class), SQL (keywords, strings, comments) and command lines (command, flags,
+  strings) inside `<pre>`/`<code>` in content. It reads textContent and writes only text nodes and spans, so it can
+  never create markup. Prose and logs are left plain (`detect` returns null). Colors are `--sq-syn-*` tokens derived
+  from each look's accent/ok/bad/warn, so all 7 looks get them; weight backs up color. Tokenizer checked lossless on
+  JSON, HTTP request and response, SQL and CLI samples.
+- **Files:** `web/src/study/highlight.ts`, `web/src/study/StudyStage.tsx` (Rich), `web/src/styles/tokens.css`,
+  `web/src/styles/shell.css`. Revert: remove the `useLayoutEffect` in Rich.
+
+## V2-15. Phone diagram/prompt balance
+- **Chose:** on a narrow, tall lesson pane (`sq-lesson` container under 27rem wide and 24rem or more tall: phones at
+  360-390), the scene takes the height its shape needs, up to 58% of the pane, and the caption strip gets the rest
+  instead of a fixed 8.2em box. Measured with `check:layout 390`: scene captions that needed scrolling went from 183
+  (without the block, same build otherwise) to 117.
+- **Files:** `web/src/styles/shell.css`. Revert: delete the `@container sq-lesson (max-width: 27rem)` block.

@@ -72,6 +72,9 @@
   --sq-syn-str: color-mix(in srgb, var(--sq-warn) 75%, var(--sq-text));
   --sq-syn-num: color-mix(in srgb, var(--sq-bad) 50%, var(--sq-text));
   --sq-syn-cmt: var(--sq-text-faint);
+  --sq-syn-key: var(--sq-accent-2);                                   /* a JSON key, an HTTP header name */
+  --sq-syn-kw: var(--sq-accent);                                      /* an SQL keyword, true/false/null, an HTTP version */
+  --sq-syn-punct: var(--sq-text-muted);
 
   /* domain tags on a study item */
   --sq-tag-rt: var(--sq-accent);

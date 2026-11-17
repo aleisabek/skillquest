@@ -18,14 +18,14 @@ after every item. Decisions: `AUTONOMOUS_DECISIONS.md` (section "V2 upgrade").
 - [x] "First moves" ordering PBQs: Cloud (`cloudOrder`), SOC triage (`socOrder`), Red Team (`engageOrder`)
 - [x] Lucky-guess promotion fix (`src/learning.js`: only sure answers add a right day) + test 8 in feature-twoday
 - [x] Remaining quick wins: same-domain interleaving (`mix.js`), shared `pad()`, Classic nav edge fade
-- [ ] Checkpoint commit 2
+- [x] Checkpoint commit 2 (`8204c65`)
 
 ## Wave 3: structural layout and motion
-- [ ] 50/50 split for artifact-heavy items at >= 1024px
-- [ ] Progressive-disclosure focus lighting (Today, Job prep, unflipped Study cards)
-- [ ] Guide SVG step transitions
-- [ ] Semantic highlighting for JSON/IAM, HTTP, CLI flags, SQL
-- [ ] Phone diagram/prompt balance at 360-390
+- [x] 50/50 split for artifact-heavy items at >= 1024px (`data-artifact`, card 46rem+)
+- [x] Progressive-disclosure focus lighting (Today, Job prep, unflipped Study cards)
+- [x] Guide SVG step transitions (changed elements glow once; none in Calm)
+- [x] Semantic highlighting for JSON/IAM, HTTP, CLI flags, SQL (`study/highlight.ts`)
+- [x] Phone diagram/prompt balance at 360-390 (captions scrolled at 390: 183 -> 117)
 - [ ] Checkpoint commit 3
 
 ## Wave 4: verification, docs, release build
@@ -35,4 +35,4 @@ after every item. Decisions: `AUTONOMOUS_DECISIONS.md` (section "V2 upgrade").
 - [ ] docs + completion marker, commit 4
 
 ## Next action
-Wave 3: 50/50 split for artifact-heavy items at >= 1024px.
+Wave 4: root npm test, then check:layout 360, 390, 768, 1280, 1366 one at a time.

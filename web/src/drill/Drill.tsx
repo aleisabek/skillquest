@@ -9,7 +9,7 @@ import { DB, IV, PBQ_STATION, SCEN, type Cell } from '../engine/engine';
 import { useEnter, type Enter } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
 import { Icon, pad, SCREENS } from '../shell/AppShell';
-import { Rich } from '../study/StudyStage';
+import { hasArtifact, Rich } from '../study/StudyStage';
 import { useFit } from '../study/fit';
 import { useTheme } from '../theme/ThemeProvider';
 import { IV_CATS, IV_SECS, type Drills, type ExamRun, type IvRun, type Outcome, type PbqRun, type Run, type SetRun, type TicketRun } from './drills';
@@ -73,7 +73,7 @@ function QuizBody({ r, d }: { r: SetRun; d: Drills }) {
   const e = r.entries[r.i]!, ex = e.ex as Extract<typeof e.ex, { kind: 'quiz' }>, w = r.w, q = ex.q;
   const right = q.options.find(o => o.right), picked = w.picked !== null ? q.options[w.picked] : undefined;
   return (
-    <div className="sq-ask">
+    <div className="sq-ask" data-artifact={hasArtifact(q.prompt) || undefined}>
       <div className="sq-zone">
         <span className="sq-label sq-kicker">{r.set === 'mix' ? `Question ${r.i + 1} of ${r.entries.length}` : 'Question'}</span>
         <Rich html={q.prompt} className="sq-question" />

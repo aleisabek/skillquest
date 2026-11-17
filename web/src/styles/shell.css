@@ -364,12 +364,27 @@
 /* 1fr, not minmax(0, 1fr): the prompt row must never shrink below its text, or the fit ladder could not see the overflow */
 .sq-ask { display: grid; grid-template-rows: 1fr auto; gap: .9em; min-width: 0; }
 .sq-ask > .sq-zone { align-self: center; }
+/* An artifact-heavy question (a log, table or code to read) on a wide screen: the card widens and splits 50/50, the
+   artifact and question on the left, the options (and feedback) on the right, so nothing has to shrink to fit.
+   The card only splits at 1024px and wider, and once it is wide enough for two readable columns. */
+@media (min-width: 1024px) {
+  .sq-frame:has(.sq-ask[data-artifact]) { width: min(100%, 68rem); }
+  @container sq-card (min-width: 46rem) {   /* the PBQ split's threshold: two columns of about 23rem each */
+    .sq-ask[data-artifact] { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.4em; align-items: center; }
+    .sq-ask[data-artifact] > .sq-zone { align-self: stretch; display: grid; align-content: center; padding-right: 1.4em; border-right: 1px solid var(--sq-border); }
+  }
+}
 .sq-flip { cursor: pointer; }
 /* A recall card has a third part, the ANCHOR STRIP, pinned to the top edge of the body on both faces. A short prompt
    then sits between two fixed things (strip above, answer area below) instead of alone in an empty card.
      front: strip = where the card belongs (domain, track and level, topic); prompt centered; hidden answer at the bottom
      back:  strip = the prompt, kept to two lines; the answer centered in the rest. The prompt is never repeated large. */
 .sq-ask[data-face="front"] { grid-template-rows: auto 1fr auto; }
+/* Focus lighting on an unflipped card: the prompt sits in a soft pool of light and the hidden-answer panel steps
+   back until you flip, so the eye goes to what you have to recall, not to the empty answer box. */
+.sq-ask[data-face="front"] > .sq-zone { background: radial-gradient(closest-side, var(--sq-accent-soft), transparent); border-radius: var(--sq-radius-l); }
+.sq-ask[data-face="front"] > .sq-answer[data-state="hidden"] { opacity: .62; transition: opacity var(--sq-dur-2) var(--sq-ease-out); }
+.sq-ask[data-face="front"]:hover > .sq-answer[data-state="hidden"] { opacity: .9; }
 .sq-ask[data-face="back"] { grid-template-rows: auto 1fr; }
 .sq-ask[data-face="back"] > .sq-answer { align-self: center; }
 .sq-anchor {
@@ -640,6 +655,14 @@
 @container sq-lesson (max-height: 18rem) {
   .sq-ls-strip { height: 4.8em; }
 }
+/* A narrow, tall pane (a phone at 360-390): a wide diagram drawn at full height would sit in empty bands above and
+   below it while its words scroll in a small box. Here the picture takes the height its shape needs (never more than
+   58% of the pane), and the words get everything that is left, so the balance follows the diagram, not a fixed box. */
+@container sq-lesson (max-width: 27rem) and (min-height: 24rem) {
+  .sq-ls-watch { grid-template-rows: auto minmax(0, 1fr); }
+  .sq-ls-watch .sq-scene { height: auto; max-height: 58cqb; }
+  .sq-ls-strip { height: auto; min-height: 5.5em; }
+}
 /* a section that has been opened: a full, solid, neutral box (to come = the low line; showing = the hollow box) */
 .sq-segs i[data-state="seen"] { transform: none; background: var(--sq-border-strong); }
 
@@ -700,8 +723,15 @@
 .sq-dash[data-drop="5"] .sq-dsteptext > span { display: none; }
 .sq-dash[data-drop="5"] .sq-dstep { padding-block: .3em; }
 /* a step is a button: it starts that step's work */
-button.sq-dstep { width: 100%; height: 100%; font: inherit; text-align: left; color: inherit; cursor: pointer; transition: border-color var(--sq-dur-1); }
+button.sq-dstep { width: 100%; height: 100%; font: inherit; text-align: left; color: inherit; cursor: pointer; transition: border-color var(--sq-dur-1), opacity var(--sq-dur-2) var(--sq-ease-out); }
 button.sq-dstep:hover { border-color: var(--sq-accent); }
+/* Focus lighting (progressive disclosure): while a step is next, it carries the light and the rest step back, done
+   ones furthest. Pointing at or tabbing to any step brings it back to full, so nothing is hidden, only quieter.
+   Calm turns the transition off (tokens.css); the dimming itself is static, so it reads the same with no motion. */
+.sq-dsteps:has([data-next]) .sq-dstep:not([data-next]) { opacity: .78; }
+.sq-dsteps:has([data-next]) .sq-dstep[data-state="done"]:not([data-next]) { opacity: .6; }
+.sq-dsteps .sq-dstep:is(:hover, :focus-visible) { opacity: 1; }
+.sq-dstep[data-next] { background: radial-gradient(120% 140% at 0% 50%, var(--sq-accent-soft), transparent 70%), var(--sq-well); }
 .sq-dsteps > [role="listitem"] { min-width: 0; }
 
 /* ---------- Review: the mistake journal (review/Review.tsx). The same two panes as the workbench. ---------- */
@@ -736,6 +766,10 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
   background: var(--sq-surface-2); border: 1px solid var(--sq-border); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1);
 }
 .sq-jp-item[data-open="false"] { border-style: dashed; box-shadow: none; }
+/* Focus lighting in Job prep: locked goals step back, so the ones you can work on now carry the light. */
+.sq-jp-item { transition: opacity var(--sq-dur-2) var(--sq-ease-out), border-color var(--sq-dur-1); }
+.sq-jp-item[data-open="false"] { opacity: .62; }
+.sq-jp-item:is(:hover, :focus-within) { opacity: 1; border-color: color-mix(in srgb, var(--sq-accent) 45%, var(--sq-border)); }
 .sq-jp-item.sq-jp-dom { grid-template-columns: minmax(0, 1fr) auto; }
 .sq-jp-name { display: grid; gap: .1em; min-width: 0; }
 .sq-jp-name > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -890,6 +924,20 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
   .sq-dr-pbq > .sq-dr-pane + .sq-dr-pane { border-left: 0; border-top: 1px solid var(--sq-border); }
 }
 .sq-dr-situation { font-size: .9em; line-height: 1.5; overflow-wrap: anywhere; }
+/* semantic highlighting (study/highlight.ts): colors that carry meaning, from each look's own tokens. Deny and an
+   error status read as stop, Allow and a 2xx as go, a wildcard as caution. Weight backs up color, never color alone. */
+.sq-syn-key { color: var(--sq-syn-key); }
+.sq-syn-str { color: var(--sq-syn-str); }
+.sq-syn-num { color: var(--sq-syn-num); }
+.sq-syn-kw { color: var(--sq-syn-kw); font-weight: 600; }
+.sq-syn-flag { color: var(--sq-syn-flag); }
+.sq-syn-cmd { color: var(--sq-syn-cmd); font-weight: 600; }
+.sq-syn-method { color: var(--sq-syn-kw); font-weight: 700; }
+.sq-syn-punct { color: var(--sq-syn-punct); }
+.sq-syn-com { color: var(--sq-syn-cmt); font-style: italic; }
+.sq-syn-ok { color: var(--sq-ok); font-weight: 700; }
+.sq-syn-bad { color: var(--sq-bad); font-weight: 700; }
+.sq-syn-warn { color: var(--sq-warn); font-weight: 700; }
 .sq-dr-situation table { border-collapse: collapse; font: 500 .82em/1.35 var(--sq-font-mono); display: block; max-width: 100%; overflow-x: auto; }
 .sq-dr-situation :is(th, td) { padding: .25em .6em .25em 0; text-align: left; border-bottom: 1px solid var(--sq-border); }
 .sq-dr-situation pre { white-space: pre-wrap; overflow-wrap: anywhere; }

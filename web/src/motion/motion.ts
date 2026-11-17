@@ -28,6 +28,14 @@ export function press(el: Element | null | undefined): void {
   el.querySelector('kbd, .sq-key')?.animate({ scale: [token('--sq-press-key'), '1'] }, timing);
 }
 
+/** Draws the eye to what just changed in a picture (a Guide scene step): a short accent glow that fades out. Uses
+ *  `filter`, which a scene's CSS transitions (opacity, fill, stroke, transform) never touch, so the two cannot fight. */
+export function glow(els: Element[]): void {
+  if (!els.length || !motionOn()) return;
+  const c = token('--sq-accent') || 'currentColor', timing = { duration: ms('--sq-dur-5') || 600, easing: token('--sq-ease-out') };
+  for (const el of els) el.animate({ filter: [`drop-shadow(0 0 5px ${c})`, 'drop-shadow(0 0 0 transparent)'] }, timing);
+}
+
 /** Presses the control that answers to a key. A control names its keys in data-key ("h", "enter", "space enter", "1"). */
 export function pressKey(key: string): void {
   press(document.querySelector(`[data-key~="${key}"]:not(:disabled)`));
