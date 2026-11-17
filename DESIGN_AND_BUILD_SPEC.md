@@ -793,8 +793,8 @@ in the nav. Every screen now uses it for real (section 14.5 says which piece goe
    prep's dial is the average share retained now. Change `today/Today.tsx` (`Loop`) if you want the practice score.
 7. `reviewsFirst()` in `web/src/today/loop.ts`: when should Next up send you to reviews before Practice? It returns
    false (the vanilla order) until you choose; `AUTONOMOUS_DECISIONS.md` decision 1 lists the trade-offs.
-8. `mixOlder` in `src/engine.js`: pick the mixed set's older skills from the same domain as today's lessons (the
-   interleaving review's one recommendation). Engine behaviour, so yours to approve.
+8. `mixOlder` in `src/mix.js` already picks one same-track older skill; picking by SY0-801 objective instead is the
+   open step (`V2_FULL_COUNCIL_REPORT.md`, item 1). Engine behaviour, so yours to approve.
 
 ## 14. Motion system
 

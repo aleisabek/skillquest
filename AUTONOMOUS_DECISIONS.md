@@ -65,7 +65,7 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
 - The mixed set follows the research (lesson first, then mixed; the summary warns that mixed sets feel harder).
 - One recommendation, NOT applied: interleaving helps most when mixed items must be told apart. Choosing the "older
   skills" from the same domain as today's lessons (ports next to protocols) would help more than any older skill.
-  That choice is `mixOlder` in `src/engine.js`, which decision 1 says needs your say-so. Logged in the roadmap.
+  That choice is `mixOlder` in `src/mix.js` (corrected: not `engine.js`, and it already picks one same-track skill; see decision 12), which needs your say-so. Logged in the roadmap.
 
 ## 10. The Guide's lesson practice (wired, not removed)
 - **What came up:** the Guide still said "Practice · not connected in this preview".
@@ -90,3 +90,16 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
 - **What came up:** one run over all five sizes outlived the 10-minute command limit and left 14 headless browsers.
 - **Chose:** one size per run (`node scripts/check-layout.mjs 360`, then 390, 768, 1280, 1366), and only processes
   whose command line says `--headless` were stopped. Your own browser windows were never touched.
+
+## 12. The V2 council (V2_FULL_COUNCIL_PROMPT.md)
+- **Round 1** ran as six parallel subagents on one shared brief, so the answers were blind. **Round 2** (blind peer
+  review) was written in one pass by the session, with the answers shuffled A-F, to keep the cost down; the skill
+  allows this. Revert: rerun round 2 as subagents if you want it fully independent.
+- **The brief had three errors**, caught by the advisors who read the code and checked by the session before the
+  verdict: the Look switcher already has swatch tiles; `mixOlder` is in `src/mix.js` and already same-track; the
+  exam dock already shows per-question states. The report says so, and the roadmap and spec are corrected.
+- **Assumed** you are still studying in the vanilla app (your progress key is `skillquest-v1`). That is why the
+  report puts "which app until the exam" first, as a decision for you, instead of building React ports straight away.
+- **Assumed 60 s per question**, the content's own "up to 90 questions in 90 minutes" (`src/exam.js:61`), over the
+  prompt's 90 s. Checked only inside the repo; CompTIA's page was not re-read tonight.
+- Nothing was built; only the report and these doc corrections were committed.

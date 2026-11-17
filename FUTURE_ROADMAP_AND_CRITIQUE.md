@@ -6,10 +6,10 @@ Decisions made that night are in `AUTONOMOUS_DECISIONS.md`.
 
 ## Needs your say-so (engine or policy)
 
-1. **Same-domain interleaving** (`mixOlder` in `src/engine.js`). Interleaving helps most when the mixed items have to be
-   told apart: ports next to protocols, not ports next to SQL joins. Pick the mixed set's older skills from the domains
-   of today's lessons first, and fall back to any older skill. It changes engine behaviour, so it waits for you. It is
-   the single change most likely to raise SY0-801 exam transfer.
+1. **Same-objective interleaving** (`mixOlder` in `src/mix.js`). *Corrected 2026-11-17 by the V2 council:* it already
+   takes one older skill from the same **track** as today's lessons (`mix.js:33`). The open step is narrower: the `sec`
+   track spans all five SY0-801 domains, so pick by the generators' SY0-801 objective tags instead. Engine behaviour,
+   so it waits for you. See `V2_FULL_COUNCIL_REPORT.md`.
 2. **`reviewsFirst()`** in `web/src/today/loop.ts` (your TODO). When should Next up send you to reviews before Practice?
    For example, when the due count is over the day's cap, or over half of it. Today it keeps the vanilla order.
 3. Spec section 13, questions 2, 4 and 5 (`nextDensity`, the classic evidence sheet, `evidenceMode`) are still open.
