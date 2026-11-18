@@ -313,10 +313,13 @@ Rules:
 1. **Never skip a level.** A control (level 3) never sits directly on the stage well; it sits on a card. A card never
    sits on a card.
 2. Every raised surface has a lit top edge (`inset 0 1px 0 var(--sq-hi)`, built into the elevation tokens) and a
-   1px border. Shadows are black at low alpha; highlights are the look's own text color at 5 to 7%. **Depth never
+   1px border. Shadows are black at low alpha; highlights are the look's own text color at 5 to 7% (`--sq-hi-mix`, a
+   look sets only the mix; the main button's edge is `--sq-hi-main`). **Depth never
    adds brightness or glow** (decision 6). The one tinted shadow is under the main button (`--sq-elev-main`, the
    accent at 30%).
-3. Radius grows with level size: `--sq-radius-s` keycaps, tags, buttons; `--sq-radius-m` controls on a card;
+3. Radius grows with level size. Where one surface sits inside another at a shared corner, the inner radius is the
+   outer radius minus the inset, never below 0 (the frame header, a glide pill in a segmented control); a ring drawn
+   outside a control adds its offset instead (the answer ring). By size: `--sq-radius-s` keycaps, tags, buttons; `--sq-radius-m` controls on a card;
    `--sq-radius-l` the card and the well; `--sq-radius-pill` pills (round in the glass looks, 2px in Watchfloor).
 4. A look may change the *values* (Watchfloor: solid card, quieter highlight, grid instead of dots) but not the
    structure. `check-tokens.mjs` fails a look whose surfaces are out of order or too close to tell apart.
@@ -411,7 +414,7 @@ questions). Three columns: keycap, text, status mark. Minimum height 2.9em.
 | pressed | | | | pressed in (`--sq-press-key`) | | drops 1px, inset shadow. A wide row is never scaled; its keycap is. |
 | picked | accent | `accent-soft` | 3px accent | filled accent | `●` on accent | `elev-2` |
 | right | ok | `ok-soft` | 3px ok | ok outline | `✓` on an ok disc | one spring settle, and one confirmation pulse (an outline 4px outside the card that fades; 900 ms) |
-| wrong | bad | `bad-soft` | 3px bad | bad outline | `✕` on a bad disc | one tight shake: 4px each way, 280 ms, no more |
+| wrong | bad | `bad-soft` | 3px bad | bad outline | `✕` on a bad disc | one pulse of the bad-toned overlay (a border cue); the option does not move (V4) |
 | ruled out by a hint | dashed | | | | `–` in a dashed ring | 50% opacity, text struck through |
 | the rest, after answering | | | | | empty ring | 50% opacity, no shadow |
 
@@ -553,7 +556,7 @@ To build (generalize the slice's pieces into `ui/` first: `Frame`, `FrameHead`, 
 Micro-interactions and every other movement are specified in **section 14** (all off in Calm). In short: hover on
 an option, row or tile = 1px up and the next elevation; press = a button gives by 3%, a row drops 1px, the keycap
 goes in; a new item slides in; a recall card turns over; options arrive 35 ms apart; right = settle and pulse,
-wrong = a 4px shake; a progress segment springs to its new shape; the nav's active pill glides; the nav rail
+wrong = one bad-toned border pulse (no shake since V4, so the text being read stays put); a progress segment springs to its new shape; the nav's active pill glides; the nav rail
 widening = the grid column animates; the drawer slides in over a fading scrim; a look change = a 200 ms color
 cross-fade. Nothing loops except the two ambient layers, and those sleep unless something just happened.
 
@@ -876,6 +879,46 @@ From `SKILLQUEST_PREVIEW_REVIEW.md`; decisions R-1 to R-8 in `AUTONOMOUS_DECISIO
 - **Release check:** `npm run check:release` opens the built file from `file://` with networking off, in fresh
   profiles, and checks all of the above. It writes the PDFs and favicon PNGs to `web/.tmp/release-<stamp>/`.
 
+## 13f. V4 (2026-11-18)
+
+- **Private content:** the React build never reads `src/private.js` (the glob excludes it). `npm run check:private`
+  builds a copy with a sentinel `private.js` and fails if it reaches the HTML.
+- **Lab setup:** the command is `wsl bash labs/install.sh`, run from the checkout (the folder with `labs\install.sh`);
+  no machine path is shown. Each step says where it runs: Windows, Ubuntu (WSL), or this app.
+- **Keys:** a held Enter or Space on a focused button acts once; text fields keep their own key repeat.
+- **Dials:** the arc stays mounted and glides between values; at 0 it fades out.
+- **Learning paths:** each path has three steps, and each step names the skill and hands over to the next.
+  - **Linux Permissions:**
+    1. The Permissions lesson.
+    2. Five browser terminal tasks.
+    3. The WSL lab "Permission denied". Its note gives the earliest recorded card review date for the skill, or says
+       that none is recorded.
+
+    A Security+ bridge (SY0-801 4.5) follows the lab evidence.
+  - **Cloud Security:**
+    1. The IAM lesson. It is offered only while the track is open.
+    2. Six policy questions.
+    3. The PBQ "Leaked key first moves", then Review.
+- **Completion reporting:**
+  - Every set reports unaided, guided, missed and skipped.
+  - XP is the real saved change.
+  - Cold Solve is given only for a console set done entirely unaided. Otherwise the summary says why it was not given.
+  - Tickets show Case Closed. A lab passed by code shows Code accepted and is never Cold Solve.
+- **Console Reference:** the Terminal and SQL consoles have a collapsed Reference. It is not a hint.
+- **Recommended next:** in Hands-on, Level 1 then Level 2 carries a ★ pill with a reason line.
+- **Teach It Back:** five pilot recall cards list "Your answer should include" after the flip. The rating stays the
+  learner's.
+- **Surfaces:** the top-highlight and concentric-radius rules are in 5.1. Counts in the strip are tabular, stable slots.
+  XP has a 5-digit floor.
+- **Practice rank:** the XP slot shows the engine's rank (`rankOf`, names and thresholds unchanged), labelled Practice
+  rank. A click shows the next threshold and says that rank measures activity. A narrow strip keeps a ★ button for the
+  same detail. A promotion is still the engine's one toast.
+- **Field Kit Keys:** the active screen's shortcuts come first, marked "On this screen", then Anywhere. During a
+  practice exam the kit stays closed (button disabled, `?` does nothing).
+- **Checks:** `npm run check:paths` walks both paths, the reporting rules, Reference, Teach It Back and Recommended
+  next. `check:release` adds held Enter, the dial, Practice rank, the Keys tab, the wrong-pick cue and the closed book.
+  `check:layout` seeds each size before the page's own code runs.
+
 ## 14. Motion system
 
 The whole of it is three places: **tokens** in `styles/tokens.css`, **keyframes and classes** in
@@ -917,7 +960,7 @@ asks for reduced motion). Study and the nav use it live. The screens still to bu
 |---|---|---|
 | `--sq-dur-1` | 120 ms | Hover, press |
 | `--sq-dur-2` | 200 ms | Content rise, fades, color |
-| `--sq-dur-3` | 280 ms | Slide, glide, settle, shake, drawers, progress segments |
+| `--sq-dur-3` | 280 ms | Slide, glide, settle, drawers, progress segments |
 | `--sq-dur-4` | 420 ms | Card flip, status lock-in |
 | `--sq-dur-5` | 900 ms | Confirmation pulse, path draw, dash march, dial sweep |
 | `--sq-dur-cool` | 1800 ms | One breath of the decay cooling pulse |
@@ -927,10 +970,8 @@ asks for reduced motion). Study and the nav use it live. The screens still to bu
 | `--sq-ease-out` | `cubic-bezier(.2, .8, .2, 1)` | The default: anything arriving |
 | `--sq-ease-spring` | `cubic-bezier(.34, 1.4, .64, 1)` | Settle, press release, lock-in, progress segments |
 | `--sq-ease-in-out` | `cubic-bezier(.65, 0, .35, 1)` | Path draw, breathing, the scan line's fade |
-| `--sq-ease-shake` | `cubic-bezier(.36, .07, .19, .97)` | The wrong-answer shake |
 | `--sq-press`, `--sq-press-key` | .97, .88 | Scale of a pressed button; of a pressed keycap |
 | `--sq-slide` | 1.75rem | How far a card travels in |
-| `--sq-shake` | 4px | The shake, each way |
 | `--sq-tilt` | 75rem | Perspective of the flip |
 
 **Calm** (`[data-motion="calm"]`, and `@media (prefers-reduced-motion: reduce)` for the moment before the theme
@@ -951,7 +992,7 @@ to cannot move either.
 | `.sq-m-lines` | Its children become block lines that arrive `--sq-stagger-line` apart | Each line sets `--i` inline. Use `TermLines`. |
 | `.sq-m-glide` | Marks a shared element moved by `useGlide` (absolute, origin top left) | The nav pill is `.sq-navpill.sq-m-glide`. |
 | `.sq-opt[data-state="right"]` | Spring settle, and the confirmation pulse on `::after` | Built into the option card; rows made from the same recipe get it. |
-| `.sq-opt[data-state="wrong"]` | The 4px shake | Same. |
+| `.sq-opt[data-state="wrong"]::after` | One pulse of the overlay in the bad tone (a border cue) | Same. |
 | `.sq-verify` + `data-state="unverified"` / `"verified"` | A status badge: dashed and hollow, then solid with a tick. Changing to `verified` plays one spring (`sq-lock`) and one pulse | Use `VerifyBadge`. |
 | `.sq-m-cool` | A 1px outline 3px outside the element breathes three times, then is still | On a pill. Color: `--tone`, default the warning color. For a fading item. |
 | `.sq-flow`, `.sq-flow-node` (+ `data-on`), `.sq-flow-link` | The diagram's own look: svg, a node (`<g>` with a `<rect>` and a `<text>`), a link | `data-on` = accent outline at 2px and an accent fill, so the lit node differs in shape as well as color. |
@@ -962,7 +1003,7 @@ to cannot move either.
 | `.sq-m-sweep` | The dial's arc sweeps from empty to its value, 900 ms | On `.sq-dial-arc`. |
 
 Keyframes (all in `motion.css`; do not add one anywhere else): `sq-rise`, `sq-fade`, `sq-settle`, `sq-slide-next`,
-`sq-slide-prev`, `sq-flip-in`, `sq-shake`, `sq-pulse`, `sq-lock`, `sq-breathe`, `sq-line`, `sq-draw`, `sq-march`,
+`sq-slide-prev`, `sq-flip-in`, `sq-pulse`, `sq-lock`, `sq-breathe`, `sq-line`, `sq-draw`, `sq-march`,
 `sq-sweep`, and the two ambient loops `sq-scan` and `sq-drift`.
 
 In `shell.css`, using the same tokens: hover and press on `.sq-btn`, `.sq-opt`, `.sq-key`, `.sq-tile`; the
@@ -991,7 +1032,7 @@ What is wired now:
 | The next item, or a second try | The card slides in from the right | `'next'` |
 | A new session, a new track, the summary | The card rises | `'rise'` |
 | A question appears | Its options arrive 35 ms apart | `.sq-opts.sq-m-stagger` |
-| A question is answered | Right: settle and pulse. Wrong: the 4px shake. The card itself does not move. | `.sq-opt[data-state]` |
+| A question is answered | Right: settle and pulse. Wrong: one bad-toned border pulse. The card itself does not move. | `.sq-opt[data-state]` |
 | The evidence drawer opens or closes around the same item | The card glides aside (column) or up (sheet); the column slides in from its edge, the sheet rises | `useFlip(frame, evidence, s.i)`; `.sq-evidence` |
 | `1`-`9`, `H`, `Space`, `Enter` | The control that owns the key is pressed, with its keycap | `pressKey()` in `App.tsx`, `data-key` in `Dock.tsx` and on `.sq-opt` |
 | A dock button is clicked | The same press | `.sq-btn:active` |

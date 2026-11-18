@@ -4,12 +4,12 @@
    nothing, because the real exam has no reference sheet. Content: ref/reference.ts. */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { COMMANDS, KEYS, matches, PORTS, RISKS, TACTICS } from './reference';
+import { COMMANDS, KEYS, matches, PORTS, RISKS, TACTICS, type KeyContext } from './reference';
 
 type Tab = 'ports' | 'cmds' | 'attack' | 'keys';
 const TABS: [Tab, string][] = [['ports', 'Ports'], ['cmds', 'Commands'], ['attack', 'ATT&CK · OWASP'], ['keys', 'Keys']];
 
-export function FieldKit({ closed }: { closed: boolean }) {
+export function FieldKit({ closed, here }: { closed: boolean; here?: KeyContext }) {
   const pop = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), btn = useRef<HTMLButtonElement>(null);
   /* where focus was when "?" opened it: the button's own popoverTarget hands focus back by itself, a key press does not */
   const from = useRef<HTMLElement | null>(null);
@@ -55,7 +55,10 @@ export function FieldKit({ closed }: { closed: boolean }) {
   const ports = PORTS.filter(p => matches(q, p.port, p.name, p.note, p.insecure ?? ''));
   const cmds = COMMANDS.map(g => ({ ...g, items: g.items.filter(c => matches(q, c.cmd, c.does, g.group)) })).filter(g => g.items.length);
   const tactics = TACTICS.filter(t => matches(q, t.id, t.name, t.catch)), risks = RISKS.filter(r => matches(q, r.name, r.prevent));
-  const keys = KEYS.map(k => ({ ...k, keys: k.keys.filter(([a, b]) => matches(q, a, b, k.where)) })).filter(k => k.keys.length);
+  /* the active screen's keys first, marked; Anywhere next; the rest after, in their usual order */
+  const rank = (id: KeyContext) => id === here ? 0 : id === 'any' ? 1 : 2;
+  const keys = KEYS.map(k => ({ ...k, keys: k.keys.filter(([a, b]) => matches(q, a, b, k.where)) })).filter(k => k.keys.length)
+    .sort((a, b) => rank(a.id) - rank(b.id));
   const data = { ports, cmds, tactics, risks, keys };
   const count: Record<Tab, number> = { ports: ports.length, cmds: cmds.reduce((n, g) => n + g.items.length, 0), attack: tactics.length + risks.length, keys: keys.reduce((n, k) => n + k.keys.length, 0) };
 
@@ -79,7 +82,7 @@ export function FieldKit({ closed }: { closed: boolean }) {
           </div>
         </div>
         <div className="sq-kit-body" role="tabpanel">
-          <KitSection tab={tab} data={data} />
+          <KitSection tab={tab} data={data} here={here} />
           {count[tab] === 0 && <p className="sq-dsmall">Nothing here matches “{q}”.{(Object.keys(count) as Tab[]).filter(t => count[t]).map(t => <> <button key={t} className="sq-linkbtn" onClick={() => setTab(t)}>{TABS.find(x => x[0] === t)![1]} has {count[t]}</button></>)}</p>}
         </div>
         <div className="sq-kit-foot">
@@ -99,9 +102,9 @@ export function FieldKit({ closed }: { closed: boolean }) {
   );
 }
 
-type KitData = { ports: typeof PORTS; cmds: typeof COMMANDS; tactics: typeof TACTICS; risks: typeof RISKS; keys: typeof KEYS };
+type KitData = { ports: typeof PORTS; cmds: typeof COMMANDS; tactics: typeof TACTICS; risks: typeof RISKS; keys: (typeof KEYS)[number][] };
 /** One section's rows, the same on screen and in the print copy. */
-function KitSection({ tab, data }: { tab: Tab; data: KitData }) {
+function KitSection({ tab, data, here }: { tab: Tab; data: KitData; here?: KeyContext }) {
   const { ports, cmds, tactics, risks, keys } = data;
   return <>
     {tab === 'ports' && (
@@ -134,8 +137,8 @@ function KitSection({ tab, data }: { tab: Tab; data: KitData }) {
       </section>
     </>}
     {tab === 'keys' && keys.map(k => (
-      <section key={k.where} className="sq-kit-group">
-        <span className="sq-label">{k.where}</span>
+      <section key={k.id} className="sq-kit-group" data-keys={k.id} data-here={k.id === here || undefined}>
+        <span className="sq-label">{k.id === here ? `On this screen · ${k.where}` : k.where}</span>
         <dl className="sq-kit-keys">{k.keys.map(([a, b]) => <div key={a}><dt><kbd>{a}</kbd></dt><dd>{b}</dd></div>)}</dl>
       </section>
     ))}

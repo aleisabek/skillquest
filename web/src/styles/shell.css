@@ -168,6 +168,23 @@
 .sq-telemetry-end label, .sq-telemetry-end select { min-width: 0; max-width: 100%; }
 .sq-stat b { font: 600 .8rem/1 var(--sq-font-mono); color: var(--sq-text); }
 .sq-stat[data-tone="ok"] b { color: var(--sq-ok); } .sq-stat[data-tone="bad"] b { color: var(--sq-bad); }
+/* STABLE SLOTS (V4 4.1): a count that ticks keeps its width, so its neighbours do not move. The strip's values are
+   mono and tabular; each gets a floor of 2 digits, XP a floor of 5 (99999). */
+.sq-stat b { display: inline-block; min-width: 2ch; }
+.sq-rankstat > b { min-width: 5ch; }
+/* PRACTICE RANK (V4 4.3): the XP slot is a button that opens the detail; the rank shows inline once the strip has
+   room, and a narrow strip (which drops the XP slot) keeps a small star button for the same detail */
+.sq-rankstat { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; border-radius: var(--sq-radius-s); }
+.sq-rankstat:hover .sq-label { color: var(--sq-text-muted); }
+.sq-rankinline { display: none; align-items: baseline; gap: .4rem; margin-left: .6rem; }
+.sq-rankinline b { font: 600 .8rem/1 var(--sq-font-mono); color: var(--sq-text); }
+@container sq-telemetry (min-width: 64rem) { .sq-rankinline { display: inline-flex; } }
+.sq-btn.sq-rankbtn { display: none; flex: none; min-height: 2rem; min-width: 2rem; padding: 0 .45rem; font-size: .85rem; }
+@container sq-telemetry (max-width: 50rem) and (min-width: 19rem) { .sq-btn.sq-rankbtn { display: inline-flex; } }   /* below 19rem (a small phone at Large text) the track picker needs the room */
+.sq-popover.sq-rankpop { width: min(22rem, calc(100vw - 1.5rem)); gap: .45rem; white-space: normal; text-align: left; }   /* it sits in the one-line strip */
+.sq-popover.sq-rankpop:popover-open { display: grid; }   /* only while open: a bare display would show it closed */
+/* numbers that change in place: tabular digits (Today's tiles, a dial's centre, the summary tallies) */
+.sq-dnum, .sq-dial b, .sq-tally b { font-variant-numeric: tabular-nums; }
 @container sq-telemetry (max-width: 50rem) { .sq-stat[data-priority="2"] { display: none; } }
 @media (max-width: 600px) { .sq-telemetry { gap: .4rem .8rem; } }
 
@@ -282,7 +299,7 @@
   flex: none; display: flex; align-items: center; gap: .6rem; min-height: 2.7rem; padding: .45rem .7rem;
   white-space: nowrap; overflow: hidden;
   border-bottom: 1px solid var(--sq-border);
-  border-radius: calc(var(--sq-radius-l) - 1px) calc(var(--sq-radius-l) - 1px) 0 0;
+  border-radius: var(--sq-radius-l) var(--sq-radius-l) 0 0;   /* concentric: the frame has no border, so the inset is 0 */
   background: linear-gradient(var(--sq-hi), transparent 85%), color-mix(in srgb, var(--sq-raised) 60%, transparent);
   box-shadow: 0 1px 0 var(--sq-lo);
 }
@@ -938,6 +955,8 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-stamp { justify-self: center; display: inline-flex; align-items: center; gap: .35em; padding: .2em .7em; font: 700 .78rem/1.2 var(--sq-font-mono);
   letter-spacing: .08em; text-transform: uppercase; color: var(--sq-ok); border: 1px solid currentColor; border-radius: var(--sq-radius-s); background: var(--sq-ok-soft, transparent); }
 .sq-tally[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* four tiles on a small phone at Large text: a label wraps inside its tile instead of pushing the card sideways */
+.sq-tally > div { min-width: 0; } .sq-tally .sq-label { white-space: normal; text-align: center; overflow-wrap: anywhere; }
 .sq-tnum, .sq-tnum b { font-variant-numeric: tabular-nums; }
 .sq-dr-table table { border-collapse: collapse; font: 500 .8rem/1.35 var(--sq-font-mono); }
 .sq-dr-table caption { text-align: left; padding-bottom: .3em; }
@@ -1035,6 +1054,9 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-nextflag { align-self: flex-start; font-size: .8rem; padding: .3rem .6rem; }
 /* the sliding pill under the active tab (Labs | Terminal | SQL, Goals | Practice), as on Review's filter */
 .sq-glidetabs { position: relative; }
+/* CONCENTRIC (V4 4.1): a glide pill inside a segmented control sits 1px (the border) in from its corners, so its radius
+   is the control's minus that inset, never below 0 */
+.sq-seg > .sq-navpill { border-radius: max(0px, calc(var(--sq-radius-s) - 1px)); }
 .sq-glidetabs > button { position: relative; z-index: 1; }
 .sq-glidetabs > button[aria-pressed="true"] { background: none; box-shadow: inset 0 -2px 0 var(--sq-accent); }
 /* Today's loop finished: one soft pulse on the dock (Calm/reduced motion turn animations off globally) */
@@ -1201,3 +1223,5 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-connector > i { width: 2px; height: .9rem; background: var(--sq-border-strong); border-radius: 1px; }
 /* a narrow phone keeps one next-action row: the connector's job is done by the recommended row's own words */
 @container sq-card (max-width: 27rem) { .sq-connector { display: none; } }
+/* the Keys tab: the active screen's group comes first (FieldKit.tsx) and its label carries the accent */
+.sq-kit-group[data-here] > .sq-label { color: var(--sq-accent); }

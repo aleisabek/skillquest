@@ -525,6 +525,144 @@ async function main() {
       else ok(`Today's dial updates in place: ${d0.num} → ${d1.num} (glides, ${d1.dur}) → ${d2.num}; the same arc element throughout, hidden at zero`);
     }
 
+    // GLIDE (V4 4.2): Goals/Practice, the Hands-on tabs and a Review filter each move ONE shared pill, which animates
+    // (Full motion) from the old choice to the new one and comes to rest exactly under it
+    {
+      const glides = await A.evaluate(async () => {
+        const raf2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const test = async (seg, pick) => {
+          const box = document.querySelector(seg); if (!box) return { none: seg };
+          const pill = box.querySelector('.sq-m-glide'), x0 = pill.getBoundingClientRect().left;
+          const b = pick(box); if (!b) return { none: seg + ' (no other choice)' };
+          b.click(); await raf2();
+          // read the control again: Hands-on renders it in each stage, so a switch can mount a new copy (it glides from
+          // the old copy's place, useGlide's shared name); either way exactly one pill must be animating to the new choice
+          const box2 = document.querySelector(seg), pill2 = box2.querySelector('.sq-m-glide');
+          const anims = pill2.getAnimations().length, remounted = box2 !== box;
+          const mid = pill2.getBoundingClientRect().left;
+          await window.sqT.frame();
+          const on = box2.querySelector('[aria-pressed="true"]'), pr = pill2.getBoundingClientRect(), br = on.getBoundingClientRect();
+          return { anims, same: document.querySelectorAll(seg + ' .sq-m-glide').length === 1, remounted, moved: Math.abs(pr.left - x0) > 1 || Math.abs(mid - pr.left) > 1,
+            under: Math.abs(pr.left - br.left) < 1.5 && Math.abs(pr.width - br.width) < 1.5 };
+        };
+        const out = {};
+        await window.sqT.nav('Job prep');
+        out.jobprep = await test('.sq-glidetabs', box => box.querySelector('button[aria-pressed="false"]'));
+        await window.sqT.nav('Hands-on');
+        out.handson = await test('.sq-glidetabs', box => box.querySelector('button[aria-pressed="false"]'));
+        await window.sqT.nav('Review');
+        out.review = await test('.sq-rv-filter', box => box.querySelector('button[aria-pressed="false"]'));
+        return out;
+      });
+      const bad = Object.entries(glides).filter(([, g]) => g.none || !g.anims || !g.same || !g.moved || !g.under);
+      if (bad.length) fail(`glide: ${JSON.stringify(glides)}`);
+      else ok('glide: Job prep Goals/Practice, the Hands-on tabs and the Review filter each move one shared pill, animated, to rest under the new choice');
+    }
+
+    // V4 WAVE 3. PRACTICE RANK in the XP slot: the engine's rank from earned XP (640 → Tier 1 Tech, next Junior Analyst at 800)
+    {
+      const wide = await A.evaluate(async () => {
+        await window.sqT.nav('Guide');
+        const st = document.querySelector('.sq-rankstat'); if (!st) return { none: true };
+        const inline = getComputedStyle(st.querySelector('.sq-rankinline')).display, btn = document.querySelector('.sq-rankbtn').getClientRects().length;
+        const slot = getComputedStyle(st.querySelector(':scope > b')); st.click(); await window.sqT.frame();
+        const pop = document.querySelector('#sq-rank'), open = pop.matches(':popover-open'), text = pop.textContent; pop.hidePopover(); await window.sqT.frame();
+        const closedShown = pop.getClientRects().length > 0;   // a closed detail must not be drawn (a bare display rule once showed it)
+        return { stat: st.textContent, inline, btn, open, text, closedShown, tnum: slot.fontVariantNumeric, minW: slot.minWidth };
+      });
+      await A.size(390, 844);
+      const narrow = await A.evaluate(async () => {
+        await window.sqT.frame();
+        const rb = document.querySelector('.sq-rankbtn'), shown = !!rb?.getClientRects().length; rb?.click(); await window.sqT.frame();
+        const pop = document.querySelector('#sq-rank'), r = pop.getBoundingClientRect(), open = pop.matches(':popover-open'); pop.hidePopover(); await window.sqT.frame();
+        return { shown, open, fits: r.left >= 0 && r.right <= innerWidth + .5 && r.bottom <= innerHeight + .5, over: document.documentElement.scrollWidth - innerWidth };
+      });
+      await A.size(1366, 768);
+      if (wide.none) fail('Practice rank: no XP slot on Guide');
+      else if (!/Practice rank/.test(wide.stat) || !/Tier 1 Tech/.test(wide.stat) || wide.inline === 'none' || wide.btn) fail(`Practice rank (wide): ${JSON.stringify(wide)}`);
+      else if (wide.closedShown) fail('Practice rank: the closed detail is still drawn on the page');
+      else if (!wide.open || !/160 XP to Junior Analyst \(at 800 XP\)/.test(wide.text) || !/measures activity/.test(wide.text)) fail(`Practice rank detail: ${wide.text}`);
+      else if (!/tabular-nums/.test(wide.tnum) || wide.minW === '0px') fail(`the XP slot is not a stable slot (${wide.tnum}, ${wide.minW})`);
+      else ok(`Practice rank in the XP slot: "${wide.stat}"; the detail gives the next threshold from the engine's own table; XP is a tabular slot (${wide.minW})`);
+      if (!narrow.shown || !narrow.open || !narrow.fits || narrow.over > 0) fail(`Practice rank on a phone: ${JSON.stringify(narrow)}`);
+      else ok('Practice rank on a phone: the narrow strip keeps a ★ button, and its detail opens inside the screen');
+    }
+
+    // KEYS TAB: the active screen's shortcuts come first, marked; Anywhere next
+    {
+      const keys = await A.evaluate(async () => {
+        const out = {};
+        for (const n of ['Guide', 'Study', 'Review', 'Job prep']) {
+          await window.sqT.nav(n);
+          document.querySelector('#sq-kit').showPopover(); await window.sqT.frame();
+          // an earlier step left a search in the kit: clear it the way typing would (React reads the native value)
+          const input = document.querySelector('#sq-kit .sq-kit-head input');
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); await window.sqT.frame();
+          [...document.querySelectorAll('.sq-kit-tabs button')].find(b => /Keys/.test(b.textContent)).click(); await window.sqT.frame();
+          const g = [...document.querySelectorAll('#sq-kit [data-keys]')];
+          out[n] = { first: g[0]?.dataset.keys, here: 'here' in (g[0]?.dataset ?? {}), label: g[0]?.querySelector('.sq-label').textContent, second: g[1]?.dataset.keys };
+          [...document.querySelectorAll('.sq-kit-tabs button')][0].click();
+          document.querySelector('#sq-kit').hidePopover(); await window.sqT.frame();
+        }
+        return out;
+      });
+      const want = { Guide: 'guide', Study: 'study', Review: 'review', 'Job prep': 'jobprep' };
+      const bad = Object.entries(want).filter(([n, id]) => keys[n]?.first !== id || !keys[n].here || keys[n].second !== 'any');
+      if (bad.length) fail(`Keys tab: ${JSON.stringify(keys)}`);
+      else ok(`Keys tab: the active screen's group comes first and is marked (${Object.values(keys).map(k => k.label).join(' | ')}), then Anywhere`);
+    }
+
+    // A WRONG PICK: a border cue on the option's overlay, no sideways shake of the text being read
+    {
+      const wrong = await A.evaluate(async () => {
+        await window.sqT.nav('Study');
+        const sel = document.querySelector('.sq-telemetry select');
+        for (const o of [...sel.options]) {
+          sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); await window.sqT.frame();
+          for (let k = 0; k < 14; k++) {
+            const opts = [...document.querySelectorAll('.sq-opt:not(:disabled)')];
+            if (opts.length > 1) {
+              const o1 = opts[opts.length - 1], x0 = o1.getBoundingClientRect().left;
+              o1.click(); await window.sqT.frame();                                     // pick, then Answer reveals it
+              document.querySelector('.sq-dock [data-kind="primary"]:not(:disabled)')?.click();
+              await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));   // the feedback is still running
+              const w = document.querySelector('.sq-opt[data-state="wrong"]');
+              if (w) {
+                const own = w.getAnimations().map(a => a.animationName), all = w.getAnimations({ subtree: true }).map(a => a.animationName).filter(Boolean);
+                return { own, all, moved: Math.abs(w.getBoundingClientRect().left - x0) > .5 && w === o1 };
+              }
+            }
+            const f = document.querySelector('[data-face="front"]'); if (f) { f.click(); await window.sqT.frame(); }
+            const got = [...document.querySelectorAll('.sq-dock .sq-btn')].find(b => /Got it/.test(b.textContent));
+            if (got) got.click(); else document.querySelector('.sq-dock [data-kind="primary"]:not(:disabled)')?.click();
+            await window.sqT.frame();
+            document.querySelector('.sq-dock [data-kind="primary"]:not(:disabled)')?.click(); await window.sqT.frame();
+          }
+        }
+        return null;
+      });
+      if (!wrong) fail('no wrong pick was reached in Study');
+      else if (wrong.own.includes('sq-shake') || wrong.moved || !wrong.all.includes('sq-pulse')) fail(`wrong pick feedback: ${JSON.stringify(wrong)}`);
+      else ok(`a wrong pick: a border cue on the option's overlay (${wrong.all.join(', ')}), no shake, the option stays in place`);
+    }
+
+    // CLOSED BOOK: during a practice exam the Field Kit button is disabled and "?" opens nothing
+    {
+      const exam = await A.evaluate(async () => {
+        await window.sqT.nav('Job prep');
+        document.querySelector('[data-tab="practice"]')?.click(); await window.sqT.frame();
+        const go = document.querySelector('[data-practice^="exam:"] .sq-btn'); if (!go) return { none: true };
+        go.click(); await window.sqT.frame();
+        const inExam = !!document.querySelector('.sq-drill[data-run="exam"]');
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true })); await window.sqT.frame();
+        return { inExam, disabled: document.querySelector('.sq-kitbtn').disabled, open: document.querySelector('#sq-kit').matches(':popover-open') };
+      });
+      if (exam.none) fail('closed book: no practice exam start on Job prep');
+      else if (!exam.inExam || !exam.disabled || exam.open) fail(`closed book: ${JSON.stringify(exam)}`);
+      else ok('closed book: during a practice exam the Field Kit button is disabled and "?" opens nothing');
+      await A.reload(); await A.evaluate(PAGE);
+    }
+
     // OS REDUCED MOTION: the app goes Calm by itself; a look change is instant and a keycap press has no animation
     await A.size(1366, 768);
     await A.send('Emulation.setEmulatedMedia', { media: '', features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

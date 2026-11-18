@@ -34,14 +34,18 @@
        0 page (bg + sky or grid)   1 chrome panels (surface-1)   the stage well (recessed, darker than the page)
        2 the focal card (card, elev-3)   3 controls on a card (surface-2, elev-1; elev-2 when hovered or chosen)
      Shadows are black at low alpha and highlights are the look's own text color, so no look gets brighter. */
-  --sq-hi: color-mix(in srgb, var(--sq-text) 7%, transparent);       /* the lit top edge inside a raised surface */
+  /* THE TOP HIGHLIGHT (V4 4.1): one pixel, shared by every raised surface through these tokens. A look tunes the mix,
+     never the rule; the main button's edge sits on the accent fill, so it has its own token. */
+  --sq-hi-mix: 7%;
+  --sq-hi: color-mix(in srgb, var(--sq-text) var(--sq-hi-mix), transparent);   /* the lit top edge inside a raised surface */
+  --sq-hi-main: rgb(255 255 255 / .24);                                          /* the lit top edge of the main button */
   --sq-lo: rgb(0 0 0 / .5);                                          /* the shaded edge of a pressed or recessed one */
   --sq-card: color-mix(in srgb, var(--sq-panel) 94%, transparent);   /* the focal card: nearly solid, so text contrast holds */
   --sq-card-max: 50rem;                                              /* a focal card is never wider than this (800px at normal text) */
   --sq-elev-1: inset 0 1px 0 var(--sq-hi), 0 1px 2px rgb(0 0 0 / .5);
   --sq-elev-2: inset 0 1px 0 var(--sq-hi), 0 2px 4px rgb(0 0 0 / .45), 0 10px 20px -8px rgb(0 0 0 / .7);
   --sq-elev-3: inset 0 1px 0 var(--sq-hi), 0 0 0 1px rgb(0 0 0 / .45), 0 3px 8px rgb(0 0 0 / .45), 0 28px 56px -22px rgb(0 0 0 / .9);
-  --sq-elev-main: inset 0 1px 0 rgb(255 255 255 / .24), inset 0 -2px 0 rgb(0 0 0 / .22), 0 1px 2px rgb(0 0 0 / .5),
+  --sq-elev-main: inset 0 1px 0 var(--sq-hi-main), inset 0 -2px 0 rgb(0 0 0 / .22), 0 1px 2px rgb(0 0 0 / .5),
     0 8px 18px -8px color-mix(in srgb, var(--sq-accent) 30%, transparent);   /* the main button */
   --sq-radius-pill: 999px;
 
@@ -104,11 +108,9 @@
   --sq-ease-out: cubic-bezier(.2, .8, .2, 1);
   --sq-ease-spring: cubic-bezier(.34, 1.4, .64, 1);
   --sq-ease-in-out: cubic-bezier(.65, 0, .35, 1);
-  --sq-ease-shake: cubic-bezier(.36, .07, .19, .97);
   --sq-press: .97;              /* a pressed button */
   --sq-press-key: .88;          /* a pressed keycap (small, so it needs more to be seen) */
   --sq-slide: 1.75rem;          /* how far a card travels in when it advances */
-  --sq-shake: 4px;              /* a wrong answer: this far each way, no further */
   --sq-tilt: 75rem;             /* perspective of the card flip */
 }
 

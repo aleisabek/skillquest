@@ -2,6 +2,8 @@ import { useEffect, useRef, type ReactNode, type SVGProps } from 'react';
 import { useGlide } from '../motion/hooks';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
 import { FieldKit } from '../ref/FieldKit';
+import { PracticeRank } from './Rank';
+import type { KeyContext } from '../ref/reference';
 
 /** a number as two digits (01, 02, ...): step and task counters across the screens */
 export const pad = (n: number) => String(n).padStart(2, '0');
@@ -41,6 +43,8 @@ interface ShellProps {
   onNavOpen: (open: boolean) => void;
   /** true while a practice exam is running: the Field kit is closed book, as the real exam is */
   kitClosed?: boolean;
+  /** which Keys group is the active screen's (the Field Kit lists it first) */
+  keysHere?: KeyContext;
 }
 
 /* THE APP SHELL: five regions (nav, telemetry, stage, evidence, dock) in a fixed order. The grid in styles/shell.css
@@ -49,7 +53,7 @@ interface ShellProps {
    The menu button means "open the nav" in every layout that has one, and the CSS decides what that is: on a wide
    screen the rail widens and the stage reflows beside it; on a phone a drawer slides in over a scrim. Either way the
    nav never sits on top of the card undimmed. */
-export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stage, evidencePanel, dock, navOpen, onNavOpen, kitClosed = false, reserve = false }: ShellProps) {
+export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stage, evidencePanel, dock, navOpen, onNavOpen, kitClosed = false, keysHere, reserve = false }: ShellProps) {
   const scrim = useRef<HTMLButtonElement>(null);
   /* One active marker for the whole nav. It glides from the screen you were on to the one you chose. */
   const navlist = useRef<HTMLDivElement>(null);
@@ -96,13 +100,13 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
               </button>
             ))}
           </div>
-          <FieldKit closed={kitClosed} />
+          <FieldKit closed={kitClosed} here={keysHere} />
           <ThemeSwitcher />
         </nav>
 
         <div className="sq-telemetry sq-panel">
           <button className="sq-btn sq-menubtn" data-kind="quiet" aria-expanded={navOpen} aria-controls="sq-nav" aria-label="Menu" onClick={() => onNavOpen(!navOpen)}>☰</button>
-          {stats.map(s => (
+          {stats.map(s => s.label === 'XP' ? <PracticeRank key="xp" stat={s} /> : (
             <span key={s.label} className="sq-stat" data-tone={s.tone} data-priority={s.priority ?? 1}>
               <span className="sq-label">{s.label}</span><b>{s.value}</b>
             </span>

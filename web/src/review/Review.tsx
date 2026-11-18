@@ -107,7 +107,7 @@ function Detail({ row }: { row: Row }) {
   );
 }
 
-/* A retry: the question with Study's own option cards (keycaps 1-9, marks at the end, settle or shake on the answer). */
+/* A retry: the question with Study's own option cards (keycaps 1-9, marks at the end, settle, or a border cue on a wrong pick). */
 function RetryCard({ r }: { r: Review }) {
   const { retry, row } = r;
   if (!retry || !row?.question) return null;

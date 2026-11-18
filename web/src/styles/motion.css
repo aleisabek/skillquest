@@ -24,12 +24,7 @@
   from { transform: perspective(var(--sq-tilt)) rotateY(-90deg); }
   to { transform: perspective(var(--sq-tilt)) rotateY(0deg); }
 }
-@keyframes sq-shake {
-  20% { transform: translateX(calc(var(--sq-shake) * -1)); }
-  40% { transform: translateX(var(--sq-shake)); }
-  60% { transform: translateX(calc(var(--sq-shake) * -.75)); }
-  80% { transform: translateX(calc(var(--sq-shake) * .5)); }
-}
+
 @keyframes sq-pulse { 0% { opacity: 0; transform: scale(.985); } 25% { opacity: .9; transform: none; } }   /* on an overlay that rests at opacity 0 */
 @keyframes sq-lock { 0% { transform: scale(.9); } 55% { transform: scale(1.06); } }
 @keyframes sq-breathe { 40% { opacity: .8; } }                                                              /* same: rests at 0 */
@@ -71,9 +66,14 @@
   content: ""; position: absolute; inset: -4px; border-radius: inherit; pointer-events: none; opacity: 0;
   border: 2px solid var(--sq-ok); background: var(--sq-ok-soft);
 }
+/* CONCENTRIC (V4 4.1): the option's ring sits 4px outside it, so its radius is the option's plus 4px (the pill-shaped
+   status keeps inherit: a pill stays a pill) */
+.sq-opt::after { border-radius: calc(var(--sq-radius-m) + 4px); }
 .sq-opt[data-state="right"]::after, .sq-verify[data-state="verified"]::after { animation: sq-pulse var(--sq-dur-5) var(--sq-ease-out); }
 .sq-opt[data-state="right"] { animation: sq-settle var(--sq-dur-3) var(--sq-ease-spring); }
-.sq-opt[data-state="wrong"] { animation: sq-shake var(--sq-dur-3) var(--sq-ease-shake); }
+/* V4 4.2: a wrong pick no longer shakes. The shake moved the option text sideways while the learner reads why it was
+   wrong; the same overlay as a right answer pulses once in the bad tone instead (a border cue, the text stays put) */
+.sq-opt[data-state="wrong"]::after { border-color: var(--sq-bad); background: var(--sq-bad-soft); animation: sq-pulse var(--sq-dur-4) var(--sq-ease-out); }
 
 /* lab status: UNVERIFIED (dashed, hollow mark) -> VERIFYING (the working state: solid, accent, a part-filled mark;
    it lasts one status lock-in and does not loop) -> VERIFIED (solid, filled mark, one spring and one pulse) */

@@ -35,3 +35,22 @@ Decisions made that night are in `AUTONOMOUS_DECISIONS.md`.
   screenshots that night found two problems it could not see: a command box squeezed to nothing, and a cramped dock
   label. Both are fixed; a minimum-width rule for inputs in the check would catch the first kind next time.
 - No numbers in the app are invented: dials show shares retained or steps done, never "readiness".
+
+## V4 ideas for later (SKILLQUEST_V4_CLAUDE_HANDOFF.md section 5, recorded Nov 18, 2026)
+
+None of these is built. Each one keeps the decision and the later form the handoff gave it.
+
+| Idea | Decision | Later form, or why not |
+| --- | --- | --- |
+| Pre-Flight Diagnostic | Deferred | Pilot three optional questions before an untimed drill, then offer a harder set or the related lesson. Starting a drill directly, and the timed-exam rules, stay as they are. |
+| Predict What Breaks | Deferred | Extend one existing Permissions or IAM scene: ask for a prediction, show a simulated access result, then the least-privilege fix. No exploit reproduction. |
+| Distractor Patterns | Deferred | Authored tags on wrong options; record tagged attempts from then on. The due queue and the two-day mistake clearance stay. The mistake journal keeps only the last pick and a miss count, so past distractor counts cannot be rebuilt. |
+| Orbital skill topography | Omit 3D | A labelled 2D prerequisite diagram is easier to scan; the build spec excludes a 3D renderer. |
+| Packet-trace navigation | Omit from navigation | Screen changes need a direct response. A short trace the learner starts could explain one Guide scene. |
+| Acoustic or velocity-reactive glass | Omit | Cursor or typing speed says little about the task, and reactive blur makes reading less stable. |
+| Scrubbable replay | Defer an authored replay | Guide scenes can step through defined states. Saved progress cannot rebuild every past state of the app. |
+| Magnetic command palette | Omit radial controls | Pointer-centred targets are less predictable. A standard searchable launcher, only if a navigation gap remains. |
+| Weather or time-driven atmosphere | Omit automatic themes | Automatic effects compete with the chosen look, and weather data needs the network (the app is offline). |
+| Zero-chrome inspection lens | Defer explicit inspection | Use Inspect, focusable annotations or Evidence; a hover-only lens leaves out touch and keyboard users. |
+
+Conditions still open from V4 itself: the Teach It Back pilot covers five cards (c7, c9, c26, c27, c377). Widen it only after it has been used for a while. The Cloud Security path depends on the engine's gate (Security and Networking first) and is offered only once that track is open.

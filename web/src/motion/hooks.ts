@@ -50,27 +50,34 @@ export function useFlip<T extends HTMLElement>(ref: RefObject<T | null>, key: un
  * A shared element: ONE marker that sits under whichever child of `container` matches `selector`, and glides there
  * when `key` changes. Give the returned ref to an element with class .sq-m-glide inside the container, and make the
  * container `position: relative`. A resize re-places the marker without a glide (rail widening, text size, a font).
+ * `shared`: a name for a control that is rendered by more than one parent (the Hands-on tabs live in the Labs stage
+ * and in each console stage, so a switch mounts a new copy). The marker's last place on screen is kept under that
+ * name as the old copy unmounts, and a new copy mounted within a second (the same switch) glides from it instead of
+ * appearing in place. Coming back to the screen later places it without a glide.
  */
-export function useGlide<T extends HTMLElement>(container: RefObject<HTMLElement | null>, selector: string, key: unknown): RefObject<T | null> {
+const lastPlace = new Map<string, { rect: DOMRect; at: number }>();
+export function useGlide<T extends HTMLElement>(container: RefObject<HTMLElement | null>, selector: string, key: unknown, shared?: string): RefObject<T | null> {
   const marker = useRef<T>(null);
   const placed = useRef(false);
   useLayoutEffect(() => {
     const box = container.current, el = marker.current;
     if (!box || !el) return;
-    const place = (glide: boolean) => {
+    const place = (glide: boolean, from?: DOMRect) => {
       const target = box.querySelector<HTMLElement>(selector);
       if (!target) { el.style.width = '0px'; return; }
-      const first = el.getBoundingClientRect();
+      const first = from ?? el.getBoundingClientRect();
       el.style.left = `${target.offsetLeft}px`; el.style.top = `${target.offsetTop}px`;
       el.style.width = `${target.offsetWidth}px`; el.style.height = `${target.offsetHeight}px`;
       if (glide) flip(el, first, true);
     };
-    place(placed.current);
+    const kept = !placed.current && shared ? lastPlace.get(shared) : undefined;
+    const prior = kept && performance.now() - kept.at < 1000 ? kept.rect : undefined;
+    place(placed.current || !!prior, prior);
     placed.current = true;
     const ro = new ResizeObserver(() => place(false));
     ro.observe(box);
-    return () => ro.disconnect();
-  }, [container, selector, key]);
+    return () => { ro.disconnect(); if (shared && el.isConnected) lastPlace.set(shared, { rect: el.getBoundingClientRect(), at: performance.now() }); };
+  }, [container, selector, key, shared]);
   return marker;
 }
 

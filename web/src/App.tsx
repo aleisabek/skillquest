@@ -225,6 +225,7 @@ export default function App() {
     <AppShell
       screen={screen} onScreen={id => { setStudyFrom(null); setScreen(id); }} navOpen={navOpen} onNavOpen={setNavOpen}
       kitClosed={drills.run?.kind === 'exam' && !drills.run.report}
+      keysHere={drill ? (drill.kind === 'exam' ? 'exam' : 'drill') : consoleKind ? 'console' : onLabs ? 'labs' : screen}
       stats={stats}
       telemetryEnd={studying && (
         <label className="flex items-center gap-2">

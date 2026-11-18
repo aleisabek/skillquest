@@ -119,13 +119,21 @@ export const RISKS: readonly Risk[] = [
   { name: 'Mishandling of exceptional conditions', prevent: 'Fail closed; handle every error path on purpose' },
 ];
 
-/** The keyboard, per screen. Kept here so the Keys tab and the shortcut code are read side by side. */
-export const KEYS: readonly { where: string; keys: readonly [string, string][] }[] = [
-  { where: 'Anywhere', keys: [['T', 'next look'], ['?', 'this field kit (not during an exam)']] },
-  { where: 'Study', keys: [['Space', 'flip a card'], ['1 / 2', 'again / got it'], ['1-9', 'pick an option'], ['H', 'hint'], ['E', 'why, history and decay'], ['Enter', 'answer, then next']] },
-  { where: 'Practice exam', keys: [['1-9', 'pick'], ['Enter', 'next / submit'], ['N', 'next flagged'], ['B', 'next blank'], ['G', 'question grid'], ['Esc', 'end the exam (asks first)']] },
-  { where: 'Drills', keys: [['Enter', 'run / next'], ['H', 'hint'], ['Esc', 'end the run']] },
-  { where: 'Guide', keys: [['Enter or →', 'next page'], ['←', 'back']] },
+/** The keyboard, per context. Kept here so the Keys tab and the shortcut code (App.tsx onKey) are read side by side.
+    `id` is the context App.tsx reports as active (keysContext), so the Keys tab can put that group first (V4 4.2).
+    No key acts while focus is in a text box, except Esc inside a drill's answer box. A held key acts once. */
+export type KeyContext = 'any' | 'today' | 'study' | 'labs' | 'console' | 'drill' | 'exam' | 'jobprep' | 'review' | 'guide';
+export const KEYS: readonly { id: KeyContext; where: string; keys: readonly [string, string][] }[] = [
+  { id: 'any', where: 'Anywhere', keys: [['T', 'next look'], ['?', 'this field kit (not during an exam)']] },
+  { id: 'today', where: 'Today', keys: [['Enter', 'start what the main button says']] },
+  { id: 'study', where: 'Study', keys: [['Space or Enter', 'flip a card'], ['1 / 2', 'again / got it'], ['1-9', 'pick an option'], ['Enter', 'answer, then next'], ['H', 'hint'], ['E', 'why, history and decay']] },
+  { id: 'labs', where: 'Hands-on · Labs', keys: [['H', 'the next hint for the selected lab']] },
+  { id: 'console', where: 'Hands-on · Terminal and SQL', keys: [['Enter', 'start what the main button says'], ['Enter (in the box)', 'run the command or query']] },
+  { id: 'drill', where: 'Practice sets, tickets and PBQs', keys: [['1-9', 'pick an option'], ['Enter', 'run / check / next'], ['H', 'hint'], ['Esc', 'end the run (also from the answer box)']] },
+  { id: 'exam', where: 'Practice exam', keys: [['1-9', 'pick'], ['Enter', 'next / submit'], ['N', 'next flagged'], ['B', 'next blank'], ['G', 'question grid'], ['Esc', 'end the exam (asks first)']] },
+  { id: 'jobprep', where: 'Job prep', keys: [['Enter', 'start what the main button says (Goals or Practice)']] },
+  { id: 'review', where: 'Review', keys: [['1-9', 'pick an option in a retry'], ['Enter', 'check, then next']] },
+  { id: 'guide', where: 'Guide', keys: [['Enter or →', 'next page'], ['←', 'back']] },
 ];
 
 /** case-insensitive filter over every field; an empty query keeps everything */

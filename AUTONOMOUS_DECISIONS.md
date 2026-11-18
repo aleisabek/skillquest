@@ -502,3 +502,40 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
   8. Recommended next;
   9. the Cloud path: locked, opened, walked, the named PBQ 3 of 3 times, and the Job prep round still mixed.
 - **Commit:** Waves 1 and 2 share one commit. Several files (App.tsx, HandsOn.tsx, shell.css, package.json, this log) carry changes from both waves, and Wave 1 was not committed before Wave 2 began. Splitting the hunks by hand risked a commit that does not build. Both waves were checked together on the same build.
+
+## R-13. V4 Wave 3: surfaces, motion, keys and Practice rank (SKILLQUEST_V4_CLAUDE_HANDOFF.md section 4)
+
+- **Concentric radii (4.1):** applied only where two surfaces share a corner.
+  - The frame header was `radius-l - 1px`. The frame has no border (its ring is a shadow), so the inset is 0 and the header now uses `radius-l`.
+  - A glide pill inside a segmented control (Hands-on tabs, Job prep, Review filter) sits 1px in (the control's border), so its radius is `max(0px, radius-s - 1px)`.
+  - The answer ring sits 4px outside an option, so it adds 4px (`radius-m + 4px`). The pill-shaped lab status keeps `inherit`.
+  - The floating card's outline is unchanged.
+- **Top highlight (4.1):** `--sq-hi` is now built from `--sq-hi-mix` (7%; Watchfloor sets 5% instead of redefining the colour). The main button's edge, which was a hard-coded white, is `--sq-hi-main`. The values did not change, so the contrast of text and controls in all seven looks is exactly as before. `check-tokens` still holds the surface order. This was a tokenising pass, not a retune: no look needed a different value.
+- **Stable slots (4.1):** strip values are mono and tabular, with a 2-digit floor; XP has a 5-digit floor. Today's tile numbers, the dial centre and the summary tallies use tabular digits.
+- **Wrong-answer cue (4.2):** the 4px shake moved the option text sideways while the learner reads why it was wrong, so it was removed. The option's existing overlay (the right-answer pulse) now pulses once in the bad tone: a border cue, with the text in place. It uses `--sq-dur-4` (0ms in Calm and with OS reduced motion). The `sq-shake` keyframes and the `--sq-shake` and `--sq-ease-shake` tokens are gone. The recall flip, the right-answer settle, keycap presses and the shared glide are unchanged.
+- **Glide (4.2):** verified with a new release check on Job prep (Goals/Practice), the Hands-on tabs and a Review filter: one pill, animated, at rest under the new choice.
+  - The check found that the Hands-on tabs did not glide. The Labs stage and each console stage render their own copy, so a switch mounted a new pill in place.
+  - `useGlide` now takes an optional shared name. A copy records its place as it unmounts, and a new copy mounted within a second glides from there.
+  - Coming back to the screen later still places the pill without a glide.
+- **Keys tab (4.2):** `KEYS` groups now carry the context App.tsx is in (`keysHere`): drill, exam, console, labs, or the screen. The kit lists that group first, marked "On this screen", then Anywhere, then the rest.
+  - The groups were rewritten from the real handlers in `App.tsx`. New groups: Today, Hands-on Labs (H), Terminal and SQL, Job prep, and Review (1-9 in a retry, Enter). Esc in a drill's answer box is now listed.
+  - `?` stays out of text fields. During a practice exam the kit stays closed (button disabled, `?` does nothing).
+  - The exam's own keys show only in its dock keycaps; no extra help was added inside the exam.
+- **Practice rank (4.3, conditional; the room is there):** shown in the existing XP slot as "Practice rank".
+  - The rank comes from `engine.rankOf` over the existing `RANKS` (names and thresholds unchanged), from earned XP.
+  - A wide strip (64rem and up) shows it inline. A narrow strip drops the XP slot (priority 2), so it keeps a small ★ button.
+  - Both open the same detail: the next threshold, and a note that rank measures activity, with where retention and lab evidence are.
+  - A promotion is the engine's own single toast ("Rank up"). No new titles and no overlay.
+  - Today and Review have no XP slot, so they show no rank.
+- **Harness fix (layout):** each size used to write its seed save into an already-loaded page and then reload. A save from that page could land between the two, and the size then began with the previous size's progress: "recall page never shown", every lab already done. This failed 768x800 in the Wave 1 run and 360x640 in the Wave 2 run.
+  - The seed is now written by a script that runs before the page's own code, once per size.
+  - The check fails if a size does not start from the seed.
+- **Checks added to `check-release`:** Practice rank (wide inline and the threshold text; phone ★ and its detail inside the screen; the tabular slot), the Keys tab on four screens, a wrong pick (no shake, the overlay pulses, the option stays put), and the closed book during an exam.
+- **Section 5 ideas:** recorded in `FUTURE_ROADMAP_AND_CRITIQUE.md` ("V4 ideas for later"), with the decision and later form for each. None is built.
+- **Fixes from the final 360x640 run:** the first Wave 3 run passed every check except the smallest phone, which found three problems:
+  - The closed rank detail was still drawn. `display: grid` on it beat the browser's own hiding of a closed popover. It now applies only while the detail is open, and `check-release` fails if the closed detail is drawn. This also accounted for the Guide pages that had only 89px of height.
+  - On a small phone at Large or Larger text, the ★ took the track picker's room, which clipped the picker. The ★ now shows only on a strip from 19rem to 50rem wide. Below 19rem (360 wide at Large or Larger text) it is left out, and rank there is seen through the promotion toast only.
+  - The four-tile set summary (Wave 2) ran 3px sideways at Larger text. Its labels now wrap inside their tiles.
+- **Final checks (Wave 3 build):**
+  - Passed: `npm test` at the root, `tsc`, `check:private`, `check-paths` at 1366 and 360, and `check-release`.
+  - `check-layout` (one size at a time): 390x844, 768x800, 1280x600 and 1366x768 pass on the first build. 360x640 passes after the fixes above, with `check-release`, `check-paths` 360 and 390x844 run again on the fixed build.

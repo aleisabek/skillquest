@@ -10,7 +10,7 @@ export type HandsTab = 'labs' | 'term' | 'sql';
 
 /** the switch in the Hands-on card's header: the labs bench, or one of the two consoles */
 export function HandsTabs({ tab, onTab }: { tab: HandsTab; onTab: (t: HandsTab) => void }) {
-  const seg = useRef<HTMLSpanElement>(null), glide = useGlide<HTMLSpanElement>(seg, '[aria-pressed="true"]', tab);
+  const seg = useRef<HTMLSpanElement>(null), glide = useGlide<HTMLSpanElement>(seg, '[aria-pressed="true"]', tab, 'handson-tabs');
   return (
     <span ref={seg} className="sq-seg sq-dr-tabs sq-glidetabs" role="group" aria-label="Hands-on">
       <span ref={glide} className="sq-navpill sq-m-glide" aria-hidden="true" />
