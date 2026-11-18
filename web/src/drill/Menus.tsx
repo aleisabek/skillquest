@@ -3,7 +3,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useGlide } from '../motion/hooks';
 import { CERTS, SCEN, SGEN, TGEN } from '../engine/engine';
-import { Icon, pad } from '../shell/AppShell';
+import { Crumbs, Icon, pad } from '../shell/AppShell';
 import { examHistory, ivCategories, PBQ_ROUND, solvedCount, ticketBest, type Drills } from './drills';
 
 export type HandsTab = 'labs' | 'term' | 'sql';
@@ -54,7 +54,7 @@ export function ConsoleStage({ kind, drills: d, tabs, view }: { kind: 'term' | '
     <section className="sq-frame sq-panel" data-size="wide" data-view={view === 'skills' ? 'lab' : 'list'} data-enter="rise" aria-label={`Hands-on: ${c.name}`}>
       <header className="sq-framehead">
         <span className="sq-mode" data-mode="drill" role="img" aria-label={c.mode} title={c.mode}><Icon d={c.d} /><span>{c.name}</span></span>
-        <span className="sq-crumbs sq-label"><span>Hands-on</span><i aria-hidden="true">›</i><span>{c.name} · In-browser practice</span></span>
+        <Crumbs items={['Hands-on', `${c.name} · In-browser practice`]} />
         {tabs}
       </header>
       <div className="sq-wb">

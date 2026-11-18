@@ -16,7 +16,7 @@ import { host } from '../legacy/loadLegacy';
 
 export const STORAGE_KEY = 'skillquest-web-v1';
 
-export interface SaveStatus { blocked: boolean; failed: boolean }
+export interface SaveStatus { blocked: boolean; failed: boolean; repaired?: boolean }
 export interface Toast { id: number; msg: string }
 
 let version = 0;
@@ -26,7 +26,7 @@ let warned = false;
 const listeners = new Set<() => void>();
 const notify = () => { version++; for (const l of listeners) l(); };
 const setStatus = (patch: Partial<SaveStatus>) => {
-  if ((patch.blocked ?? status.blocked) !== status.blocked || (patch.failed ?? status.failed) !== status.failed) status = { ...status, ...patch };
+  if ((Object.keys(patch) as (keyof SaveStatus)[]).some(k => patch[k] !== status[k])) status = { ...status, ...patch };
 };
 
 export function showToast(msg: string): void { toast = { id: (toast?.id ?? 0) + 1, msg }; notify(); }
@@ -36,25 +36,77 @@ function warnSave(msg: string) { if (!warned) { warned = true; showToast(msg); }
 const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const fresh = (): Progress => structuredClone(engine.DEFAULT);
 
+/* R-15. The SHAPE a stored save must have before any view sees it. A save that parses but has a damaged field
+   (`cards: null`, a string where a map belongs) used to reach the views and stop the app before its shell appeared.
+   Only the fields' kinds are checked here; the values inside are the engine's business (sanitizeBackup). */
+const MAPS = ['days', 'cards', 'quiz', 'miss', 'term', 'iv', 'notes', 'tickets', 'sql', 'gen', 'mastery', 'lessons', 'recent', 'labs', 'practice', 'qfirst', 'missAt', 'evres'];
+const LISTS = ['journal', 'exams', 'evidence'];
+const NUMS = ['xp', 'streak', 'best'];
+const OBJ_VALUES = ['cards', 'gen', 'mastery', 'days'];   // maps whose every value is itself an object
+export function shapeProblems(p: Record<string, unknown>): string[] {
+  const bad: string[] = [];
+  for (const k of NUMS) if (k in p && !(typeof p[k] === 'number' && Number.isFinite(p[k]))) bad.push(k);
+  for (const k of MAPS) if (k in p && !isRecord(p[k])) bad.push(k);
+  for (const k of LISTS) if (k in p && !Array.isArray(p[k])) bad.push(k);
+  for (const k of OBJ_VALUES) if (isRecord(p[k]) && Object.values(p[k] as object).some(v => !isRecord(v))) bad.push(k + ' entries');
+  if (Array.isArray(p.journal) && p.journal.some(e => !isRecord(e))) bad.push('journal entries');
+  return bad;
+}
+/** a copy of a stored save, kept once under `<key>.<tag>-<time>` (identical copies are not repeated); false if storage refused it */
+function keepCopy(tag: string, raw: string): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(`${STORAGE_KEY}.${tag}-`) && localStorage.getItem(k) === raw) return true;
+    }
+    localStorage.setItem(`${STORAGE_KEY}.${tag}-${Date.now()}`, raw);
+    return true;
+  } catch { return false; }
+}
+
+/* R-01. TWO OPEN TABS. Each tab keeps the progress in memory and saved its whole copy, so a second tab could save
+   over the first one's changes. `base` is the stored text this tab last read or wrote. Before a save, a stored text
+   that is not `base` means another tab saved in between: the two are merged with the engine's own device-merge rules
+   (each side's work kept, nothing credited twice) and the learner is told. A save from another tab arrives as a
+   storage event and is merged in the same way, so an open tab never shows or writes an old copy. A REPLACE import
+   is the one exception: it is meant to drop progress, so it is announced under REPLACED and adopted as it is. */
+let base: string | null = null;
+let baseAt = Date.now();
+const REPLACED = `${STORAGE_KEY}.replaced-at`;
+const replacedSince = (t: number) => { try { return Number(localStorage.getItem(REPLACED) || 0) > t; } catch { return false; } };
+let toldMerge = false;
+let lastWriteBack = 0;
+/** a stored text as progress, or null when it is not a readable, well-shaped save */
+function readStored(raw: string | null): Progress | null {
+  if (!raw) return null;
+  try { const p: unknown = JSON.parse(raw); return isRecord(p) && !shapeProblems(p).length ? engine.migrateTerm(Object.assign(fresh(), p)) : null; } catch { return null; }
+}
+
 function load(): Progress {
   let raw: string | null = null;
   try { raw = localStorage.getItem(STORAGE_KEY); } catch { setStatus({ failed: true }); }
+  base = raw;
   if (!raw) return fresh();
   let st: Progress;
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) throw new Error('not a progress object');
-    st = engine.migrateTerm(Object.assign(fresh(), parsed));
+    const bad = shapeProblems(parsed);
+    if (bad.length) {
+      /* R-15: a save with damaged fields. The original is kept as it is (a copy beside it); the progress is rebuilt
+         from what can be read, through the same sanitizer a backup import uses, and only then becomes current. If the
+         copy cannot be kept, nothing is saved over the original (blocked), and the rebuilt progress lasts this session. */
+      const repaired = engine.sanitizeBackup({ xp: 0, ...parsed });
+      if (!repaired) throw new Error('nothing readable');
+      st = engine.migrateTerm(Object.assign(fresh(), repaired));
+      if (shapeProblems(st as unknown as Record<string, unknown>).length) throw new Error('repair failed');
+      if (keepCopy('damaged', raw)) setStatus({ repaired: true });
+      else { setStatus({ blocked: true }); engine.setSaveBlocked(true); }
+    } else st = engine.migrateTerm(Object.assign(fresh(), parsed));
   } catch {
-    /* keep ONE copy of the unreadable save (reloading must not fill storage with identical copies), then refuse to save over it */
-    try {
-      let have = false;
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k?.startsWith(STORAGE_KEY + '.corrupt-') && localStorage.getItem(k) === raw) { have = true; break; }
-      }
-      if (!have) localStorage.setItem(`${STORAGE_KEY}.corrupt-${Date.now()}`, raw);
-    } catch { /* storage refused the copy: the original is still under the key, and blocked keeps it there */ }
+    /* keep ONE copy of the unreadable save (reloading must not fill storage with identical copies), then refuse to save
+       over it. If storage refuses the copy, the original is still under the key, and blocked keeps it there. */
+    keepCopy('corrupt', raw);
     setStatus({ blocked: true });
     engine.setSaveBlocked(true);
     return fresh();
@@ -71,7 +123,26 @@ export function save(): boolean {
     notify();
     return false;
   }
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(engine.getState())); setStatus({ failed: false }); }
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored !== base) {
+      const theirs = readStored(stored);
+      if (theirs && replacedSince(baseAt)) {
+        /* another tab replaced the progress from a backup: that wins, and this tab's last change is not written over it */
+        engine.setState(theirs); base = stored; baseAt = Date.now();
+        showToast('Not saved: progress was replaced from a backup in another tab. This tab now shows that progress.');
+        notify();
+        return false;
+      }
+      if (theirs) {
+        engine.setState(engine.mergeProgress(theirs, engine.getState()));
+        if (!toldMerge) { toldMerge = true; showToast('Progress was also saved in another tab. Both tabs’ work was kept.'); }
+      }
+    }
+    const text = JSON.stringify(engine.getState());
+    localStorage.setItem(STORAGE_KEY, text); base = text; baseAt = Date.now();
+    setStatus({ failed: false });
+  }
   catch {
     setStatus({ failed: true });
     warnSave('Progress NOT saved: browser storage is full or blocked. It lasts until this page closes.');
@@ -85,9 +156,48 @@ export function save(): boolean {
 /* Wire the engine to this page, then give it the saved progress. This runs once, when the module is first imported,
    which is before any view can call the engine (they all reach it through state/). */
 host.save = save;
+/* a save from another tab of this browser profile (R-01): merge it in, so this tab neither shows nor later writes an old copy */
+window.addEventListener('storage', e => {
+  if (e.key !== STORAGE_KEY || e.newValue === null || e.newValue === base || status.blocked) return;
+  const theirs = readStored(e.newValue);
+  if (!theirs) return;   // a damaged save from elsewhere is not merged in; the next save here keeps this tab's copy
+  if (replacedSince(baseAt)) {
+    engine.setState(theirs);
+    showToast('Progress was replaced from a backup in another tab. This tab now shows that progress.');
+  } else {
+    const merged = engine.mergeProgress(theirs, engine.getState());
+    /* compared with their copy put through the same merge (same key order), so only real extra work counts; and a
+       write-back at most twice a second, so two tabs can never answer each other in a loop */
+    const extra = JSON.stringify(merged) !== JSON.stringify(engine.mergeProgress(theirs, theirs));
+    engine.setState(merged);
+    const now = Date.now();
+    if (extra && now - lastWriteBack > 500) { lastWriteBack = now; base = e.newValue; save(); return; }   // this tab had work the other did not: write the union
+  }
+  base = e.newValue; baseAt = Date.now();
+  notify();
+});
 host.header = notify;
 host.toast = showToast;
 engine.setState(load());
+if (status.repaired) showToast('Some saved progress was damaged. SkillQuest rebuilt it from what it could read and kept the original as a copy. Export a backup from Look, or import a good one.');
+
+/* R-10. THE LOCAL DAY. Views read the day from the engine (engine.dayStr) as they draw, so a tab left open overnight
+   kept yesterday's plan, due count and date until something else re-drew it. The day is checked when the page is
+   shown or focused again and at each local midnight; a new day re-draws everything (Today then makes its plan). A
+   run already in progress keeps the day it started on (drills.ts). */
+let day = engine.dayStr();
+let midnight: ReturnType<typeof setTimeout> | undefined;
+function checkDay() {
+  const now = engine.dayStr();
+  if (now !== day) { day = now; notify(); }
+  clearTimeout(midnight);
+  const d = new Date(), next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 1);   // local midnight, DST-safe
+  midnight = setTimeout(checkDay, Math.min(next.getTime() - d.getTime(), 2 ** 31 - 1));
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDay(); });
+window.addEventListener('focus', checkDay);
+window.addEventListener('pageshow', checkDay);
+checkDay();
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
@@ -138,6 +248,8 @@ export function importBackup(raw: string, mode: 'merge' | 'replace'): ImportResu
     ? engine.mergeProgress(engine.getState(), b)
     : engine.recountStreak(engine.migrateQuiz(engine.migrateTerm(Object.assign(fresh(), b))));
   if (status.blocked) { setStatus({ blocked: false }); engine.setSaveBlocked(false); warned = false; }
+  if (mode === 'replace') { try { localStorage.setItem(REPLACED, String(Date.now())); } catch { /* the other tabs then merge */ } }
   engine.setState(next);
+  base = (() => { try { return localStorage.getItem(STORAGE_KEY); } catch { return base; } })();   // this replace is not a conflict with itself
   return save() ? (mode === 'merge' ? 'merged' : 'replaced') : 'unsaved';
 }

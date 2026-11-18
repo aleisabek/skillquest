@@ -121,7 +121,14 @@ export function useGuide() {
   const finish = () => {
     leave(pages.length);
     if (nextUp) setVisit(open(nextUp.id));
-    else showToast(area === 'all' ? 'Every open lesson has been read.' : `Every open lesson in ${area} has been read.`);
+    else {
+      /* R-14: the message claims only the scope it checked. A search narrows the list, so "every lesson" is said only
+         when the unfiltered list (the area, or everything) has no unread open lesson either. */
+      const inArea = lessons.filter(l => area === 'all' || l.area === area);
+      const areaDone = !inArea.some(l => !readOn(l.id) && isOpen(l));
+      showToast(query.trim() && !areaDone ? 'Lesson complete. No unread lessons match this search; clear the search to see the rest.'
+        : area === 'all' ? 'Lesson complete. Every open lesson has been read.' : `Lesson complete. Every open lesson in ${area} has been read.`);
+    }
   };
 
   /* NEXT, in one order everywhere: show what is hidden, then the next page of a long section, then the next step of a

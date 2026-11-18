@@ -3,6 +3,7 @@
    award XP: it measures activity, not what you retain. A promotion is the engine's one toast ("Rank up"), unchanged.
    Wide strip: XP, then the rank inline. Narrow strip (the XP slot is dropped there): a small ★ button. Either way, a
    click opens a short detail popover with the next threshold and where retention and lab evidence are. */
+import { PopClose } from './PopClose';
 import { engine } from '../engine/engine';
 import type { Stat } from './AppShell';
 
@@ -18,7 +19,8 @@ export function PracticeRank({ stat }: { stat: Stat }) {
         <span className="sq-rankinline" aria-hidden="true"><span className="sq-label">Practice rank</span><b>{name}</b></span>
       </button>
       <button type="button" className="sq-btn sq-rankbtn" data-kind="quiet" popoverTarget="sq-rank" aria-label={`Practice rank: ${name}. Details`} title="Practice rank">★</button>
-      <div id="sq-rank" popover="auto" className="sq-popover sq-panel sq-rankpop" aria-label="Practice rank">
+      <div id="sq-rank" popover="auto" className="sq-popover sq-panel sq-rankpop sq-haspopclose" aria-label="Practice rank">
+        <PopClose target="sq-rank" label="Practice rank" />
         <span className="sq-label">Practice rank</span>
         <p className="m-0"><b>{name}</b> · <span className="sq-tnum">{xp}</span> XP earned</p>
         <p className="sq-dsmall m-0 sq-tnum">{next ? `${next[0] - xp} XP to ${next[1]} (at ${next[0]} XP).` : 'This is the top rank.'}</p>

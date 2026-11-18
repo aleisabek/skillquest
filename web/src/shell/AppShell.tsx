@@ -7,6 +7,15 @@ import type { KeyContext } from '../ref/reference';
 
 /** a number as two digits (01, 02, ...): step and task counters across the screens */
 export const pad = (n: number) => String(n).padStart(2, '0');
+/** R-11. A card's breadcrumb. A crumb after the first is dropped WHOLE (with its ›) when the header has no room for
+    it, never cut to a partial word: the crumbs wrap, and only the first line is shown (styles/shell.css). */
+export function Crumbs({ items }: { items: ReactNode[] }) {
+  return (
+    <span className="sq-crumbs sq-label">
+      {items.map((x, i) => i === 0 ? <span key={i}>{x}</span> : <span key={i} className="sq-crumb-more"><i aria-hidden="true">›</i><span>{x}</span></span>)}
+    </span>
+  );
+}
 
 /* ---------- icons: one 24px stroke set, colored by the text color ---------- */
 export const Icon = ({ d, ...p }: { d: string } & SVGProps<SVGSVGElement>) => (
@@ -25,7 +34,8 @@ export type ScreenId = (typeof SCREENS)[number]['id'];
 /** The sky behind the glass looks. Pure CSS; the matte family hides it with --sq-sky-display. */
 const Sky = () => <><div className="sq-sky" aria-hidden="true"><i className="sq-orbs" /><i className="sq-planet" /><i className="sq-ring" /></div><div className="sq-motif" aria-hidden="true"><i className="sq-motif-a" /><i className="sq-motif-b" /></div></>;
 
-export interface Stat { label: string; value: string; tone?: 'ok' | 'bad'; priority?: 1 | 2 }
+/** `short`: a glyph shown instead of the label on a narrow strip (R-11), so the track picker keeps its room; the full label stays for screen readers */
+export interface Stat { label: string; value: string; tone?: 'ok' | 'bad'; priority?: 1 | 2; short?: string }
 
 interface ShellProps {
   screen: ScreenId;
@@ -81,14 +91,34 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
   }, [navOpen, onNavOpen]);
   /* A drawer closes once you choose a screen; a widened rail stays as you set it. The scrim is only displayed while
      the nav is a drawer, so this asks the CSS instead of repeating its breakpoint here. */
+  const isDrawer = () => !!scrim.current && getComputedStyle(scrim.current).display !== 'none';
+  const shell = useRef<HTMLDivElement>(null), menuBtn = useRef<HTMLButtonElement>(null), main = useRef<HTMLElement>(null);
+  const closeTo = useRef<'menu' | 'stage'>('menu');
   const choose = (id: ScreenId) => {
     onScreen(id);
-    if (scrim.current && getComputedStyle(scrim.current).display !== 'none') onNavOpen(false);
+    if (isDrawer()) { closeTo.current = 'stage'; onNavOpen(false); }
   };
+  /* R-09. THE PHONE DRAWER IS MODAL. While it is open over the scrim, everything behind it is inert (out of Tab order
+     and unclickable), and focus starts on the current screen's item. Closing returns focus: to the Menu button after
+     Esc or the scrim, to the new screen's stage after choosing one. The desktop rail is never modal. */
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (navOpen && isDrawer()) {
+      wasOpen.current = true; closeTo.current = 'menu';
+      const behind = [...(shell.current?.children ?? [])].filter((el): el is HTMLElement => el instanceof HTMLElement && !el.matches('.sq-nav, .sq-scrim'));
+      behind.forEach(el => { el.inert = true; });
+      (navlist.current?.querySelector<HTMLElement>('[aria-current="page"]') ?? navlist.current?.querySelector<HTMLElement>('button'))?.focus();
+      return () => { behind.forEach(el => { el.inert = false; }); };
+    }
+    if (!navOpen && wasOpen.current) {
+      wasOpen.current = false;
+      (closeTo.current === 'stage' ? main.current : menuBtn.current)?.focus({ preventScroll: true });
+    }
+  }, [navOpen]);   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <Sky />
-      <div className="sq-shell" data-evidence={evidence} data-reserve={reserve || undefined} data-nav={navOpen ? 'open' : 'closed'}>
+      <div ref={shell} className="sq-shell" data-evidence={evidence} data-reserve={reserve || undefined} data-nav={navOpen ? 'open' : 'closed'}>
         <nav id="sq-nav" className="sq-nav sq-panel" aria-label="Main">
           <span className="sq-wordmark">SKILLQUEST</span>
           <span className="sq-monogram" aria-hidden="true">SQ</span>
@@ -105,17 +135,17 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
         </nav>
 
         <div className="sq-telemetry sq-panel">
-          <button className="sq-btn sq-menubtn" data-kind="quiet" aria-expanded={navOpen} aria-controls="sq-nav" aria-label="Menu" onClick={() => onNavOpen(!navOpen)}>☰</button>
+          <button ref={menuBtn} className="sq-btn sq-menubtn" data-kind="quiet" aria-expanded={navOpen} aria-controls="sq-nav" aria-label="Menu" onClick={() => onNavOpen(!navOpen)}>☰</button>
           {stats.map(s => s.label === 'XP' ? <PracticeRank key="xp" stat={s} /> : (
             <span key={s.label} className="sq-stat" data-tone={s.tone} data-priority={s.priority ?? 1}>
-              <span className="sq-label">{s.label}</span><b>{s.value}</b>
+              <span className="sq-label">{s.short ? <><span className="sq-statlong">{s.label}</span><span className="sq-statshort" aria-hidden="true">{s.short}</span></> : s.label}</span><b>{s.value}</b>
             </span>
           ))}
           <span className="sq-telemetry-end">{telemetryEnd}</span>
         </div>
 
         {/* data-fit-bounds: the box the fit ladder measures against (study/fit.ts). Its size comes from the grid. */}
-        <main className="sq-stage" data-fit-bounds>{stage}</main>
+        <main ref={main} className="sq-stage" data-fit-bounds tabIndex={-1}>{stage}</main>
         {evidencePanel}
         {dock}
         <button ref={scrim} className="sq-scrim" aria-label="Close menu" onClick={() => onNavOpen(false)} />

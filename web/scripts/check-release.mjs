@@ -559,7 +559,7 @@ async function main() {
       else ok('glide: Job prep Goals/Practice, the Hands-on tabs and the Review filter each move one shared pill, animated, to rest under the new choice');
     }
 
-    // V4 WAVE 3. PRACTICE RANK in the XP slot: the engine's rank from earned XP (640 → Tier 1 Tech, next Junior Analyst at 800)
+    // V4 WAVE 3. PRACTICE RANK in the XP slot: the engine's rank from earned XP (seeded 640 → Tier 1 Tech, next Junior Analyst at 800; the distance is checked from the XP saved at that moment)
     {
       const wide = await A.evaluate(async () => {
         await window.sqT.nav('Guide');
@@ -568,7 +568,8 @@ async function main() {
         const slot = getComputedStyle(st.querySelector(':scope > b')); st.click(); await window.sqT.frame();
         const pop = document.querySelector('#sq-rank'), open = pop.matches(':popover-open'), text = pop.textContent; pop.hidePopover(); await window.sqT.frame();
         const closedShown = pop.getClientRects().length > 0;   // a closed detail must not be drawn (a bare display rule once showed it)
-        return { stat: st.textContent, inline, btn, open, text, closedShown, tnum: slot.fontVariantNumeric, minW: slot.minWidth };
+        const xp = JSON.parse(localStorage.getItem('skillquest-web-v1') || '{}').xp;   // the XP saved NOW: earlier steps may have earned some
+        return { xp, stat: st.textContent, inline, btn, open, text, closedShown, tnum: slot.fontVariantNumeric, minW: slot.minWidth };
       });
       await A.size(390, 844);
       const narrow = await A.evaluate(async () => {
@@ -579,9 +580,11 @@ async function main() {
       });
       await A.size(1366, 768);
       if (wide.none) fail('Practice rank: no XP slot on Guide');
+      // the expected rank and distance come from the saved XP and the engine's table (Tier 1 Tech 400, Junior Analyst 800)
+      else if (!(wide.xp >= 400 && wide.xp < 800)) fail(`Practice rank: the walk left ${wide.xp} XP, outside the Tier 1 Tech band this check covers`);
       else if (!/Practice rank/.test(wide.stat) || !/Tier 1 Tech/.test(wide.stat) || wide.inline === 'none' || wide.btn) fail(`Practice rank (wide): ${JSON.stringify(wide)}`);
       else if (wide.closedShown) fail('Practice rank: the closed detail is still drawn on the page');
-      else if (!wide.open || !/160 XP to Junior Analyst \(at 800 XP\)/.test(wide.text) || !/measures activity/.test(wide.text)) fail(`Practice rank detail: ${wide.text}`);
+      else if (!wide.open || !wide.text.includes(`${800 - wide.xp} XP to Junior Analyst (at 800 XP)`) || !wide.text.includes(`${wide.xp} XP earned`) || !/measures activity/.test(wide.text)) fail(`Practice rank detail: ${wide.text}`);
       else if (!/tabular-nums/.test(wide.tnum) || wide.minW === '0px') fail(`the XP slot is not a stable slot (${wide.tnum}, ${wide.minW})`);
       else ok(`Practice rank in the XP slot: "${wide.stat}"; the detail gives the next threshold from the engine's own table; XP is a tabular slot (${wide.minW})`);
       if (!narrow.shown || !narrow.open || !narrow.fits || narrow.over > 0) fail(`Practice rank on a phone: ${JSON.stringify(narrow)}`);

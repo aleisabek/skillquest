@@ -919,6 +919,25 @@ From `SKILLQUEST_PREVIEW_REVIEW.md`; decisions R-1 to R-8 in `AUTONOMOUS_DECISIO
   next. `check:release` adds held Enter, the dial, Practice rank, the Keys tab, the wrong-pick cue and the closed book.
   `check:layout` seeds each size before the page's own code runs.
 
+## 13g. V4 release review fixes (2026-11-18)
+
+- **Progress across tabs:** a save first merges any newer save from another tab (engine `mergeProgress`). A storage
+  event from another tab is merged in the same way. A REPLACE import is adopted by other tabs as it is
+  (`skillquest-web-v1.replaced-at`).
+- **Startup:** a stored save is shape-checked before any view sees it. A damaged one is kept as
+  `skillquest-web-v1.damaged-<time>` and rebuilt through `sanitizeBackup`. A render error shows a recovery page:
+  export as stored, import a backup, reload.
+- **Due flashcards:** Review shows the due cards from every track, with **Review due cards** (a Study session of
+  those cards).
+- **Phone menu:** the drawer is modal (the rest is `inert`). Focus goes to the current item, back to Menu on Esc,
+  and to the new stage after a choice.
+- **Local day:** re-checked on show, focus and local midnight; a new day re-draws every view.
+- **Labels:** breadcrumbs drop a crumb whole, never mid-word. Narrow strips show ✓/✕ for Study's counts. Review's
+  filters wrap two by two. Hands-on hides the Hint count on a narrow dock.
+- **Keys:** a held G toggles the exam grid once, and focus moves into it and back. The Field Kit tabs use the ARIA
+  tabs keyboard pattern. OS reduced motion is followed live.
+- **Checks:** `npm run check:review` walks each fix.
+
 ## 14. Motion system
 
 The whole of it is three places: **tokens** in `styles/tokens.css`, **keyframes and classes** in

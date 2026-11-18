@@ -888,7 +888,7 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-tile i { width: .8rem; height: .8rem; border-radius: 50%; display: inline-block; }
 .sq-seg { display: inline-flex; border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); overflow: hidden; background: var(--sq-well); box-shadow: inset 0 1px 2px var(--sq-lo); }
 .sq-seg button { padding: .35rem .7rem; background: none; border: 0; color: var(--sq-text-muted); font-size: .8rem; }
-.sq-seg button[aria-pressed="true"] { background: var(--sq-accent-soft); color: var(--sq-text); box-shadow: inset 0 -2px 0 var(--sq-accent); }
+.sq-seg button:is([aria-pressed="true"], [role="tab"][aria-selected="true"]) { background: var(--sq-accent-soft); color: var(--sq-text); box-shadow: inset 0 -2px 0 var(--sq-accent); }
 
 /* ---------- drills (drill/Drill.tsx): questions, consoles, tickets, interview reps, exams, PBQs ---------- */
 /* a ticket choice or a self-rating that is partly right: the warn ink, a half-filled mark */
@@ -1225,3 +1225,52 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 @container sq-card (max-width: 27rem) { .sq-connector { display: none; } }
 /* the Keys tab: the active screen's group comes first (FieldKit.tsx) and its label carries the accent */
 .sq-kit-group[data-here] > .sq-label { color: var(--sq-accent); }
+
+/* R-15: the recovery page shown if the app cannot be drawn (shell/Recovery.tsx) */
+.sq-recovery { max-width: 40rem; margin: 10vh auto; padding: 1.5rem; display: grid; gap: .9rem; color: var(--sq-text); background: var(--sq-panel); border-radius: var(--sq-radius-l); box-shadow: var(--sq-elev-3); }
+.sq-recovery h1 { margin: 0; font-size: 1.3rem; }
+.sq-recovery p { margin: 0; }
+.sq-recovery-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.sq-recovery pre { white-space: pre-wrap; font: .8rem/1.4 var(--sq-font-mono); color: var(--sq-text-muted); }
+/* R-08: the due-flashcards note at the top of Review's list */
+.sq-rv-cards { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.sq-rv-cards > span { flex: 1 1 14rem; min-width: 0; }
+.sq-stage:focus { outline: none; }   /* R-09: focus lands on the stage after a drawer choice; the stage itself needs no ring */
+/* R-11: on a narrow card the next activity's name sits beside the dial with its label above it (not beside it), so a
+   phone at Large text reads "Start lesson: <name>"; the steps take the full width below, two to a row, which also
+   keeps the tile no taller than before */
+@container sq-card (max-width: 30rem) {
+  .sq-dloop > .sq-dial { grid-row: 1; }
+  .sq-dloop > .sq-dnext { grid-column: 2; grid-row: 1; flex-direction: column; gap: .15em; }
+  .sq-dloop > :is(.sq-dsteps, .sq-dchips) { grid-column: 1 / -1; }
+  .sq-dloop > .sq-dsteps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* R-11. PHONE LABELS that passed the bounds checks but could not be read whole */
+/* a crumb after the first wraps to a second line that is never shown, so it is dropped whole instead of cut mid-word */
+.sq-crumbs { flex-wrap: wrap; align-content: flex-start; height: 1lh; row-gap: 1lh; }
+.sq-crumbs > .sq-crumb-more { display: inline-flex; align-items: center; gap: .5em; flex: none; white-space: nowrap; }
+.sq-crumbs > .sq-crumb-more > i { font-style: normal; color: var(--sq-border-strong); }
+.sq-crumbs > :last-child { flex: none; overflow: visible; text-overflow: clip; }
+.sq-crumbs > .sq-crumb-more > span { color: var(--sq-text-muted); }
+/* Hands-on: "Hint" stays one word; on a tight dock its count is left to the lab's own Hints line */
+.sq-hintbtn { white-space: nowrap; }
+@container sq-dock (max-width: 26rem) { .sq-hintbtn .sq-hintn { display: none; } }
+/* Review: the four filters wrap as two rows of two before a count is cut */
+@container sq-card (max-width: 24rem) {
+  .sq-rv-filter { display: grid; grid-template-columns: 1fr 1fr; }
+}
+/* Job prep: a role's name may take two lines in the goals list */
+.sq-row[data-goal] .sq-rowtext > b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+/* R-11: a narrow strip shows a stat's glyph (✓ 3) instead of its word, which stays readable to screen readers */
+.sq-statshort { display: none; }
+@container sq-telemetry (max-width: 26rem) {
+  .sq-stat .sq-statshort { display: inline; }
+  .sq-stat .sq-statlong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* every pop-up panel has a visible ✕ (shell/PopClose.tsx): top right, never relying on Esc or a click outside */
+.sq-btn.sq-popclose { flex: none; min-width: 2.25rem; min-height: 2.25rem; padding: 0; justify-content: center; font-size: 1rem; }
+.sq-haspopclose { position: fixed; }
+.sq-haspopclose > .sq-popclose { position: absolute; top: .5rem; right: .5rem; z-index: 1; }
+.sq-haspopclose > :nth-child(2) { padding-right: 2.5rem; }
+.sq-kit-searchrow { display: flex; align-items: center; gap: .5rem; }
+.sq-kit-searchrow > input { flex: 1 1 auto; min-width: 0; }

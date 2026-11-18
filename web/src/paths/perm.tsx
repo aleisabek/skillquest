@@ -27,6 +27,12 @@ export function permReview(): { due: string | null; scheduled: number; total: nu
   return { due: dues[0] ?? null, scheduled: dues.length, total: mine.length };
 }
 
+/** true when the Terminal skill has a right answer on record (evidence that it was practiced in the browser) */
+export function termPracticed(): boolean {
+  const m = (engine.getState().mastery as Record<string, { right?: number }> | undefined)?.[termSkillId() ?? ''];
+  return !!m && (m.right ?? 0) > 0;
+}
+
 /** the bridge is offered once the skill has been practiced: the lab passed, or a right answer on the Terminal skill */
 export function bridgeReady(labPassed: boolean): boolean {
   if (labPassed) return true;
@@ -73,14 +79,17 @@ export function PermLabStep({ passed, onStudy }: { passed: string | undefined; o
       <span className="sq-label">{PERM.title} path · step 3 of 3{passed ? ' · done' : ''}</span>
       {passed ? (
         <>
-          <span>You practiced <b>{PERM.skill}</b> on a real Ubuntu system: least-privilege permissions on a script and a secrets file.</span>
+          <span><b>Code accepted.</b> The completion code matched this lab, which sets least-privilege permissions on a script and a secrets file in Ubuntu. The app sees the code, not the Ubuntu session itself.</span>
           {rv.due
             ? <span>Review: your next card review for this skill is on <b>{fmt(rv.due)}</b> ({rv.scheduled} of {rv.total} cards scheduled).</span>
             : <span>Review: none of this skill’s {rv.total} cards is in your review schedule yet. Study them once to schedule a review.</span>}
           {!rv.due && onStudy && <button type="button" className="sq-linkbtn" onClick={onStudy}>Next: study the Linux cards ›</button>}
         </>
       ) : (
-        <span>You practiced <b>{PERM.skill}</b> in the browser. Next: run this lab in Ubuntu and enter its completion code below.</span>
+        /* R-03: "You practiced" only with evidence on record (a right answer on the skill's Terminal tasks) */
+        termPracticed()
+          ? <span>You practiced <b>{PERM.skill}</b> in the browser terminal. Next: run this lab in Ubuntu and enter its completion code below.</span>
+          : <span>This lab practices least-privilege file permissions. Run it in Ubuntu and enter its completion code below.</span>
       )}
       {bridgeReady(!!passed) && <SecBridge />}
     </div>

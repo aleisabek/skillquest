@@ -21,6 +21,7 @@ import { useToday } from './today/loop';
 import { AppShell, SCREENS, type ScreenId, type Stat } from './shell/AppShell';
 import { ToastHost } from './shell/Toast';
 import { useProgress } from './state/store';
+import { buildDueQueue } from './state/record';
 import { Dock } from './study/Dock';
 import { Evidence } from './study/Evidence';
 import { evidenceMode, type EvidenceMode } from './study/evidenceMode';
@@ -103,6 +104,8 @@ export default function App() {
   /* V3: a session started from another screen (a prerequisite pill on Job prep, Review's Drill, Today's weakest
      track) remembers where it came from, and the finished session's dock offers the way back */
   const [studyFrom, setStudyFrom] = useState<ScreenId | null>(null);
+  /* R-08: the due flashcards from every track, in Study (the track picker stays where it was; each card names its track) */
+  const studyDue = () => { session.restartWith(buildDueQueue()); setPin(null); setStudyFrom(screen === 'study' ? null : screen); setScreen('study'); };
   const studyTrack = (id: string) => { changeTrack(tracks.some(t => t.id === id) ? id : trackId); setStudyFrom(screen === 'study' ? null : screen); setScreen('study'); };
   const actions: TodayActions = {
     onLesson: id => { guide.select(id); setScreen('guide'); }, onReview: () => setScreen('review'), onStudy: studyTrack, onLab: openLab,
@@ -190,8 +193,8 @@ export default function App() {
      loop, the streak and the exam countdown arrive with the Today screen. */
   const stats: Stat[] = drill ? [...drillStats(drill), { label: 'XP', value: String(S.xp), priority: 2 }] : studying ? [
     { label: 'Queue', value: `${Math.min(s.i + 1, s.items.length)}/${s.items.length}`, priority: 2 },   // also in the frame's header, so a phone drops it
-    { label: 'Right', value: String(session.right + session.assisted), tone: 'ok' },
-    { label: 'Missed', value: String(session.wrong), tone: 'bad' },
+    { label: 'Right', value: String(session.right + session.assisted), tone: 'ok', short: '✓' },
+    { label: 'Missed', value: String(session.wrong), tone: 'bad', short: '✕' },
     { label: 'Due', value: String(engine.dueReviewCount()), priority: 2 },
     { label: 'XP', value: String(S.xp), priority: 2 },
   ] : consoleKind ? consoleStats(consoleKind, S.xp) : onLabs ? [
@@ -242,7 +245,7 @@ export default function App() {
         : onLabs ? <HandsOnStage bench={bench} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} onPractice={() => setHandsTab('term')} onStudy={() => studyTrack('linux')} />
         : onGuide ? <GuideStage guide={guide} onLab={openLab} onPractice={id => drills.start.skill(id, 'guide')}
           onPath={id => { if (drills.start.path(id) && PATHS[id].lab) { setHandsTab('term'); setScreen('handson'); } }} /> : onToday ? <TodayStage today={today} actions={actions} />
-          : onReview ? <ReviewStage review={review} onStudy={() => studyTrack(trackId)} />
+          : onReview ? <ReviewStage review={review} onStudy={() => studyTrack(trackId)} onDueCards={studyDue} />
           : <JobPrepStage jobprep={jobs} onStudy={studyTrack} list={jobList} onList={setJobList} practice={<PracticeList drills={drills} />} />}
       evidencePanel={studying ? <Evidence session={session} shown={evidenceShown} onOpen={toggleEvidence} opener={evOpener} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}
       dock={drill ? <DrillDock drills={drills} actions={{ onStudy: studyTrack, onLab: openLab, onPbq: () => setScreen('jobprep'), onReview: () => setScreen('review') }} />

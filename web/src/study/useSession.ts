@@ -91,6 +91,8 @@ export function useSession(trackId: string) {
     send(a);
   }, []);
   const restart = useCallback((id: string) => dispatch({ type: 'reset', items: buildQueue(id) }), [dispatch]);
+  /** a session of given items (R-08: the due cards from every track) */
+  const restartWith = useCallback((items: StudyItem[]) => dispatch({ type: 'reset', items }), [dispatch]);
   const derived = useMemo(() => {
     const count = (r: Result) => state.results.filter(x => x === r).length;
     // run = unaided right answers in a row, counted back from the latest result (a hint or a miss ends it)
@@ -100,6 +102,6 @@ export function useSession(trackId: string) {
   }, [state]);
   /** what was written to the saved progress at queue position `i`: 'recorded', 'practice' (nothing changed), or undefined (not yet) */
   const outcome = (i: number): Outcome | undefined => saved.current[i];
-  return { state, dispatch, restart, outcome, ...derived };
+  return { state, dispatch, restart, restartWith, outcome, ...derived };
 }
 export type Session = ReturnType<typeof useSession>;

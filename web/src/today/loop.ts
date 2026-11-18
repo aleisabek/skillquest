@@ -79,7 +79,7 @@ export function useToday(active: boolean) {
   useEffect(() => {
     if (!active) return;
     if (engine.getState().days[engine.dayStr()]) engine.afterStep(); else engine.checkReviews();
-  }, [active]);
+  }, [active, today]);   // R-10: and again when the local day changes with Today open
   useEffect(() => { if (active && !planned) engine.dailyPlan(); }, [active, planned]);
 
   const st: TodaySteps | null = active && planned ? engine.todaySteps() : null;

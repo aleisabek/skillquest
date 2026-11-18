@@ -7,15 +7,16 @@
    segments next to the badge and the count, and a clipped header is a layout failure. */
 import { useRef } from 'react';
 import { useGlide } from '../motion/hooks';
-import { Icon, pad, SCREENS } from '../shell/AppShell';
+import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
 import { FILTERS, type Counts, type Review, type Row } from './journal';
+import { dueCardCount } from '../state/record';
 
 const ICON = SCREENS.find(s => s.id === 'review')?.d ?? '';
 const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
 const SAYS: Record<Row['progress'], string> = { open: 'Open mistake.', due: 'Due now.', done: 'Cleared.' };
 const EMPTY: Record<Review['filter'], string> = {
-  due: 'Nothing is due. A missed question comes back the day after the miss.',
+  due: 'No mistake retries due. A missed question comes back the day after the miss.',
   fading: 'Nothing is fading. A question fades 30 days after your last right answer.',
   open: 'No open mistakes. A wrong answer in Study lands here.',
   cleared: 'Nothing cleared yet. A mistake clears after right answers on two different days.',
@@ -41,12 +42,20 @@ function MasteryBar({ c }: { c: Counts }) {
   );
 }
 
-function List({ r, onStudy }: { r: Review; onStudy: () => void }) {
+function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDueCards: () => void }) {
   const seg = useRef<HTMLDivElement>(null);
   const glide = useGlide(seg, '[aria-pressed="true"]', r.filter);
+  const cardsDue = dueCardCount();   // re-read on every render: the store re-renders this screen on each save
   return (
     <div className="sq-wb-list">
       <MasteryBar c={r.total} />
+      {/* R-08: due FLASHCARDS are not in the journal, so they get their own count and their own way in */}
+      {cardsDue > 0 && (
+        <div className="sq-note sq-rv-cards" data-cards-due={cardsDue}>
+          <span><b className="sq-tnum">{cardsDue}</b> flashcard{cardsDue === 1 ? '' : 's'} due, from every track. Mistake retries and fading questions are listed below.</span>
+          <button type="button" className="sq-btn" data-kind="quiet" data-due-cards onClick={onDueCards}>Review due cards →</button>
+        </div>
+      )}
       <div ref={seg} className="sq-seg sq-rv-filter" role="group" aria-label="Show">
         <span ref={glide} className="sq-navpill sq-m-glide" aria-hidden="true" />
         {FILTERS.map(f => (
@@ -142,7 +151,7 @@ function RetryCard({ r }: { r: Review }) {
   );
 }
 
-export function ReviewStage({ review: r, onStudy }: { review: Review; onStudy: () => void }) {
+export function ReviewStage({ review: r, onStudy, onDueCards }: { review: Review; onStudy: () => void; onDueCards: () => void }) {
   const { row } = r;
   return (
     <section className="sq-frame sq-panel" data-size="wide" data-view={r.view === 'item' ? 'lab' : 'list'} data-enter="rise" aria-label="Review">
@@ -151,13 +160,13 @@ export function ReviewStage({ review: r, onStudy }: { review: Review; onStudy: (
           <Icon d={ICON} /><span>Review</span>
         </span>
         <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => { r.cancel(); r.setView('list'); }}>‹ List</button>
-        <span className="sq-crumbs sq-label"><span>Review</span><i aria-hidden="true">›</i><span>Mistake journal</span></span>
+        <Crumbs items={['Review', 'Mistake journal']} />
         <span className="sq-pill" data-tone={r.counts.due + r.counts.fading ? 'warn' : 'ok'}>
           {r.counts.due + r.counts.fading ? '◐' : '✓'}<span className="sq-pillword">due</span><b>{r.counts.due + r.counts.fading}</b>
         </span>
       </header>
       <div className="sq-wb">
-        <List r={r} onStudy={onStudy} />
+        <List r={r} onStudy={onStudy} onDueCards={onDueCards} />
         <div className="sq-wb-lab sq-rv-item" aria-live="polite">
           {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
             : r.rows.length ? <p className="sq-dsmall">Choose an item in the list to see it or retry it.</p> : null}

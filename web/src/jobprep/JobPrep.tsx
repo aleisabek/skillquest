@@ -6,7 +6,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useGlide } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
-import { Icon, pad, SCREENS } from '../shell/AppShell';
+import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
 import { setExamDate } from '../state/record';
 import type { Goal, GoalItem, JobPrep } from './goals';
 import { focusDomain } from './lever';
@@ -163,7 +163,7 @@ export function JobPrepStage({ jobprep: j, onStudy, list, onList, practice }: { 
           <Icon d={ICON} /><span>Goals</span>
         </span>
         <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => j.setView('list')}>‹ All goals</button>
-        <span className="sq-crumbs sq-label"><span>Job prep</span><i aria-hidden="true">›</i><span>Paths and certification</span></span>
+        <Crumbs items={['Job prep', 'Paths and certification']} />
         <span className="sq-pill" data-priority="2" title="Security+ exam countdown">SY0-801 <b>{j.examDays === null ? 'no date' : j.examDays >= 0 ? `T-${j.examDays}d` : 'passed'}</b></span>
         <JobTabs list={list} onList={onList} />
       </header>

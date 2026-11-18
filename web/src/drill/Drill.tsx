@@ -8,7 +8,7 @@ import { fromContent, plain } from '../data/model';
 import { DB, IV, PBQ_STATION, SCEN, type Cell } from '../engine/engine';
 import { trailingRight, useEnter, useMilestones, type Enter } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
-import { Icon, pad, SCREENS } from '../shell/AppShell';
+import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
 import { hasArtifact, Rich } from '../study/StudyStage';
 import { useFit } from '../study/fit';
 import { useTheme } from '../theme/ThemeProvider';
@@ -539,7 +539,7 @@ export function DrillStage({ drills: d }: { drills: Drills }) {
       <header className="sq-framehead">
         <Mode id={c.mode} says={c.says} />
         {c.view && <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={d.exam.review}>‹ Results</button>}
-        <span className="sq-crumbs sq-label">{c.crumbs.map((x, i) => <span key={i} style={{ display: 'contents' }}>{i > 0 && <i aria-hidden="true">›</i>}<span>{x}</span></span>)}</span>
+        <Crumbs items={c.crumbs} />
         {c.pills}
       </header>
       {c.fit
@@ -630,13 +630,17 @@ export function DrillDock({ drills: d, actions }: { drills: Drills; actions: Dri
   const combo = r.kind === 'exam' ? 0 : trailingRight(s.segs);
   const hot = useMilestones('drill-combo', { combo: combo >= 3 ? combo : 0 }).has('combo');
   useEffect(() => { if (!jump) setGrid(false); }, [jump]);
+  /* R-12: the grid opens with focus on the current question, so Tab, Enter and Esc work in it at once */
+  const countBtn = useRef<HTMLButtonElement>(null), gridRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (grid) gridRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.focus(); }, [grid]);
   /* G toggles the grid, Esc closes it before it ever reaches ✕ End (App.tsx leaves both keys to this dock while it is open) */
   useEffect(() => {
     if (!jump) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable]')) return;
-      if (e.key.toLowerCase() === 'g') { e.preventDefault(); setGrid(g => !g); }
-      else if (e.key === 'Escape' && grid) { e.preventDefault(); e.stopImmediatePropagation(); setGrid(false); }
+      /* R-12: a held G toggles once (repeats are ignored); closing from the keyboard returns focus to the count button */
+      if (e.key.toLowerCase() === 'g') { e.preventDefault(); if (!e.repeat) { if (grid) countBtn.current?.focus(); setGrid(g => !g); } }
+      else if (e.key === 'Escape' && grid) { e.preventDefault(); e.stopImmediatePropagation(); setGrid(false); countBtn.current?.focus(); }
     };
     /* a tap or click anywhere outside the grid (and its count button) closes it */
     const onDown = (e: PointerEvent) => { if (grid && !(e.target as HTMLElement | null)?.closest('.sq-jumpgrid, .sq-countbtn')) setGrid(false); };
@@ -651,7 +655,7 @@ export function DrillDock({ drills: d, actions }: { drills: Drills; actions: Dri
   return (
     <footer className="sq-dock sq-panel">
       {grid && exam && jump && (
-        <div className="sq-jumpgrid sq-m-rise" role="dialog" aria-label="Jump to a question">
+        <div ref={gridRef} className="sq-jumpgrid sq-m-rise" role="dialog" aria-label="Jump to a question">
           <div className="sq-jumpgrid-head"><span className="sq-label">Jump to</span>
             <span className="sq-jumpgrid-key"><i data-state="seen" />answered <i data-state="assisted" />flagged <i data-state="todo" />blank <i data-state="now" />here</span></div>
           <div className="sq-jumpgrid-cells">
@@ -659,7 +663,7 @@ export function DrillDock({ drills: d, actions }: { drills: Drills; actions: Dri
               const st = i === exam.i ? 'now' : x.flag ? 'assisted' : x.pick !== null ? 'seen' : 'todo';
               return <button key={i} type="button" data-state={st} aria-current={i === exam.i ? 'true' : undefined}
                 aria-label={`Question ${i + 1}: ${x.flag ? 'flagged' : x.pick !== null ? 'answered' : 'blank'}`}
-                onClick={() => { jump(i); setGrid(false); }}>{x.flag ? '⚑' : ''}{i + 1}</button>;
+                onClick={() => { jump(i); setGrid(false); countBtn.current?.focus(); }}>{x.flag ? '⚑' : ''}{i + 1}</button>;
             })}
           </div>
         </div>
@@ -667,7 +671,7 @@ export function DrillDock({ drills: d, actions }: { drills: Drills; actions: Dri
       <div className="sq-dockrow">
         <div className="sq-progress" role={exam ? "group" : "img"} aria-label={`${Math.min(s.at, s.segs.length)} of ${s.segs.length} done`}>
           {exam
-            ? <button type="button" className="sq-countbtn" aria-expanded={grid} aria-label={`Question grid, question ${Math.min(s.at + 1, s.segs.length)} of ${s.segs.length}`} onClick={() => setGrid(g => !g)} title="Question grid (G)"><span className="sq-count"><b>{pad(Math.min(s.at + 1, s.segs.length))}</b>/{pad(s.segs.length)}</span><span aria-hidden="true"> ▴</span></button>
+            ? <button ref={countBtn} type="button" className="sq-countbtn" aria-expanded={grid} aria-label={`Question grid, question ${Math.min(s.at + 1, s.segs.length)} of ${s.segs.length}`} onClick={() => setGrid(g => !g)} title="Question grid (G)"><span className="sq-count"><b>{pad(Math.min(s.at + 1, s.segs.length))}</b>/{pad(s.segs.length)}</span><span aria-hidden="true"> ▴</span></button>
             : <span className="sq-count"><b>{pad(Math.min(s.at + (s.at < s.segs.length ? 1 : 0), s.segs.length))}</b>/{pad(s.segs.length)}</span>}
           {/* in an exam each segment is a jump target (mouse; the keyboard has Prev/Next, N for the next flagged, G for the grid) */}
           <div className="sq-segs" data-jump={s.jump ? '' : undefined} data-combo={hot || undefined}>{s.segs.slice(0, s.jump ? 90 : 60).map((st, i) => <i key={i} data-state={st}

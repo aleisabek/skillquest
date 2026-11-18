@@ -140,3 +140,15 @@ export function buildQueue(trackId: string, size = 12): StudyItem[] {
   const fill = ranked.filter(c => cardRank(c) === 2).slice(0, want - first.length);
   return shuffle<StudyItem>([...first, ...fill, ...qs]);
 }
+
+/* ---------- R-08: the due flashcards, from every track ----------
+   Today's due count (engine.dueReviewCount) includes every scheduled card that is due, in any track. Review's list is
+   the mistake journal and the fading questions, so a due card needs its own way in: this queue, rated in Study with
+   the same rating view and the same review credit (recordCard counts a due card's rating once). */
+export const dueCards = (): Flashcard[] => cards.filter(c => cardRank(c) === 0);
+export const dueCardCount = (): number => dueCards().length;
+/** a Study session of due cards only, oldest due first, from every track */
+export function buildDueQueue(size = 20): StudyItem[] {
+  const S = engine.getState();
+  return [...dueCards()].sort((a, b) => (S.cards[a.id]?.due ?? '').localeCompare(S.cards[b.id]?.due ?? '') || byLevel(a, b)).slice(0, size);
+}

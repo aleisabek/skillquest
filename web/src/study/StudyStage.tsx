@@ -4,7 +4,7 @@ import type { DomainTag, Flashcard, Html, StudyItem } from '../data/model';
 import { plain } from '../data/model';
 import { cardFacts, quizFacts } from '../engine/engine';
 import { useEnter, useFlip } from '../motion/hooks';
-import { Icon, pad } from '../shell/AppShell';
+import { Crumbs, Icon, pad } from '../shell/AppShell';
 import { STORAGE_KEY, useProgress } from '../state/store';
 import { useTheme } from '../theme/ThemeProvider';
 import type { EvidenceMode } from './evidenceMode';
@@ -189,10 +189,7 @@ function Head({ session }: { session: Session }) {
     <header className="sq-framehead">
       <span className="sq-mode" data-mode={mode.mode} role="img" aria-label={mode.says} title={mode.says}><Icon d={mode.d} /><span>{mode.label}</span></span>
       <span className="sq-tag" data-tag={item.track.tag}>{item.track.tag}</span>
-      <span className="sq-crumbs sq-label">
-        <span>{item.track.name}</span><i aria-hidden="true">›</i><span>L{item.level}</span>
-        {topic && <><i aria-hidden="true">›</i><span>{topic}</span></>}
-      </span>
+      <Crumbs items={[item.track.name, `L${item.level}`, ...(topic ? [topic] : [])]} />
       <span className="sq-pill" data-priority="3" data-tone={session.run >= 2 ? 'ok' : undefined} title="Right answers in a row in this session, without a hint. A count for this session only.">
         ▲ run <b>{session.run}</b>
       </span>

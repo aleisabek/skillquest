@@ -14,7 +14,8 @@
     "check:private": "node scripts/check-private.mjs",
     "check:paths": "node scripts/check-paths.mjs",
     "icons": "node scripts/make-icons.mjs",
-    "publish:local": "node scripts/publish-local.mjs"
+    "publish:local": "node scripts/publish-local.mjs",
+    "check:review": "node scripts/check-review.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

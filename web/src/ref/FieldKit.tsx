@@ -2,6 +2,7 @@
    of it. A native popover like the Look picker (Esc and a click outside close it, focus goes back to the button).
    Opened by its nav button or "?". CLOSED BOOK during a running practice exam: the button is disabled and "?" does
    nothing, because the real exam has no reference sheet. Content: ref/reference.ts. */
+import { PopClose } from '../shell/PopClose';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { COMMANDS, KEYS, matches, PORTS, RISKS, TACTICS, type KeyContext } from './reference';
@@ -62,6 +63,18 @@ export function FieldKit({ closed, here }: { closed: boolean; here?: KeyContext 
   const data = { ports, cmds, tactics, risks, keys };
   const count: Record<Tab, number> = { ports: ports.length, cmds: cmds.reduce((n, g) => n + g.items.length, 0), attack: tactics.length + risks.length, keys: keys.reduce((n, k) => n + k.keys.length, 0) };
 
+  /* R-13: the section tabs follow the ARIA tabs pattern: one Tab stop (the selected tab), Left/Right (and Home/End)
+     move the selection and the focus together */
+  const onTabKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    const ids = TABS.map(t => t[0]), i = ids.indexOf(tab);
+    const to = e.key === 'ArrowRight' ? (i + 1) % ids.length : e.key === 'ArrowLeft' ? (i - 1 + ids.length) % ids.length
+      : e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    const next = ids[to] as Tab;
+    setTab(next);
+    requestAnimationFrame(() => document.getElementById(`sq-kit-tab-${next}`)?.focus());
+  };
   return (
     <>
       <button ref={btn} className="sq-btn sq-kitbtn" data-kind="quiet" popoverTarget="sq-kit" disabled={closed} aria-label="Field Kit"
@@ -72,16 +85,20 @@ export function FieldKit({ closed, here }: { closed: boolean; here?: KeyContext 
           inside it would inherit (opened by "?", it would be there but invisible and unfocusable) */}
       {createPortal(<div ref={pop} id="sq-kit" popover="auto" className="sq-popover sq-panel sq-kit" aria-label="Field kit">
         <div className="sq-kit-head">
+          <div className="sq-kit-searchrow">
           <input ref={input} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search: 445, ssh, ldap, lateral…" aria-label="Search the field kit" spellCheck={false} />
+          <PopClose target="sq-kit" label="the Field Kit" />
+          </div>
           <div className="sq-seg sq-kit-tabs" role="tablist" aria-label="Section">
             {TABS.map(([id, name]) => (
-              <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+              <button key={id} id={`sq-kit-tab-${id}`} role="tab" aria-selected={tab === id} aria-controls="sq-kit-panel" tabIndex={tab === id ? 0 : -1}
+                onClick={() => setTab(id)} onKeyDown={onTabKey}>
                 {name}{q && <b className="sq-kit-n"> {count[id]}</b>}
               </button>
             ))}
           </div>
         </div>
-        <div className="sq-kit-body" role="tabpanel">
+        <div className="sq-kit-body" id="sq-kit-panel" role="tabpanel" aria-labelledby={`sq-kit-tab-${tab}`}>
           <KitSection tab={tab} data={data} here={here} />
           {count[tab] === 0 && <p className="sq-dsmall">Nothing here matches “{q}”.{(Object.keys(count) as Tab[]).filter(t => count[t]).map(t => <> <button key={t} className="sq-linkbtn" onClick={() => setTab(t)}>{TABS.find(x => x[0] === t)![1]} has {count[t]}</button></>)}</p>}
         </div>

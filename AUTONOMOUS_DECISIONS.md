@@ -539,3 +539,49 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
 - **Final checks (Wave 3 build):**
   - Passed: `npm test` at the root, `tsc`, `check:private`, `check-paths` at 1366 and 360, and `check-release`.
   - `check-layout` (one size at a time): 390x844, 768x800, 1280x600 and 1366x768 pass on the first build. 360x640 passes after the fixes above, with `check-release`, `check-paths` 360 and 390x844 run again on the fixed build.
+
+## R-14. V4 release review fixes (SKILLQUEST_V4_RELEASE_REVIEW.md)
+
+Review items are written "review R-nn" below, so they are not confused with this log's own numbers.
+
+- **Two tabs (review R-01):** the store now remembers the stored text it last read or wrote.
+  - **Before each save:** if another tab saved in between, the two copies are merged with the engine's own device-merge rules (`mergeProgress`: each side's work kept, nothing credited twice), and the learner is told once.
+  - **When the other tab saves:** its save arrives as a storage event and is merged in the same way, so an open tab never shows or writes an old copy. A tab writes the union back only when it had work the other did not, at most twice a second, so two tabs cannot answer each other in a loop.
+  - **Replace imports:** a REPLACE import is meant to drop progress. It is marked under `skillquest-web-v1.replaced-at`, and the other tabs adopt it as it is rather than merging it back. If a tab tries to save over a replacement, its change is not written, and it says so.
+  - Chose merge over a conflict dialog: the merge rules already exist, are tested across devices, and keep both edits, which is what the review's acceptance asks.
+- **Damaged saves (review R-15):** a stored save that parses is now shape-checked before any view sees it:
+  - number fields are finite;
+  - maps are objects;
+  - lists are arrays;
+  - card, mastery, day and journal entries are objects.
+
+  A damaged save is kept as it is under `skillquest-web-v1.damaged-<time>` and rebuilt through `sanitizeBackup` (the same path an import takes). The rebuilt copy is checked again, and the learner is told once. If the copy cannot be stored, the save is blocked (nothing is saved over the original), as for an unreadable save. A render error now shows a recovery page instead of a blank one. It offers: export the save exactly as stored, import a backup (replace), or reload.
+- **Due flashcards (review R-08):** Review lists mistake retries and fading questions, and due cards were reachable only through a track's Study session. Review now shows "N flashcards due, from every track" with **Review due cards**, which opens a Study session of the due cards only, oldest due first, with the same rating view and review credit. The empty Due filter says "No mistake retries due".
+- **Phone menu (review R-09):** while the drawer is open over the scrim, everything behind it is `inert`, and focus starts on the current screen's item. Esc or the scrim returns focus to Menu. Choosing a screen puts focus on its stage (a programmatic focus target with no ring). The desktop rail is unchanged.
+- **Day rollover (review R-10):** the store checks the local day when the page is shown, focused or restored, and at each local midnight (a timer, DST-safe). A new day re-draws every view, and Today makes the new plan. A run already started keeps its start day (drills.ts, unchanged).
+- **Permissions copy (review R-03):** "You practiced … in the browser terminal" only with a right Terminal answer on record. Otherwise it reads "This lab practices least-privilege file permissions". After a code match it says "Code accepted", and that the app sees the code, not the Ubuntu session.
+- **Release test (review R-02):** the rank check reads the XP saved at that moment and expects `800 - xp` to Junior Analyst. It also fails if the walk left the Tier 1 Tech band, so a wrong rank or threshold still fails.
+- **Phone labels (review R-11):**
+  - Breadcrumbs are one shared `Crumbs` component. A crumb after the first wraps to a hidden second line, so it is dropped whole instead of cut mid-word.
+  - Today's "Next up" title takes the tile's full width on a narrow card.
+  - The Hands-on Hint keeps "Hint" whole, and its count leaves a narrow dock (it is in the button's accessible name and the lab's Hints line).
+  - Review's four filters become two rows of two on a narrow card.
+  - Job prep role names may take two lines.
+  - On a narrow strip, Study's Right and Missed show ✓ and ✕ glyphs (the words stay for screen readers), so the track picker keeps 137 to 162px.
+- **Smaller items:**
+  - **Review R-05:** the OS reduced-motion setting is followed live (`useSyncExternalStore` on the media query), and a running look cross-fade is cancelled by the effect cleanup.
+  - **Review R-12:** a held G toggles the exam grid once. Opening focuses the current question, and Esc and a jump return focus to the count button.
+  - **Review R-13:** the Field Kit section tabs follow the ARIA tabs pattern: one Tab stop, Left/Right/Home/End, and a labelled panel.
+  - **Review R-14:** a Guide finish says "Lesson complete" and claims "every lesson" only when the unfiltered area has no unread lesson.
+- **Pop-up close buttons (reported by Alei after the review):** the Field Kit had no visible way out. On a small window it covers nearly everything, so Esc and a click outside were the only exits. The Field Kit, Look and Practice rank panels now each have a ✕ (`shell/PopClose.tsx`, a native `popovertargetaction="hide"` button) inside the screen. `check:review` opens each at 360x640 and closes it with its ✕.
+- **Today on a narrow card (review R-11, second form):** the first form put "Next up" on its own row, which made Today's tiles scroll at 360x640 in Classic. The dial now sits beside the title (label above the name), and the four steps take the full width, two to a row. The tile is no taller than before, and the name is whole at all three text sizes.
+- **New check:** `npm run check:review` walks each fix above in the built file (two tabs of one profile, a `cards: null` save, a cross-track due card, a moved clock, live reduced motion, the phone menu, the exam grid, Field Kit arrows, a filtered finish).
+- **Not done (later pass, as the review allows):**
+  - review R-04, a topic-scoped Permissions review session;
+  - review R-06, the dense Study replay comparison;
+  - review R-07, a Large text size in the layout matrix and a real-phone walkthrough;
+  - the design table's polish ideas;
+  - the architecture items (a central key-priority module, stable path activity IDs, profiling).
+- **Final checks (one build, SHA-256 starting 2ceeca6c19542a4e):** every result below is for that one file.
+  - Passed: `npm test` at the root, `tsc`, `check:private`, `check:tokens`, `check:review` (13 checks), `check-paths` at 1366 and 360, and `check-release`.
+  - `check-layout` passed at 360x640, 390x844, 768x800, 1280x600 and 1366x768, run one size at a time.

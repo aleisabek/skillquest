@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { PopClose } from '../shell/PopClose';
 import { backupText, importBackup, showToast, useProgress } from '../state/store';
 import { LAYOUTS, TEXT_SIZES, THEMES } from './themes';
 import { useTheme } from './ThemeProvider';
@@ -14,7 +15,8 @@ export function ThemeSwitcher() {
       <button className="sq-btn sq-lookbtn" data-kind="quiet" popoverTarget="sq-looks" aria-label="Look and appearance" title="Look, layout, motion and text size (T = next look)">
         ◐ <span>Look</span>
       </button>
-      <div id="sq-looks" popover="auto" className="sq-popover sq-panel" aria-label="Look and layout">
+      <div id="sq-looks" popover="auto" className="sq-popover sq-panel sq-haspopclose" aria-label="Look and layout">
+        <PopClose target="sq-looks" label="Look and layout" />
         <div className="grid gap-4">
           <section className="grid gap-2">
             <h2 className="sq-label">Look</h2>

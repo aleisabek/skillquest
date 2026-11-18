@@ -8,7 +8,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useMilestones } from '../motion/hooks';
 import { TermLines, VerifyBadge } from '../motion/primitives';
-import { Icon, pad, SCREENS } from '../shell/AppShell';
+import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
 import { LAB_SETUP, type Lab, type Labs, type TermLine } from './labs';
 import { PERM, PermLabStep } from '../paths/perm';
 
@@ -173,7 +173,7 @@ export function HandsOnStage({ bench, tabs, onPractice, onStudy }: { bench: Labs
           <Icon d={ICON} /><span>Lab</span>
         </span>
         <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => bench.setView('list')} aria-label="All labs" title="All labs">‹<span className="sq-pillword"> All labs</span></button>
-        <span className="sq-crumbs sq-label"><span>Hands-on</span><i aria-hidden="true">›</i><span>Break-and-fix labs</span></span>
+        <Crumbs items={['Hands-on', 'Break-and-fix labs']} />
         <span className="sq-pill" data-priority="2" data-tone={bench.passedCount ? 'ok' : undefined}>
           {bench.passedCount ? '✓' : '○'}<span className="sq-pillword">passed</span><b>{bench.passedCount}/{bench.labs.length}</b>
         </span>
@@ -215,8 +215,10 @@ export function HandsOnDock({ bench }: { bench: Labs }) {
         </div>
         <div className="sq-actions">
           <button className="sq-btn" data-kind="quiet" disabled={!lab} onClick={() => lab && bench.copy(`sq-lab start ${lab.id}`)} title="Copy the command that starts this lab" aria-label="Copy lab command">⧉ Copy</button>
-          <button className="sq-btn" data-key="h" disabled={!lab || bench.hintsShown >= total} onClick={bench.hint}>
-            Hint {total > 0 && <b>{bench.hintsShown}/{total}</b>} <kbd>H</kbd>
+          <button className="sq-btn sq-hintbtn" data-key="h" disabled={!lab || bench.hintsShown >= total} onClick={bench.hint}
+            aria-label={total > 0 ? `Hint, ${bench.hintsShown} of ${total} shown` : 'Hint'}>
+            {/* R-11: the count is the first thing to go on a tight dock (it is also in the lab's Hints line); "Hint" never breaks */}
+            Hint {total > 0 && <b className="sq-hintn">{bench.hintsShown}/{total}</b>} <kbd>H</kbd>
           </button>
           {primary}
         </div>

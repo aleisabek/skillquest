@@ -15,7 +15,7 @@ import type { Lesson } from '../data/model';
 import { engine } from '../engine/engine';
 import { useEnter, useMilestones } from '../motion/hooks';
 import { FlowLink } from '../motion/primitives';
-import { Icon, pad, SCREENS } from '../shell/AppShell';
+import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
 import { useTheme } from '../theme/ThemeProvider';
 import { PAGE_TITLE, SCENE_REPLY, type Guide, type PageKind } from './lessons';
@@ -336,7 +336,7 @@ export function GuideStage({ guide, onLab, onPractice, onPath }: { guide: Guide;
           <Icon d={ICON} /><span>Lesson</span>
         </span>
         <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => guide.setView('list')}>‹ All lessons</button>
-        <span className="sq-crumbs sq-label"><span>Guide</span><i aria-hidden="true">›</i><span>Lessons</span></span>
+        <Crumbs items={['Guide', 'Lessons']} />
         <span className="sq-pill" data-tone={guide.readCount ? 'ok' : undefined}>
           {guide.readCount ? '✓' : '○'}<span className="sq-pillword">read</span><b>{guide.readCount}/{guide.lessons.length}</b>
         </span>

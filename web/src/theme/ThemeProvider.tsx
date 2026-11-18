@@ -1,7 +1,7 @@
 /* THEME ENGINE. Look, layout, motion and text size are four independent settings. Applying them is nothing more than
    setting attributes on <html>: data-theme, data-layout, data-motion and --sq-ts. No component re-mounts and no
    component reads the look, so a switch is instant and never disturbs what is on screen. */
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { DEFAULT_THEME, TEXT_SIZES, THEMES, themeById, type LayoutId, type LayoutPref, type TextSize, type ThemeDef, type ThemeId } from './themes';
 
 export interface Prefs { theme: ThemeId; layout: LayoutPref; motion: 'full' | 'calm'; textSize: TextSize }
@@ -32,11 +32,15 @@ function readPrefs(): Prefs {
   } catch { return FALLBACK; }
 }
 
+const calmQuery = () => matchMedia('(prefers-reduced-motion: reduce)');
+const subscribeCalm = (cb: () => void) => { const q = calmQuery(); q.addEventListener('change', cb); return () => q.removeEventListener('change', cb); };
+
 const Ctx = createContext<ThemeApi | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
-  const osCalm = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  /* R-05: the OS setting is followed live, not read once: turning reduced motion on (or off) applies at once */
+  const osCalm = useSyncExternalStore(subscribeCalm, () => calmQuery().matches);
   const theme = themeById(prefs.theme);
   const layout = prefs.layout === 'auto' ? theme.defaultLayout : prefs.layout;
   const motion = osCalm ? 'calm' : prefs.motion;

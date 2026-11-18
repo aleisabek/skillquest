@@ -9,7 +9,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Dial } from '../motion/primitives';
 import { useMilestones } from '../motion/hooks';
-import { Icon, pad, SCREENS } from '../shell/AppShell';
+import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
 import { setExamDate } from '../state/record';
 import { useTheme } from '../theme/ThemeProvider';
 import type { DayCell, FocusStop, LoopStep, StepState, Today } from './loop';
@@ -197,7 +197,7 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
     <section className="sq-frame sq-panel" data-size="wide" data-enter="rise" aria-label="Today">
       <header className="sq-framehead">
         <span className="sq-mode" data-mode="today" role="img" aria-label="Today: the daily loop" title="Today: the daily loop"><Icon d={ICON} /><span>Today</span></span>
-        <span className="sq-crumbs sq-label"><span>Today</span><i aria-hidden="true">›</i><span>{dateLabel(t.today)}</span></span>
+        <Crumbs items={['Today', dateLabel(t.today)]} />
         <span className="sq-pill" data-tone={t.streak ? 'ok' : undefined} title="Full days in a row">▲<span className="sq-pillword">streak</span><b>{t.streak}</b></span>
         <span className="sq-pill" data-priority="2" title="Security+ SY0-801 exam countdown">SY0-801 <b>{countdown(t.examDays)}</b></span>
       </header>
