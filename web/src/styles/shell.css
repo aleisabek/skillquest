@@ -182,7 +182,10 @@
 .sq-btn:hover:not(:disabled) { border-color: var(--sq-accent); }
 /* pressed: the button gives by 3% and its keycap goes down further. A keyboard shortcut plays the same press (pressKey in motion/motion.ts). */
 .sq-btn:active:not(:disabled) { transform: scale(var(--sq-press)); box-shadow: inset 0 2px 4px var(--sq-lo); }
-.sq-btn:active:not(:disabled) kbd { transform: scale(var(--sq-press-key)); }
+/* THE KEYCAP PRESS: a pointer press (:active) and a shortcut (data-down, set for a moment by motion.ts press) look the
+   same: the cap goes down 1px and its border lights in the accent. Its transition is a duration token, so Calm (0ms)
+   shows the same state with no movement in between. */
+:is(.sq-btn, .sq-opt):active:not(:disabled) :is(kbd, .sq-key), :is(kbd, .sq-key)[data-down] { translate: 0 1px; border-color: var(--sq-accent); opacity: 1; }
 .sq-btn:disabled { opacity: .38; box-shadow: none; }
 .sq-btn[data-kind="primary"] {
   background: var(--sq-accent); border-color: var(--sq-accent); color: var(--sq-on-accent);
@@ -424,12 +427,11 @@
 }
 .sq-opt:hover:not(:disabled) { border-color: var(--sq-accent); transform: translateY(-1px); box-shadow: var(--sq-elev-2); }
 .sq-opt:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 4px var(--sq-lo); }
-.sq-opt:active:not(:disabled) .sq-key { transform: scale(var(--sq-press-key)); }   /* a wide row only drops 1px; its keycap is what gets pressed */
 /* the keycap: which key picks this option */
 .sq-key {
   width: 1.8em; height: 1.8em; display: grid; place-items: center; font: 700 .78em/1 var(--sq-font-mono); color: var(--sq-text-muted);
   background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-bottom-width: 3px; border-radius: var(--sq-radius-s);
-  transition: color var(--sq-dur-1), background-color var(--sq-dur-1), border-color var(--sq-dur-1), transform var(--sq-dur-1) var(--sq-ease-out);
+  transition: color var(--sq-dur-1), background-color var(--sq-dur-1), border-color var(--sq-dur-1), transform var(--sq-dur-1) var(--sq-ease-out), translate var(--sq-dur-1) var(--sq-ease-out);
 }
 /* the status mark: an empty ring until there is something to say */
 .sq-mark {
@@ -1077,7 +1079,7 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 /* a locked row steps back (opacity .62), but its pills are what you can act on: hovering or focusing one lights the row */
 
 /* ---- V3 wave 2: the Field kit (ref/FieldKit.tsx), a native popover like the Look picker ---- */
-.sq-kit { container: sq-kit / inline-size; width: min(48rem, calc(100vw - 1.5rem)); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .75rem; overflow: hidden; height: min(40rem, calc(100dvh - 1.5rem)); }
+.sq-kit { container: sq-kit / inline-size; width: min(48rem, calc(100vw - 1.5rem)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .75rem; overflow: hidden; height: min(40rem, calc(100dvh - 1.5rem)); }
 .sq-kit:not(:popover-open) { display: none; }
 .sq-kit-head { display: grid; gap: .55rem; }
 .sq-kit-head input {
@@ -1122,3 +1124,46 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-jp-lever b { color: var(--sq-text); }
 .sq-jp-lever span { color: var(--sq-text-muted); }
 .sq-jp-item[data-lever] { border-color: var(--sq-accent); box-shadow: inset 3px 0 0 var(--sq-accent); }
+
+/* ---------- Release polish (2026-11-17) ---------- */
+.sq-kit-foot { display: flex; justify-content: flex-end; }
+
+/* FOCUS RINGS where a container clips: a ring drawn outside (index.css, offset 2px) would be cut by the card body, a
+   segmented control, the nav rail or a scroll list. These draw it just inside the control's own edge instead. On a
+   solid-accent primary button, the ring takes the on-accent color so it still shows. */
+:is(.sq-opt, .sq-row, .sq-seg > button, .sq-tile, .sq-nav :is(button, a), .sq-telemetry :is(button, select), .sq-kit-body button, .sq-dchips > .sq-btn, .sq-wb-list button):focus-visible { outline-offset: -2px; }
+.sq-btn[data-kind="primary"]:focus-visible { outline-color: var(--sq-on-accent); outline-offset: -4px; }
+
+/* THE LOOK CROSS-FADE: ThemeProvider lays the old backdrop over the new one (between the sky and the shell) and fades
+   it out. Text, controls and focus colors change at once; only this decorative layer moves. */
+.sq-lookfade { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+/* PRINT: only the Field kit's print copy (ref/FieldKit.tsx). White page, dark text, every row the search keeps. */
+.sq-kit-print { display: none; }
+@media print {
+  @page { margin: 14mm 12mm; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #111 !important; }
+  body > :not(.sq-kit-print) { display: none !important; }
+  .sq-kit-print {
+    display: block; color: #111; background: #fff; font: 10pt/1.4 var(--sq-font-body);
+    --sq-text: #111; --sq-text-muted: #333; --sq-text-faint: #555; --sq-accent: #0b4a66; --sq-ok: #1b5e20;
+    --sq-panel: #fff; --sq-surface-2: #fff; --sq-border: #aaa; --sq-border-strong: #777; --sq-well: #fff;
+  }
+  .sq-kit-print h1 { margin: 0 0 3pt; font: 700 15pt/1.2 var(--sq-font-display); }
+  .sq-kit-print-filter { margin: 0 0 9pt; color: #333; }
+  .sq-kit-print .sq-kit-table { width: 100%; border-collapse: collapse; }
+  .sq-kit-print .sq-kit-table thead { display: table-header-group; }
+  .sq-kit-print .sq-kit-table th { position: static; text-align: left; padding: 3pt 5pt; background: #eee; border-bottom: 1px solid #777; }
+  .sq-kit-print .sq-kit-table td { padding: 3pt 5pt; vertical-align: top; border-bottom: 1px solid #bbb; overflow-wrap: anywhere; }
+  .sq-kit-print .sq-kit-table td:first-child { white-space: nowrap; font: 700 .95em/1.2 var(--sq-font-mono); }
+  .sq-kit-print .sq-kit-table td:first-child small { display: block; font-weight: 500; }
+  .sq-kit-print :is(tr, .sq-kit-group dl > div) { break-inside: avoid; }
+  .sq-kit-print .sq-kit-group { margin-bottom: 9pt; }
+  .sq-kit-print .sq-kit-group > .sq-label { display: block; margin-bottom: 3pt; font-weight: 700; color: #111; break-after: avoid; }
+  .sq-kit-print .sq-kit-group dl { display: grid; gap: 2pt; margin: 0; }
+  .sq-kit-print .sq-kit-group dl > div { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2pt 10pt; padding: 3pt 5pt; border: 1px solid #bbb; border-radius: 3px; background: #fff; }
+  .sq-kit-print .sq-kit-group :is(dt, dd) { margin: 0; min-width: 0; }
+  .sq-kit-print .sq-kit-group dt code { font: 500 .92em/1.4 var(--sq-font-mono); color: #0b4a66; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .sq-kit-print .sq-kit-keys > div { grid-template-columns: 8rem minmax(0, 1fr) !important; }
+  .sq-kit-print kbd { opacity: 1; }
+}

@@ -63,6 +63,11 @@ export default function App() {
   const today = useToday(onToday);
   const review = useReview();
   const jobs = useJobPrep();
+  /* THE TAB'S TITLE names the screen, so an offline tab among others says where it is; Today adds what is due */
+  useEffect(() => {
+    const label = SCREENS.find(x => x.id === screen)?.label ?? 'SkillQuest';
+    document.title = `SkillQuest · ${label}${onToday && today.due > 0 ? ` (${today.due} due)` : ''}`;
+  }, [screen, onToday, today.due]);
   const [jobList, setJobListRaw] = useState<JobList>('goals');
   /* Practice is a list: on a one-pane card it must be the pane shown, not hidden behind an open goal */
   const setJobList = (l: JobList) => { setJobListRaw(l); if (l === 'practice') jobs.setView('list'); };
@@ -114,6 +119,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat) return;   // one press, one action: a held key does not fire again
       const el = e.target as HTMLElement | null;
       /* Esc inside a drill's own answer box (Terminal, SQL) still reaches ✕ End: Esc types nothing there */
       if (drill && e.key === 'Escape' && el?.closest('.sq-drill input, .sq-drill textarea')) {

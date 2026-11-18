@@ -45,16 +45,26 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const h = document.documentElement;
     const looksChanged = h.dataset.theme !== prefs.theme;
+    /* the old backdrop, read before the new look applies (see below) */
+    const was = looksChanged && !first.current && motion !== 'calm' ? getComputedStyle(document.body) : null;
+    const old = was ? { image: was.backgroundImage, color: was.backgroundColor } : null;
     h.dataset.theme = prefs.theme;
     h.dataset.layout = layout;
     h.dataset.motion = motion;
     h.style.setProperty('--sq-ts', String(prefs.textSize));
     try { localStorage.setItem(KEY, JSON.stringify({ ...prefs, resolvedLayout: layout })); } catch { /* storage blocked: the look still applies for this session */ }
     if (first.current) { first.current = false; return; }
-    if (!looksChanged || motion === 'calm') return;
-    h.classList.add('sq-theming');
-    const t = setTimeout(() => h.classList.remove('sq-theming'), 260);
-    return () => { clearTimeout(t); h.classList.remove('sq-theming'); };
+    if (!old) return;
+    /* THE CROSS-FADE (about 180ms): the old backdrop is laid over the new look's decor, under the shell, and fades out.
+       Only this layer moves: text, controls and focus rings are already in the new colors, and the screen, any draft
+       and the focus are untouched (nothing re-mounts). Calm and OS reduced motion skip it: the change is instant. */
+    const fade = document.createElement('div');
+    fade.className = 'sq-lookfade'; fade.setAttribute('aria-hidden', 'true');
+    fade.style.backgroundImage = old.image; fade.style.backgroundColor = old.color;
+    document.body.appendChild(fade);
+    const anim = fade.animate({ opacity: [1, 0] }, { duration: 180, easing: 'ease-out', fill: 'forwards' });
+    anim.onfinish = () => fade.remove();
+    return () => { anim.cancel(); fade.remove(); };
   }, [prefs, layout, motion]);
 
   const set = useCallback((patch: Partial<Prefs>) => setPrefs(p => ({ ...p, ...patch })), []);

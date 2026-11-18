@@ -15,6 +15,17 @@ export function FieldKit({ closed }: { closed: boolean }) {
   const from = useRef<HTMLElement | null>(null);
   const [tab, setTab] = useState<Tab>('ports');
   const [q, setQ] = useState('');
+  /* PRINT: the print copy exists from the click until the browser says printing is over (afterprint fires when the
+     dialog or preview closes, printed or not), so the kit is left open on the same section and search */
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    if (!printing) return;
+    const done = () => setPrinting(false);
+    window.addEventListener('afterprint', done);
+    const t = requestAnimationFrame(() => window.print());
+    return () => { cancelAnimationFrame(t); window.removeEventListener('afterprint', done); };
+  }, [printing]);
+  const print = () => setPrinting(true);
   /* "?" opens it from anywhere that is not a text box; an exam starting closes it */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -45,6 +56,7 @@ export function FieldKit({ closed }: { closed: boolean }) {
   const cmds = COMMANDS.map(g => ({ ...g, items: g.items.filter(c => matches(q, c.cmd, c.does, g.group)) })).filter(g => g.items.length);
   const tactics = TACTICS.filter(t => matches(q, t.id, t.name, t.catch)), risks = RISKS.filter(r => matches(q, r.name, r.prevent));
   const keys = KEYS.map(k => ({ ...k, keys: k.keys.filter(([a, b]) => matches(q, a, b, k.where)) })).filter(k => k.keys.length);
+  const data = { ports, cmds, tactics, risks, keys };
   const count: Record<Tab, number> = { ports: ports.length, cmds: cmds.reduce((n, g) => n + g.items.length, 0), attack: tactics.length + risks.length, keys: keys.reduce((n, k) => n + k.keys.length, 0) };
 
   return (
@@ -67,44 +79,65 @@ export function FieldKit({ closed }: { closed: boolean }) {
           </div>
         </div>
         <div className="sq-kit-body" role="tabpanel">
-          {tab === 'ports' && (
-            <table className="sq-kit-table">
-              {/* a wide kit is a table; a narrow one (styles/shell.css, @container sq-kit) stacks each description under its port */}
-              <thead><tr><th>Port</th><th>Protocol</th><th>What it is</th></tr></thead>
-              <tbody>{ports.map(p => (
-                <tr key={p.port + p.name} data-secure={p.secure || undefined}>
-                  <td><b>{p.port}</b><small>{p.proto}</small></td>
-                  <td>{p.name}{p.secure && <small className="sq-kit-tls">encrypted</small>}</td>
-                  <td>{p.note}{p.insecure && <small> · replaces {p.insecure}</small>}</td>
-                </tr>))}
-              </tbody>
-            </table>
-          )}
-          {tab === 'cmds' && cmds.map(g => (
-            <section key={g.group} className="sq-kit-group">
-              <span className="sq-label">{g.group}</span>
-              <dl>{g.items.map(c => <div key={c.cmd}><dt><code>{c.cmd}</code></dt><dd>{c.does}</dd></div>)}</dl>
-            </section>
-          ))}
-          {tab === 'attack' && <>
-            <section className="sq-kit-group">
-              <span className="sq-label">MITRE ATT&CK tactics · what a defender watches for</span>
-              <dl>{tactics.map(t => <div key={t.id}><dt><b>{t.name}</b> <small>{t.id}</small></dt><dd>{t.catch}</dd></div>)}</dl>
-            </section>
-            <section className="sq-kit-group">
-              <span className="sq-label">OWASP Top 10 risks · first line of prevention</span>
-              <dl>{risks.map(r => <div key={r.name}><dt><b>{r.name}</b></dt><dd>{r.prevent}</dd></div>)}</dl>
-            </section>
-          </>}
-          {tab === 'keys' && keys.map(k => (
-            <section key={k.where} className="sq-kit-group">
-              <span className="sq-label">{k.where}</span>
-              <dl className="sq-kit-keys">{k.keys.map(([a, b]) => <div key={a}><dt><kbd>{a}</kbd></dt><dd>{b}</dd></div>)}</dl>
-            </section>
-          ))}
+          <KitSection tab={tab} data={data} />
           {count[tab] === 0 && <p className="sq-dsmall">Nothing here matches “{q}”.{(Object.keys(count) as Tab[]).filter(t => count[t]).map(t => <> <button key={t} className="sq-linkbtn" onClick={() => setTab(t)}>{TABS.find(x => x[0] === t)![1]} has {count[t]}</button></>)}</p>}
         </div>
+        <div className="sq-kit-foot">
+          <button className="sq-btn" data-kind="quiet" onClick={print} disabled={count[tab] === 0}
+            title="Print this section, or choose Save as PDF in the print dialog">⎙ Print / Save PDF</button>
+        </div>
       </div>, document.body)}
+      {/* THE PRINT COPY: the active section with every row the search keeps, in normal page flow (not the popover's
+          top layer, which cannot run across pages). Rendered only while printing; styles/shell.css @media print. */}
+      {printing && createPortal(
+        <div className="sq-kit-print">
+          <h1>SkillQuest Field Kit · {TABS.find(x => x[0] === tab)![1]}</h1>
+          <p className="sq-kit-print-filter">{q.trim() ? `Filtered by “${q.trim()}”: ${count[tab]} matching ${count[tab] === 1 ? 'entry' : 'entries'}.` : `All ${count[tab]} entries.`}</p>
+          <KitSection tab={tab} data={data} />
+        </div>, document.body)}
     </>
   );
+}
+
+type KitData = { ports: typeof PORTS; cmds: typeof COMMANDS; tactics: typeof TACTICS; risks: typeof RISKS; keys: typeof KEYS };
+/** One section's rows, the same on screen and in the print copy. */
+function KitSection({ tab, data }: { tab: Tab; data: KitData }) {
+  const { ports, cmds, tactics, risks, keys } = data;
+  return <>
+    {tab === 'ports' && (
+      <table className="sq-kit-table">
+        {/* a wide kit is a table; a narrow one (styles/shell.css, @container sq-kit) stacks each description under its port */}
+        <thead><tr><th>Port</th><th>Protocol</th><th>What it is</th></tr></thead>
+        <tbody>{ports.map(p => (
+          <tr key={p.port + p.name} data-secure={p.secure || undefined}>
+            <td><b>{p.port}</b><small>{p.proto}</small></td>
+            <td>{p.name}{p.secure && <small className="sq-kit-tls">encrypted</small>}</td>
+            <td>{p.note}{p.insecure && <small> · replaces {p.insecure}</small>}</td>
+          </tr>))}
+        </tbody>
+      </table>
+    )}
+    {tab === 'cmds' && cmds.map(g => (
+      <section key={g.group} className="sq-kit-group">
+        <span className="sq-label">{g.group}</span>
+        <dl>{g.items.map(c => <div key={c.cmd}><dt><code>{c.cmd}</code></dt><dd>{c.does}</dd></div>)}</dl>
+      </section>
+    ))}
+    {tab === 'attack' && <>
+      <section className="sq-kit-group">
+        <span className="sq-label">MITRE ATT&CK tactics · what a defender watches for</span>
+        <dl>{tactics.map(t => <div key={t.id}><dt><b>{t.name}</b> <small>{t.id}</small></dt><dd>{t.catch}</dd></div>)}</dl>
+      </section>
+      <section className="sq-kit-group">
+        <span className="sq-label">OWASP Top 10 risks · first line of prevention</span>
+        <dl>{risks.map(r => <div key={r.name}><dt><b>{r.name}</b></dt><dd>{r.prevent}</dd></div>)}</dl>
+      </section>
+    </>}
+    {tab === 'keys' && keys.map(k => (
+      <section key={k.where} className="sq-kit-group">
+        <span className="sq-label">{k.where}</span>
+        <dl className="sq-kit-keys">{k.keys.map(([a, b]) => <div key={a}><dt><kbd>{a}</kbd></dt><dd>{b}</dd></div>)}</dl>
+      </section>
+    ))}
+  </>;
 }

@@ -20,12 +20,21 @@ const token = (name: string) => getComputedStyle(root()).getPropertyValue(name).
 const ms = (name: string) => { const v = token(name); return (v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000) || 0; };
 
 /** The pressed look, once: a button gives by --sq-press, a wide option row drops 1px, and the keycap inside goes down further. */
+const capUp = new WeakMap<HTMLElement, number>();
 export function press(el: Element | null | undefined): void {
-  if (!el || !motionOn()) return;
+  if (!el) return;
+  /* the keycap: down 1px with an accent border for a moment (data-down, styles/shell.css), in Calm too, where it is a
+     static state with no movement (the transition durations are 0 there) */
+  const cap = el.querySelector('kbd, .sq-key');
+  if (cap instanceof HTMLElement) {
+    cap.dataset.down = '';
+    window.clearTimeout(capUp.get(cap));
+    capUp.set(cap, window.setTimeout(() => { delete cap.dataset.down; }, 140));
+  }
+  if (!motionOn()) return;
   const timing = { duration: ms('--sq-dur-2'), easing: token('--sq-ease-spring') };
   if (el.matches('.sq-opt')) el.animate({ translate: ['0 1px', '0 0'] }, timing);
   else el.animate({ scale: [token('--sq-press'), '1'] }, timing);
-  el.querySelector('kbd, .sq-key')?.animate({ scale: [token('--sq-press-key'), '1'] }, timing);
 }
 
 /** Draws the eye to what just changed in a picture (a Guide scene step): a short accent glow that fades out. Uses

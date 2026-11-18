@@ -855,6 +855,27 @@ From `SKILLQUEST_PREVIEW_REVIEW.md`; decisions R-1 to R-8 in `AUTONOMOUS_DECISIO
 - **Honest empty states.** "No reviews due" (counts as the step), "Not practiced yet" before any history, one
   instruction plus Go to Study on an empty Review filter.
 
+## 13e. Release polish (2026-11-17)
+
+- **Backup:** the Appearance popover's progress buttons read **Export Progress (.json)** and **Import Backup**. Import
+  still merges by default, validates through the engine's `sanitizeBackup`, and sets the old save aside. Replace is
+  opt-in and asks first.
+- **Tab identity:** an inline SVG favicon (a reticle on a dark square, no text, so it reads at 16px). `document.title`
+  is `SkillQuest · <screen>`, and Today adds `(N due)` when reviews are due.
+- **Keys:** one press, one action (`e.repeat` is ignored). A shortcut presses the keycap it shows: it goes down 1px with
+  an accent border (`data-down`, motion.ts `press`), the same as a pointer `:active`. In Calm the keycap simply shows
+  that pressed state for a moment, with no motion.
+- **Focus rings:** the global ring is 2px in `--sq-focus`. Inside containers that clip (card body, segmented controls,
+  nav rail, lists, the kit body) it is drawn inset. On controls filled with the accent it uses `--sq-on-accent`.
+- **Field Kit print:** Print / Save PDF prints the active section. A print-only copy of it is rendered in normal page
+  flow, with a heading, the active filter stated, and every matching row, on a white page with dark text. Table
+  headers repeat on each page and rows are never split across pages. The kit stays open on the same section and
+  search after printing.
+- **Look change:** the old backdrop is laid over the new one and fades out over 180ms. Text, controls and focus colors
+  switch at once. In Calm or with OS reduced motion the change is instant. There is no parallax.
+- **Release check:** `npm run check:release` opens the built file from `file://` with networking off, in fresh
+  profiles, and checks all of the above. It writes the PDFs and favicon PNGs to `web/.tmp/release-<stamp>/`.
+
 ## 14. Motion system
 
 The whole of it is three places: **tokens** in `styles/tokens.css`, **keyframes and classes** in

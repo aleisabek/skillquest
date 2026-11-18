@@ -60,12 +60,7 @@
   kbd {
     font: 600 .68rem/1 var(--sq-font-mono); padding: .18em .42em; border-radius: var(--sq-radius-s);
     border: 1px solid currentColor; border-bottom-width: 2px; opacity: .62;   /* a small keycap */
-    display: inline-block; transition: transform var(--sq-dur-1) var(--sq-ease-out);   /* inline-block: an inline box can't be pressed (no transform) */
-  }
-  /* a short cross-fade while the look changes (ThemeProvider adds the class for a moment) */
-  html.sq-theming, html.sq-theming * {
-    transition: background-color var(--sq-dur-2) var(--sq-ease-out), color var(--sq-dur-2) var(--sq-ease-out),
-      border-color var(--sq-dur-2) var(--sq-ease-out) !important;
+    display: inline-block; transition: transform var(--sq-dur-1) var(--sq-ease-out), translate var(--sq-dur-1) var(--sq-ease-out), border-color var(--sq-dur-1), opacity var(--sq-dur-1);   /* inline-block: an inline box can't be pressed */
   }
 }
 

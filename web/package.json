@@ -9,7 +9,10 @@
     "build": "tsc --noEmit && node scripts/check-tokens.mjs && vite build",
     "check:tokens": "node scripts/check-tokens.mjs",
     "preview": "vite preview",
-    "check:layout": "node scripts/check-layout.mjs"
+    "check:layout": "node scripts/check-layout.mjs",
+    "check:release": "node scripts/check-release.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "publish:local": "node scripts/publish-local.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -107,8 +107,8 @@ function Backup() {
       <h2 className="sq-label">Progress on this device</h2>
       {status.blocked && <p className="text-xs m-0" style={{ color: 'var(--sq-warn)' }}>The saved progress here could not be read, so nothing is being saved. Import a backup to start saving again (the unreadable copy is kept).</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button className="sq-btn" onClick={save}>⤓ Save a backup</button>
-        <button className="sq-btn" onClick={() => file.current?.click()}>⤒ Import…</button>
+        <button className="sq-btn" onClick={save}>⤓ Export Progress (.json)</button>
+        <button className="sq-btn" onClick={() => file.current?.click()}>⤒ Import Backup</button>
         <label className="text-xs text-muted flex items-center gap-1.5"><input type="checkbox" checked={replace} onChange={e => setReplace(e.target.checked)} />Replace instead of merge</label>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => { void load(e.target.files?.[0]); e.target.value = ''; }} />
       </div>

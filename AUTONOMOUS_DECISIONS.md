@@ -406,3 +406,23 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
   File: `web/src/study/StudyStage.tsx`.
 - **Harness:** checks for no `div` inside a `p` on Study, a focus round trip (once a run), and a Guide search with no
   match plus a filtered Open (once a run, narrow cards only).
+
+## R-10. Release polish (standalone build)
+- **Backup:** relabelled only (Export Progress (.json), Import Backup). Validation, merge-by-default and the confirm
+  before Replace were already there and are unchanged.
+- **Favicon:** a reticle, not the letters "SQ": two letters do not read at 16px, and a reticle matches the Watchfloor
+  look. It is an inline SVG data URI in index.html, so it works from file:// with no network.
+- **Title:** `SkillQuest · <screen>`; Today adds `(N due)` only when reviews are due (N is the same count as the strip).
+- **Keys:** `e.repeat` is ignored for every shortcut (one press, one action). The keycap press is a `data-down` state
+  for 140ms, shared by Full and Calm. In Calm it changes without motion because the duration tokens are 0. The old
+  scale press on the keycap is replaced by the 1px drop.
+- **Focus rings:** I audited them with a script, not by eye. Rings are drawn inset only inside containers that clip,
+  and the on-accent color is used only on solid primary buttons. A first attempt also used it on selected segments,
+  which have the soft accent behind them, and measured about 1.1:1 there, so it was narrowed.
+- **Print:** a separate print-only copy in normal page flow. A popover sits in the top layer and cannot run across
+  pages. The copy is removed on `afterprint`, so the kit stays on its section and search.
+- **Look change:** the old and new backdrops are crossfaded by snapshotting the old one's computed background, not
+  by keeping two theme trees. Only the base backdrop is in the snapshot: the old sky and motif layers vanish at once
+  under it. No parallax.
+- **Release check:** `web/scripts/check-release.mjs` (`npm run check:release`). It uses fresh profiles under
+  `web/.tmp/release-<stamp>/`, which are left on disk (the folder is gitignored) and never deleted by the script.
