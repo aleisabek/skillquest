@@ -21,8 +21,8 @@ import {
 import type { ScreenId } from '../shell/AppShell';
 import { save, showToast } from '../state/store';
 
-/** how one exercise ended: unaided, after a hint, wrong (or skipped), or the answer was shown */
-export type Outcome = 'right' | 'assisted' | 'wrong' | 'shown';
+/** how one exercise ended: unaided, after a hint, wrong, the answer was shown, or skipped (V4: a skip is its own outcome) */
+export type Outcome = 'right' | 'assisted' | 'wrong' | 'shown' | 'skipped';
 export type Ex =
   | { kind: 'quiz'; q: Question; row: GenQuiz['d']; sid: string | null }
   | { kind: 'term'; t: TermTask; fixed: boolean; sid: string | null }
@@ -34,25 +34,42 @@ export interface TermLine { text: string; tone?: 'ok' | 'bad' | 'hint' | 'cmd' |
 export interface SqlOut { tone: 'ok' | 'warn' | 'bad'; text: string; note?: string; table?: { cols: string[]; rows: Cell[][]; total: number } }
 /** the state of the exercise on the card */
 export interface Work {
-  picked: number | null; answered: boolean; ok: boolean; hinted: boolean; shown: boolean; wrong: boolean; settled: boolean;
+  picked: number | null; answered: boolean; ok: boolean; hinted: boolean; shown: boolean; wrong: boolean; settled: boolean; skipped: boolean;
   lines: TermLine[]; out: SqlOut | null; last: string; draft: string;
 }
-const fresh = (): Work => ({ picked: null, answered: false, ok: false, hinted: false, shown: false, wrong: false, settled: false, lines: [], out: null, last: '', draft: '' });
+const fresh = (): Work => ({ picked: null, answered: false, ok: false, hinted: false, shown: false, wrong: false, settled: false, skipped: false, lines: [], out: null, last: '', draft: '' });
 
 export type SetKind = 'mix' | 'term' | 'sql';
 interface Base { home: ScreenId; done: boolean }
-export interface SetRun extends Base { kind: 'set'; set: SetKind; title: string; entries: Entry[]; i: number; w: Work; results: Outcome[]; day: string; spec: SetSpec }
+/* xp: what this run awarded, summed from the engine's own award events (S.xp before and after each record call), so
+   the debrief shows the XP the run really added, never a number worked out again here */
+export interface SetRun extends Base { kind: 'set'; set: SetKind; title: string; entries: Entry[]; i: number; w: Work; results: Outcome[]; day: string; spec: SetSpec; xp: number }
 /* `day`: the day a run started. A rep finished after midnight counts for that day's loop or for none, never the next (mix.js does the same) */
 export interface TicketRun extends Base { kind: 'ticket'; day: string; sc: number; step: number; score: number; order: number[]; pick: number | null; marks: number[]; mission: string | null; pct: number }
 export interface IvRun extends Base { kind: 'iv'; day: string; notes: string; list: number[]; at: number; revealed: boolean; checked: boolean[]; rated: number | null; mission: string | null; title: string; timer: number | null; ratings: number[] }
 export interface ExamReport { right: number; n: number; pct: number; used: number; byDom: Record<number, { r: number; t: number }>; weakTrack: string | null }
 export interface ExamRun extends Base { kind: 'exam'; cert: LegacyCert; items: ExamItem[]; i: number; secs: number; start: number; confirm: boolean; report: ExamReport | null; review: boolean; quitAsk?: boolean }
 export interface PbqResult { parts: { ok: boolean; text: string }[]; model: string; revealed: boolean; frac: number }
-export interface PbqRun extends Base { kind: 'pbq'; list: PbqTask[]; i: number; vals: Record<number, string>; res: number[]; after: PbqResult | null; confirm: boolean }
+export interface PbqRun extends Base { kind: 'pbq'; list: PbqTask[]; i: number; vals: Record<number, string>; res: number[]; after: PbqResult | null; confirm: boolean; path?: PathId }
 export type Run = SetRun | TicketRun | IvRun | ExamRun | PbqRun;
 
 /** what a set was made from, so "Another set" makes a fresh one the same way */
-export type SetSpec = { set: 'mix' } | { set: 'skill'; id: string } | { set: 'term' | 'sql'; lv: number; sk: string | null };
+export type SetSpec = { set: 'mix' } | { set: 'skill'; id: string; path?: PathId } | { set: 'term' | 'sql'; lv: number; sk: string | null; n?: number; path?: PathId };
+/* LEARNING PATHS (V4 3.1): a short set that is one step of a path. Its debrief names the skill practiced and hands over
+   to the path's next step (the matching WSL lab). The set itself is an ordinary Terminal set: same tasks, same rules. */
+export type PathId = 'perm' | 'cloud';
+/** a path's step 2 hands over to a WSL lab (lab, labTitle) or to one named PBQ (pbq: its title in ../src/pbq.js) */
+export interface PathDef { title: string; skill: string; practiced: string; lesson: string; n: number; lab?: string; labTitle?: string; pbq?: string; bridge?: string }
+export const PATHS: Record<PathId, PathDef> = {
+  perm: { title: 'Linux Permissions', skill: 'Users, processes & privilege', lesson: 'quiz:linux:Permissions', lab: 'permissions', labTitle: 'Permission denied', n: 5,
+    practiced: 'file permissions and ownership (chmod, chown), typed in the browser terminal' },
+  /* V4 3.7 (conditional, started once the Permissions path passed end to end): the Cloud Security prerequisites are the
+     engine's own (the lesson is a preview until the track opens, and then no path is offered). Step 2 is the IAM
+     lesson's own practice, read as policies; step 3 is the one named PBQ, launched by its title every time. */
+  cloud: { title: 'Cloud Security', skill: 'IAM & least privilege', lesson: 'quiz:cloud:IAM & least privilege', n: 6, pbq: 'Leaked key first moves',
+    practiced: 'reading IAM policies: what a role, key or statement allows, and least privilege',
+    bridge: 'From reading policies to incident response: a policy decides what a key can do. When a key leaks, that is exactly what an attacker gets, so the first moves are to contain the key, then use the audit log to see what it did.' },
+};
 
 export const IV_CATS: [id: string, name: string][] = [['resume', 'About your resume'], ['behavioral', 'Behavioral (STAR)'], ['technical', 'Technical basics'], ['jobready', 'Job-ready scenarios (L2)'], ['ask', 'Questions to ask them']];
 export const PBQ_ROUND = 4;
@@ -63,6 +80,8 @@ const plainText = (h: string) => plain(fromContent(h));
 const recent = () => bag<Record<string, string[]>>('recent', () => ({}));
 const gen = (key: string) => { const g = bag<Record<string, { right: number; total: number }>>('gen', () => ({})); return (g[key] ??= { right: 0, total: 0 }); };
 const today = () => engine.dayStr();
+/** the XP an engine call awarded: S.xp after minus before (the engine's addXP is the only thing that changes it) */
+const awarded = (f: () => void): number => { const x0 = engine.getState().xp; f(); return engine.getState().xp - x0; };
 
 /* ---------- building the exercises ---------- */
 function quizEx(g: GenQuiz): Ex {
@@ -90,7 +109,7 @@ function buildMix(): Entry[] | string {
 }
 /** A Terminal set (app.js, startTerm): fixed tasks with about half freshly generated, ending with one multi-step
     scenario. A skill (or '*') gives generated tasks only. */
-function buildTerm(n: number, lv: number, sk: string | null): Entry[] {
+function buildTerm(n: number, lv: number, sk: string | null, withChain = true): Entry[] {
   const R = recent();
   let items: { t: TermTask; fixed: boolean }[];
   if (sk) items = engine.termSet(n, 0, sk === '*' ? null : sk, R.term).map(t => ({ t, fixed: false }));
@@ -98,7 +117,8 @@ function buildTerm(n: number, lv: number, sk: string | null): Entry[] {
     const pool = TERM.filter(t => !lv || (t[4] || 1) === lv), made = engine.termSet(Math.floor(n / 2), lv || 0, null, R.term);
     items = shuffle([...shuffle(pool).slice(0, n - made.length).map(t => ({ t, fixed: true })), ...made.map(t => ({ t, fixed: false }))]);
   }
-  const chain = engine.chainSet(1, sk ? 0 : lv || 0, sk && sk !== '*' ? sk : null, R.chain)[0];
+  /* a path's short set is exactly n single tasks: no multi-step scenario is added, so its length is the one it states */
+  const chain = withChain ? engine.chainSet(1, sk ? 0 : lv || 0, sk && sk !== '*' ? sk : null, R.chain)[0] : undefined;
   if (chain) { items = [...items.slice(0, Math.max(n - 2, 1)), ...chain.map(t => ({ t, fixed: false }))]; engine.rememberRecent(R, 'chain', [engine.chainKey(chain)]); }
   engine.rememberRecent(R, 'term', items.filter(x => !x.fixed).map(x => engine.termKey(x.t)));
   save();
@@ -120,22 +140,22 @@ function buildSql(n: number, lv: number, sk: string | null): Entry[] {
 /** A lesson's own practice (learning.js, the lesson's "Practice" button: startSkill(s, 6, null)): six fresh
     exercises on that one skill, with no plan mission, as in the vanilla app. */
 const SKILL_N = 6;
-function buildSkill(id: string): Entry[] | string {
+function buildSkill(id: string, n = SKILL_N): Entry[] | string {
   const s = engine.skillById(id);
   if (!s) return 'No practice for this lesson yet.';
-  const out = engine.mixItemsFor(s, SKILL_N).map(item => ({ ex: exOf(s, item), key: id, slot: -1, skill: s.sk }));
+  const out = engine.mixItemsFor(s, n).map(item => ({ ex: exOf(s, item), key: id, slot: -1, skill: s.sk }));
   save();
   return out;
 }
 function makeSet(spec: SetSpec, home: ScreenId): SetRun | string {
-  const entries = spec.set === 'mix' ? buildMix() : spec.set === 'skill' ? buildSkill(spec.id) : spec.set === 'term' ? buildTerm(8, spec.lv, spec.sk) : buildSql(8, spec.lv, spec.sk);
+  const entries = spec.set === 'mix' ? buildMix() : spec.set === 'skill' ? buildSkill(spec.id, spec.path ? PATHS[spec.path].n : SKILL_N) : spec.set === 'term' ? buildTerm(spec.n ?? 8, spec.lv, spec.sk, !spec.path) : buildSql(spec.n ?? 8, spec.lv, spec.sk);
   if (typeof entries === 'string') return entries;
   if (!entries.length) return spec.set === 'term' ? 'No terminal tasks for this yet.' : spec.set === 'sql' ? 'No SQL challenges for this yet.' : 'No practice for this yet.';
-  const title = spec.set === 'mix' ? 'Mixed practice' : spec.set === 'skill' ? `Practice · ${entries[0]?.skill ?? ''}`
+  const title = spec.set === 'mix' ? 'Mixed practice' : spec.set === 'skill' ? (spec.path ? `${PATHS[spec.path].title} · Policy practice` : `Practice · ${entries[0]?.skill ?? ''}`) : spec.path ? `${PATHS[spec.path].title} · Terminal practice`
     : `${spec.set === 'term' ? 'Terminal' : 'SQL'} · ${spec.sk ? (spec.sk === '*' ? 'every skill' : spec.sk) : spec.lv ? 'Level ' + spec.lv : 'both levels'}`;
   /* a lesson's practice is drawn like a mixed set: questions, terminal tasks or SQL challenges, one card each */
   const set: SetKind = spec.set === 'skill' ? 'mix' : spec.set;
-  return { kind: 'set', set, title, entries, i: 0, w: fresh(), results: [], day: today(), spec, home, done: false };
+  return { kind: 'set', set, title, entries, i: 0, w: fresh(), results: [], day: today(), spec, home, done: false, xp: 0 };
 }
 
 /* ---------- recording: each the vanilla handler's own sequence ---------- */
@@ -159,7 +179,7 @@ const noteOf = (ex: Extract<Ex, { kind: 'term' | 'sql' }>, your: string) =>
   ex.kind === 'term' ? engine.addNote('term', ex.t[0], ex.t[2], your, ex.sid) : engine.addNote('sql', ex.t[1], ex.t[3], your, ex.sid);
 
 const outcomeOf = (ex: Ex, w: Work): Outcome =>
-  ex.kind === 'quiz' ? (w.ok ? 'right' : 'wrong') : !w.settled ? 'wrong' : w.shown ? 'shown' : w.hinted ? 'assisted' : 'right';
+  w.skipped && !w.settled ? 'skipped' : ex.kind === 'quiz' ? (w.ok ? 'right' : 'wrong') : !w.settled ? 'wrong' : w.shown ? 'shown' : w.hinted ? 'assisted' : 'right';
 
 /** an exam, submitted (exam.js, submitExam) */
 function recordExam(r: ExamRun): ExamReport {
@@ -258,6 +278,17 @@ export function useDrills() {
     /** a lesson's own practice: six exercises on its skill */
     skill: (id: string, home: ScreenId) => begin(makeSet({ set: 'skill', id }, home)),
     term: (lv: number, sk: string | null) => begin(makeSet({ set: 'term', lv, sk }, 'handson')),
+    /** one step of a learning path: its short Terminal set (V4 3.1) */
+    path: (id: PathId) => {
+      const p = PATHS[id];
+      return begin(p.lab ? makeSet({ set: 'term', lv: 0, sk: p.skill, n: p.n, path: id }, 'handson') : makeSet({ set: 'skill', id: p.lesson, path: id }, 'guide'));
+    },
+    /** one named PBQ (V4 3.7): built from the builder whose task has this title, so the path launches it every time.
+        Job prep's round (pbq, below) still shuffles PBQ_ROUND mixed tasks. */
+    pbqNamed: (title: string, path?: PathId) => {
+      for (const b of PBQ_BUILDERS) { const t = b(); if (t.title === title) return begin({ kind: 'pbq', home: 'jobprep', done: false, list: [t], i: 0, vals: {}, res: [], after: null, confirm: false, path }); }
+      return begin('That exercise is not in the content.');
+    },
     sql: (lv: number, sk: string | null) => begin(makeSet({ set: 'sql', lv, sk }, 'handson')),
     ticket: (sc: number, home: ScreenId, mission: string | null = null) => begin(ticketRun(sc, home, mission)),
     iv: (list: number[], title: string, home: ScreenId, mission: string | null = null) => begin(ivRun(list, title, home, mission)),
@@ -281,8 +312,8 @@ export function useDrills() {
       const ex = r.entries[r.i]?.ex;
       if (!ex || ex.kind !== 'quiz' || r.w.answered || r.w.picked === null) return r;
       const opt = ex.q.options[r.w.picked], ok = !!opt?.right;
-      recordGenQuiz(ex, ok, opt ? plainText(opt.html) : '');
-      return { ...r, w: { ...r.w, answered: true, ok, settled: true } };
+      const xp = awarded(() => recordGenQuiz(ex, ok, opt ? plainText(opt.html) : ''));
+      return { ...r, xp: r.xp + xp, w: { ...r.w, answered: true, ok, settled: true } };
     }),
     /** after a right answer on a skill question: was it sure, or a guess? Guesses barely raise the practice score. */
     sure: (isSure: boolean) => { const r = live.current; if (r?.kind !== 'set') return; const ex = r.entries[r.i]?.ex; if (ex?.kind === 'quiz' && ex.sid && r.w.ok) engine.recordSkill(ex.sid, true, isSure); setOps.next(); },
@@ -293,9 +324,9 @@ export function useDrills() {
       if (!ex || ex.kind !== 'term' || r.w.settled || !v.trim()) return r;
       const lines = [...r.w.lines, { text: '$ ' + v, tone: 'cmd' as const }], typed = engine.termNorm(v);
       if (typed !== null && ex.t[1].some(re => re.test(typed))) {
-        const pts = recordSolved(ex, r.w);
+        let pts = 0; const xp = awarded(() => { pts = recordSolved(ex, r.w); });
         lines.push({ text: r.w.shown ? '✔ Locked in (no XP, the answer was shown).' : `✔ Correct (+${pts} XP). Model answer: ${ex.t[2]}`, tone: 'ok' });
-        return { ...r, w: { ...r.w, lines, settled: true, draft: '' } };
+        return { ...r, xp: r.xp + xp, w: { ...r.w, lines, settled: true, draft: '' } };
       }
       lines.push({ text: typed === null ? '✘ Check the quotes: they change which words the shell sees (\'ls -la\' is one word, not ls plus -la).' : engine.termSlip(typed, ex.t[1], ex.t[2]) || '✘ Not that one. Try again, or use Hint.', tone: 'bad' });
       return { ...r, w: { ...r.w, lines, wrong: true, last: v, draft: '' } };
@@ -307,10 +338,10 @@ export function useDrills() {
       const t = ex.t, q = engine.sqlNorm(v), rx = t[2].some(re => re.test(q)), g = rx ? null : engine.sqlGrade(v, t[3]);
       const w = { ...r.w, last: v };
       if (rx || g?.ok) {
-        const pts = recordSolved(ex, w), res = t[5]();
+        let pts = 0; const xp = awarded(() => { pts = recordSolved(ex, w); }); const res = t[5]();
         const table = res.msg ? undefined : g?.mine ? { cols: g.mine.cols, rows: g.mine.rows, total: g.mine.rows.length } : { cols: res.cols, rows: res.rows, total: res.rows.length };
         const note = res.msg ?? (g ? `Your query is written differently from the model answer and returns the same result. That counts.` : 'The expected result (from the model answer, which your query matched).');
-        return { ...r, w: { ...w, settled: true, out: { tone: 'ok', text: `${w.shown ? 'Locked in (no XP, the answer was shown).' : `Correct (+${pts} XP).`} Model answer: ${t[3]}`, note, table } } };
+        return { ...r, xp: r.xp + xp, w: { ...w, settled: true, out: { tone: 'ok', text: `${w.shown ? 'Locked in (no XP, the answer was shown).' : `Correct (+${pts} XP).`} Model answer: ${t[3]}`, note, table } } };
       }
       let out: SqlOut;
       if (/^(update|delete)\b/.test(q) && !/ where /.test(q)) out = { tone: 'warn', text: 'Careful! An UPDATE or DELETE without WHERE changes every row in the table. Add a WHERE clause.' };
@@ -340,7 +371,10 @@ export function useDrills() {
     }),
     /** skip: counted as a miss for the skill, and noted in the journal (termStep / sqlStep, Skip) */
     skip: () => { const r = live.current; if (r?.kind !== 'set') return; const ex = r.entries[r.i]?.ex;
-      if (ex && ex.kind !== 'quiz' && !r.w.settled) { if (ex.sid) engine.recordSkill(ex.sid, false); noteOf(ex, ex.kind === 'term' ? r.w.last : r.w.draft.trim()); }
+      if (ex && ex.kind !== 'quiz' && !r.w.settled) {
+        if (ex.sid) engine.recordSkill(ex.sid, false); noteOf(ex, ex.kind === 'term' ? r.w.last : r.w.draft.trim());
+        commit({ ...r, w: { ...r.w, skipped: true } });   // the debrief counts it as a skip, not a miss
+      }
       setOps.next(); },
     next: () => patch<SetRun>(r => {
       const e = r.entries[r.i]; if (!e) return { ...r, done: true };

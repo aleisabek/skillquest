@@ -48,7 +48,8 @@ export function VerifyBadge({ verified = false, state = verified ? 'verified' : 
 }
 
 /**
- * One value from 0 to 1 as a ring that sweeps to its place. `children` is the text in the middle.
+ * One value from 0 to 1 as a ring that sweeps to its place. `children` is the text in the middle, and changes at once.
+ * Do not key a Dial by its value: a remount replays the entrance sweep from zero (V4 2.4).
  * Honest labels (spec rule 7): what feeds this is a practice score or a count. Never caption it mastery or readiness,
  * and never draw it from a number the engine did not give you.
  */
@@ -60,7 +61,9 @@ export function Dial({ value, tone, children, label, burst }: { value: number; t
     <span className="sq-dial" data-tone={tone} data-celebrate={burst || undefined} role="img" aria-label={label} style={{ '--pct': pct }}>
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <circle className="sq-dial-track" cx="18" cy="18" r="15.5" />
-        {pct > 0 && <circle className="sq-dial-arc sq-m-sweep" cx="18" cy="18" r="15.5" pathLength={100} />}
+        {/* the arc stays mounted through every change, 0 included: a new value moves it from where it is (a CSS
+            transition on its offset, 0ms in Calm and with OS reduced motion); only the first draw sweeps in */}
+        <circle className="sq-dial-arc sq-m-sweep" data-zero={pct === 0 || undefined} cx="18" cy="18" r="15.5" pathLength={100} />
       </svg>
       <b aria-hidden="true">{children}</b>
     </span>

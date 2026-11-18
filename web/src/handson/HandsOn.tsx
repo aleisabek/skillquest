@@ -9,7 +9,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useMilestones } from '../motion/hooks';
 import { TermLines, VerifyBadge } from '../motion/primitives';
 import { Icon, pad, SCREENS } from '../shell/AppShell';
-import { LAB_INSTALL, type Lab, type Labs, type TermLine } from './labs';
+import { LAB_SETUP, type Lab, type Labs, type TermLine } from './labs';
+import { PERM, PermLabStep } from '../paths/perm';
 
 const ICON = SCREENS.find(s => s.id === 'handson')?.d ?? '';
 const CODE_ID = 'sq-labcode';
@@ -23,7 +24,21 @@ const ROW: Record<RowState, { mark: string; says: string }> = {
 };
 const rowState = (bench: Labs, id: string): RowState => (bench.passedOn(id) ? 'done' : bench.hintsOpened(id) > 0 ? 'started' : 'new');
 
-function LabList({ bench }: { bench: Labs }) {
+/* THE ONE-TIME SETUP, portable: where the learner's checkout is cannot be known here (the app may be a copy in
+   another folder), so the steps say how to find it, and the command is relative to it. Each step names where it runs. */
+function Setup({ bench, onPractice }: { bench: Labs; onPractice?: () => void }) {
+  return (
+    <div className="sq-note sq-setup">
+      <span className="sq-label">One-time setup · Windows</span>
+      <span>Open PowerShell in your SkillQuest folder: the folder you downloaded or cloned, the one that contains <code>labs\install.sh</code>. In File Explorer, open that folder, type <b>powershell</b> in the address bar and press Enter. Then run:</span>
+      <code>{LAB_SETUP}</code>
+      <button className="sq-btn" data-kind="quiet" onClick={() => bench.copy(LAB_SETUP)}>⧉ Copy setup command</button>
+      {onPractice && <span className="sq-setup-alt">No Ubuntu (WSL)? <button type="button" className="sq-linkbtn" onClick={onPractice}>Practice the commands in the browser ›</button></span>}
+    </div>
+  );
+}
+
+function LabList({ bench, onPractice }: { bench: Labs; onPractice?: () => void }) {
   return (
     <div className="sq-wb-list">
       {/* rows arrive one after another; --i is set here because the list is longer than the twelve motion.css numbers */}
@@ -43,11 +58,7 @@ function LabList({ bench }: { bench: Labs }) {
           );
         })}
       </div>
-      <div className="sq-note sq-setup">
-        <span className="sq-label">One-time setup · run in PowerShell</span>
-        <code>{LAB_INSTALL}</code>
-        <button className="sq-btn" data-kind="quiet" onClick={() => bench.copy(LAB_INSTALL)}>⧉ Copy setup command</button>
-      </div>
+      <Setup bench={bench} onPractice={onPractice} />
     </div>
   );
 }
@@ -103,7 +114,7 @@ function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
   );
 }
 
-function Bench({ bench, lab }: { bench: Labs; lab: Lab }) {
+function Bench({ bench, lab, onPractice, onStudy }: { bench: Labs; lab: Lab; onPractice?: () => void; onStudy?: () => void }) {
   const term = useRef<HTMLPreElement>(null);
   const { lines, from, state } = bench;
   /* the moment a lab flips to VERIFIED, one accent scanline sweeps its header (per lab, so opening a lab passed long ago plays nothing) */
@@ -123,15 +134,18 @@ function Bench({ bench, lab }: { bench: Labs; lab: Lab }) {
       <p className="sq-wb-goal">{lab.summary}</p>
       {/* the order a lab is done in, with its two copy actions kept apart: the once-only setup, then this lab's own command */}
       <ol className="sq-labsteps" aria-label="How to do this lab">
-        <li><b>Set up once</b> <span>in PowerShell</span> <button type="button" className="sq-linkbtn" onClick={() => bench.copy(LAB_INSTALL)}>⧉ Copy setup command</button></li>
-        <li><b>Run in Ubuntu</b> <code>sq-lab start {lab.id}</code> <button type="button" className="sq-linkbtn" onClick={() => bench.copy(`sq-lab start ${lab.id}`)}>⧉ Copy lab command</button></li>
-        <li><b>Enter the completion code</b> <span>below, when the lab passes</span></li>
+        <li><b>Windows, once:</b> <span>PowerShell in your SkillQuest folder,</span> <code>{LAB_SETUP}</code> <button type="button" className="sq-linkbtn" onClick={() => bench.copy(LAB_SETUP)}>⧉ Copy setup command</button></li>
+        <li><b>Ubuntu (WSL):</b> <code>sq-lab start {lab.id}</code> <button type="button" className="sq-linkbtn" onClick={() => bench.copy(`sq-lab start ${lab.id}`)}>⧉ Copy lab command</button></li>
+        <li><b>This app:</b> <span>enter the completion code below when the lab passes.</span>{onPractice && <> <button type="button" className="sq-linkbtn" onClick={onPractice}>No WSL? Practice in the browser ›</button></>}</li>
       </ol>
       <TermLines key={lab.id} ref={term} lines={lines.map(termLine)} from={from} label={`Run sheet for ${lab.title}`} />
       <Hints bench={bench} lab={lab} />
+      {lab.id === PERM.lab && <PermLabStep passed={bench.passed} onStudy={onStudy} />}
+      {/* V4 3.3: a matched code is reported as what it is. It says nothing about hints used in Ubuntu, so a lab never
+          shows Cold Solve from a code alone (that needs attempt evidence covering both browser and shell hints). */}
       {bench.passed ? (
-        <p className="sq-verdict m-0" data-tone="ok">
-          <span className="sq-mark" aria-hidden="true">✓</span>Passed on {bench.passed}. Saved in this app.
+        <p className="sq-verdict m-0" data-tone="ok" data-code="accepted">
+          <span className="sq-mark" aria-hidden="true">✓</span><span><b>Code accepted.</b> Passed on {bench.passed}. Saved in this app. Hints used in Ubuntu are not known here, so this is not rated Cold Solve.</span>
         </p>
       ) : (
         <form className="sq-codeform" onSubmit={e => { e.preventDefault(); bench.verify(); }}>
@@ -149,7 +163,7 @@ function Bench({ bench, lab }: { bench: Labs; lab: Lab }) {
 }
 
 /** The stage: one wide card. The list and the bench sit side by side when the card is wide, one at a time when it is not. */
-export function HandsOnStage({ bench, tabs }: { bench: Labs; tabs?: ReactNode }) {
+export function HandsOnStage({ bench, tabs, onPractice, onStudy }: { bench: Labs; tabs?: ReactNode; onPractice?: () => void; onStudy?: () => void }) {
   const { lab } = bench;
   return (
     // data-enter is set once, here: the card rises when the screen is opened (spec section 14.5, Labs)
@@ -166,8 +180,8 @@ export function HandsOnStage({ bench, tabs }: { bench: Labs; tabs?: ReactNode })
         {tabs}
       </header>
       <div className="sq-wb">
-        <LabList bench={bench} />
-        {lab && <Bench bench={bench} lab={lab} />}
+        <LabList bench={bench} onPractice={onPractice} />
+        {lab && <Bench bench={bench} lab={lab} onPractice={onPractice} onStudy={onStudy} />}
       </div>
     </section>
   );

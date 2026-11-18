@@ -1,3 +1,4 @@
+import { PATHS } from './drill/drills';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { tracks } from './data/model';
 import { DrillDock, DrillStage, drillStats } from './drill/Drill';
@@ -52,11 +53,13 @@ export default function App() {
   /* The bench is held here, not in the Hands-on screen, so the lab you chose and the code you were typing are still
      there when you come back from another screen. */
   const bench = useLabs();
+  const [handsTab, setHandsTab] = useState<HandsTab>('labs');
   const onLabs = screen === 'handson';
   /* The lesson you were reading is kept the same way. */
   const guide = useGuide();
   const onGuide = screen === 'guide';
-  const openLab = useCallback((id: string) => { bench.select(id); setScreen('handson'); }, [bench.select]);
+  /* a lab opens on the Labs tab, whichever console was last shown there (V4 3.1.3) */
+  const openLab = useCallback((id: string) => { bench.select(id); setHandsTab('labs'); setScreen('handson'); }, [bench.select]);
   const { S, status } = useProgress();
   /* Today, Review and Job prep. Their state is held here too, so a filter or a chosen goal survives a trip to Study. */
   const onToday = screen === 'today', onReview = screen === 'review', onJobs = screen === 'jobprep';
@@ -75,7 +78,6 @@ export default function App() {
      while it lasts. It is held here, so an exam's clock or a half-typed query survives a trip to another screen. */
   const drills = useDrills();
   const drill = drills.run && drills.run.home === screen ? drills.run : null;
-  const [handsTab, setHandsTab] = useState<HandsTab>('labs');
   const consoleKind = onLabs && handsTab !== 'labs' ? handsTab : null;
   /* which console list a narrow card shows (sets or skills); kept here so a finished drill comes back to the same list */
   const [consoleView, setConsoleView] = useState<ConsoleView>('sets');
@@ -119,8 +121,14 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.repeat) return;   // one press, one action: a held key does not fire again
       const el = e.target as HTMLElement | null;
+      /* one press, one action: a held key does not fire again. A focused native button acts on Enter by itself, and
+         a held Enter repeats that click (Guide Next turned several pages), so its repeats are cancelled here too. Text
+         fields keep their own key repeat. */
+      if (e.repeat) {
+        if ((e.key === 'Enter' || e.key === ' ') && !el?.closest('input, textarea, select, [contenteditable]')) e.preventDefault();
+        return;
+      }
       /* Esc inside a drill's own answer box (Terminal, SQL) still reaches ✕ End: Esc types nothing there */
       if (drill && e.key === 'Escape' && el?.closest('.sq-drill input, .sq-drill textarea')) {
         const b = document.querySelector<HTMLButtonElement>('.sq-dock [data-key="escape"]');
@@ -230,12 +238,13 @@ export default function App() {
       stage={drill ? <DrillStage drills={drills} />
         : studying ? <StudyStage session={session} evidence={evidence} inlineVerdict={!reserve} onWhy={toggleEvidence} />
         : consoleKind ? <ConsoleStage kind={consoleKind} drills={drills} view={consoleView} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} />
-        : onLabs ? <HandsOnStage bench={bench} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} />
-        : onGuide ? <GuideStage guide={guide} onLab={openLab} onPractice={id => drills.start.skill(id, 'guide')} /> : onToday ? <TodayStage today={today} actions={actions} />
+        : onLabs ? <HandsOnStage bench={bench} tabs={<HandsTabs tab={handsTab} onTab={setHandsTab} />} onPractice={() => setHandsTab('term')} onStudy={() => studyTrack('linux')} />
+        : onGuide ? <GuideStage guide={guide} onLab={openLab} onPractice={id => drills.start.skill(id, 'guide')}
+          onPath={id => { if (drills.start.path(id) && PATHS[id].lab) { setHandsTab('term'); setScreen('handson'); } }} /> : onToday ? <TodayStage today={today} actions={actions} />
           : onReview ? <ReviewStage review={review} onStudy={() => studyTrack(trackId)} />
           : <JobPrepStage jobprep={jobs} onStudy={studyTrack} list={jobList} onList={setJobList} practice={<PracticeList drills={drills} />} />}
       evidencePanel={studying ? <Evidence session={session} shown={evidenceShown} onOpen={toggleEvidence} opener={evOpener} onClose={() => setPin({ at: pinKey, mode: 'closed' })} /> : undefined}
-      dock={drill ? <DrillDock drills={drills} actions={{ onStudy: studyTrack }} />
+      dock={drill ? <DrillDock drills={drills} actions={{ onStudy: studyTrack, onLab: openLab, onPbq: () => setScreen('jobprep'), onReview: () => setScreen('review') }} />
         : consoleKind ? <ConsoleDock kind={consoleKind} drills={drills} view={consoleView} onView={setConsoleView} onLabs={() => setHandsTab('labs')} />
         : studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)}
             back={studyFrom ? { label: SCREENS.find(x => x.id === studyFrom)?.label ?? '', on: () => { setScreen(studyFrom); setStudyFrom(null); } } : undefined} />

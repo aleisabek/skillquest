@@ -15,8 +15,11 @@
    Only this file may touch the raw scripts. Views import the typed model (data/model.ts), the engine facade
    (engine/engine.ts) and the store (state/store.ts). */
 
-// every script in ../src except the app itself; private.js (git-ignored) is picked up only on a machine that has it
-const srcFiles = import.meta.glob<string>(['../../../src/*.js', '!../../../src/app.js'], { query: '?raw', import: 'default', eager: true });
+// every script in ../src except the app itself and private.js. private.js (git-ignored) is the vanilla app's real job
+// list: only ../build.js reads it, for the copy on Alei's own machine. This app never uses it (its jobs view is not
+// built from app.js), so it is never an input here, and a built HTML file is safe to give to someone else.
+// scripts/check-private.mjs proves it: it builds an isolated copy with a sentinel private.js and searches the result.
+const srcFiles = import.meta.glob<string>(['../../../src/*.js', '!../../../src/app.js', '!../../../src/private.js'], { query: '?raw', import: 'default', eager: true });
 const lessonFiles = import.meta.glob<string>('../../../src/lessons/*.js', { query: '?raw', import: 'default', eager: true });
 /** the WSL labs' own scripts (labs/labs/NAME/lab.sh), as text: handson/labs.ts reads each lab's mission and hints from them */
 const labFiles = import.meta.glob<string>('../../../labs/labs/*/lab.sh', { query: '?raw', import: 'default', eager: true });
@@ -219,7 +222,7 @@ function evaluate(): LegacyGlobals {
   const need = (f: string) => { const text = src.get(f); if (text === undefined) throw new Error(`SkillQuest: ../src/${f} is missing`); return text; };
   // the same order as ORDER in ../build.js, stopping after engine.js
   const before = ['generators.js', 'sqleval.js', 'scenes.js', 'learning.js', 'links.js', 'mix.js', 'journal.js', 'exam.js', 'pbq.js', 'labs.js', 'pilot.js', 'practice.js', 'messer.js', 'recorder.js'];
-  const parts = [PRELUDE, need('content.js'), need('acronyms.js'), ...lessons, ...before.map(need), src.get('private.js') ?? '', need('engine.js'), POSTLUDE];
+  const parts = [PRELUDE, need('content.js'), need('acronyms.js'), ...lessons, ...before.map(need), need('engine.js'), POSTLUDE];
   const body = parts.join('\n;\n') + `\n;return { ${NAMES.join(', ')}, engine: { ${ENGINE.join(', ')},
     getState: function(){ return S; }, setState: function(next){ S = next; }, setSaveBlocked: function(b){ saveBlocked = !!b; } } };`;
   const g = new Function('__host', body)(host) as LegacyGlobals;

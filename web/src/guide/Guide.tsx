@@ -9,6 +9,7 @@
 
    Lesson HTML goes through <Rich> (it is this repo's own content, branded Html). Everything else here, including the
    recall note a person types and the scene captions, is a React text child (spec rule 6). */
+import { PATHS, type PathId } from '../drill/drills';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Lesson } from '../data/model';
 import { engine } from '../engine/engine';
@@ -173,8 +174,11 @@ function Recall({ guide, lesson }: { guide: Guide; lesson: Lesson }) {
 }
 
 /* What the pages after the last section say: what was recorded, the lab that practices this lesson, and what is not built yet. */
-function WhatNext({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void }) {
+function WhatNext({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void; onPath?: (id: PathId) => void }) {
   const { lab, locked, readToday } = guide;
+  /* a path is offered only on an OPEN lesson: a preview (a gated track, such as Cloud Security before its prerequisites) has none */
+  const pathId = (Object.keys(PATHS) as PathId[]).find(k => PATHS[k].lesson === lesson.id);
+  const path = !locked && onPath && pathId ? PATHS[pathId] : null;
   return (
     <>
       {locked ? (
@@ -183,6 +187,16 @@ function WhatNext({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: 
         <p className="sq-verdict" data-tone="ok"><span className="sq-mark" aria-hidden="true">✓</span>Read today. It counts toward today’s Learn step.</p>
       ) : (
         <p className="sq-ls-small">Finish records this lesson as read today. It counts toward the Learn step of today’s loop.</p>
+      )}
+      {/* V4 3.1: the lesson is step 1 of the Linux Permissions path; its one next action is the short Terminal set */}
+      {path && (
+        <div className="sq-note sq-pathnote" data-path={pathId}>
+          <span className="sq-label">{path.title} path · step 1 of 3</span>
+          <span>You read about <b>{lesson.name}</b>. Next: {path.lab
+            ? <>{path.n} short tasks on <b>{path.skill}</b> in the browser terminal, then the WSL lab <b>{path.labTitle}</b>.</>
+            : <>{path.n} questions on <b>{path.skill}</b> (reading what a policy allows), then the PBQ <b>{path.pbq}</b>.</>}</span>
+          <button className="sq-btn sq-ls-go" data-path-go={pathId} onClick={() => pathId && onPath?.(pathId)}>{path.lab ? 'Next: Terminal practice →' : 'Next: Policy practice →'}</button>
+        </div>
       )}
       {lab && !locked && (
         <div className="sq-note">
@@ -219,7 +233,7 @@ function Connection({ name, why, onOpen }: { name: string; why: string; onOpen: 
   );
 }
 
-function Section({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void }) {
+function Section({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void; onPath?: (id: PathId) => void }) {
   switch (guide.kind) {
     case 'why': return <Rich html={lesson.why} />;
     case 'idea': return <Rich html={lesson.idea} />;
@@ -259,13 +273,13 @@ function Section({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: L
         ) : <button className="sq-answer" data-state="hidden" onClick={guide.main}>Say it first, then compare with a model answer</button>}
       </>
     );
-    case 'next': return <WhatNext guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} />;
+    case 'next': return <WhatNext guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} onPath={onPath} />;
     case 'recall': case 'watch': return null;   // these two have their own layout (below)
   }
 }
 
 /* ---------- the lesson pane ---------- */
-function LessonPane({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void }) {
+function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void; onPath?: (id: PathId) => void }) {
   const { prefs } = useTheme();
   const { kind, page, pages, sub, parts } = guide;
   const read = guide.readOn(lesson.id);
@@ -302,7 +316,7 @@ function LessonPane({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson
             : kind === 'recall' ? <Recall guide={guide} lesson={lesson} />
               : (
                 <Paged key={`${lesson.id}:${kind}`} sub={sub} onParts={guide.setParts} k={`${lesson.id}:${kind}:${guide.spotShown}:${guide.sayShown}:${prefs.textSize}`}>
-                  <Section guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} />
+                  <Section guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} onPath={onPath} />
                 </Paged>
               )}
         </div>
@@ -312,7 +326,7 @@ function LessonPane({ guide, lesson, onLab, onPractice }: { guide: Guide; lesson
 }
 
 /** The stage: one wide card. The list and the lesson sit side by side when the card is wide, one at a time when it is not. */
-export function GuideStage({ guide, onLab, onPractice }: { guide: Guide; onLab: (id: string) => void; onPractice: (id: string) => void }) {
+export function GuideStage({ guide, onLab, onPractice, onPath }: { guide: Guide; onLab: (id: string) => void; onPractice: (id: string) => void; onPath?: (id: PathId) => void }) {
   const { lesson } = guide;
   return (
     // data-enter is set once, here: the card rises when the screen is opened (spec section 14.5)
@@ -329,7 +343,7 @@ export function GuideStage({ guide, onLab, onPractice }: { guide: Guide; onLab: 
       </header>
       <div className="sq-wb">
         <LessonList guide={guide} />
-        {lesson && <LessonPane guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} />}
+        {lesson && <LessonPane guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} onPath={onPath} />}
       </div>
     </section>
   );

@@ -21,10 +21,11 @@ export function HandsTabs({ tab, onTab }: { tab: HandsTab; onTab: (t: HandsTab) 
 }
 
 /** one row: what it is, a line under it, a number on the right, and a Start button */
-function Row({ name, sub, value, tone, go, label = 'Start', title, attr }: { name: ReactNode; sub: ReactNode; value?: ReactNode; tone?: 'ok'; go: () => void; label?: string; title?: string; attr?: Record<string, string> }) {
+function Row({ name, sub, value, tone, go, label = 'Start', title, attr, rec }: { name: ReactNode; sub: ReactNode; value?: ReactNode; tone?: 'ok'; go: () => void; label?: string; title?: string; attr?: Record<string, string>; rec?: string }) {
   return (
-    <div role="listitem" className="sq-jp-item sq-dr-item" {...attr}>
-      <span className="sq-jp-name"><b>{name}</b><span>{sub}</span></span>
+    <div role="listitem" className="sq-jp-item sq-dr-item" data-rec={rec ? '' : undefined} {...attr}>
+      {/* V4 3.2: the recommended row says so in words, and why, in place of its usual line */}
+      <span className="sq-jp-name"><b>{name}{rec && <span className="sq-pill sq-recpill" data-tone="ok">★ Recommended next</span>}</b><span>{rec ?? sub}</span></span>
       <span className="sq-jp-pct" data-tone={tone}>{value ?? ''}</span>
       {/* repeated Start / Drill buttons carry the row's name, so a screen reader's button list tells them apart */}
       <button className="sq-btn" data-kind="quiet" onClick={go} title={title} aria-label={typeof name === 'string' ? `${label}: ${name}` : undefined}>{label}</button>
@@ -61,8 +62,12 @@ export function ConsoleStage({ kind, drills: d, tabs, view }: { kind: 'term' | '
           <span className="sq-label">Sets of 8 · by level</span>
           <p className="sq-wb-goal">{c.what}</p>
           <div className="sq-rows sq-m-stagger" role="list" aria-label={`${c.name} sets`}>
-            <Row attr={{ 'data-set': `${kind}:1` }} name="Level 1" sub="The everyday basics" value={`${l1.done}/${l1.of}`} tone={l1.done === l1.of && l1.of ? 'ok' : undefined} go={() => go(1, null)} />
-            <Row attr={{ 'data-set': `${kind}:2` }} name="Level 2" sub="Job-ready" value={`${l2.done}/${l2.of}`} tone={l2.done === l2.of && l2.of ? 'ok' : undefined} go={() => go(2, null)} />
+            <Row attr={{ 'data-set': `${kind}:1` }} name="Level 1" sub="The everyday basics" value={`${l1.done}/${l1.of}`} tone={l1.done === l1.of && l1.of ? 'ok' : undefined} go={() => go(1, null)}
+              rec={l1.done < l1.of ? `${l1.of - l1.done} everyday ${kind === 'term' ? 'tasks' : 'challenges'} left to solve: the basics come first` : undefined} />
+            {/* a connector: Level 2 builds on Level 1 (decorative; the order is also said in words on the recommended row) */}
+            <div className="sq-connector" aria-hidden="true"><i />then</div>
+            <Row attr={{ 'data-set': `${kind}:2` }} name="Level 2" sub="Job-ready" value={`${l2.done}/${l2.of}`} tone={l2.done === l2.of && l2.of ? 'ok' : undefined} go={() => go(2, null)}
+              rec={l1.of && l1.done >= l1.of ? `You solved every Level 1 ${kind === 'term' ? 'task' : 'challenge'}: the job-ready set builds on them` : undefined} />
             <Row attr={{ 'data-set': `${kind}:0` }} name="Both levels" sub="Mixed together" go={() => go(0, null)} />
             <Row attr={{ 'data-set': `${kind}:*` }} name="Every skill, generated" sub="Fresh tasks only, all skills mixed" go={() => go(0, '*')} />
           </div>

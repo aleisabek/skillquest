@@ -143,7 +143,7 @@ function GoalPane({ j, g, onStudy }: { j: JobPrep; g: Goal; onStudy: (tid: strin
           {g.kind === 'exam' && <span className="sq-dsmall">{countdown(j.examDays)} · {j.exam?.real}</span>}
           {g.kind === 'exam' && <ExamDate j={j} />}
         </div>
-        <Dial key={`${g.id}:${g.score}`} value={g.score / 100} tone={g.score >= j.solid ? 'ok' : undefined}
+        <Dial key={g.id} value={g.score / 100} tone={g.score >= j.solid ? 'ok' : undefined}
           label={`${g.name}: ${g.score} percent of its track levels retained now. A practice measure, not a readiness score.`}>{g.score}%</Dial>
       </div>
       <p className="sq-wb-goal">

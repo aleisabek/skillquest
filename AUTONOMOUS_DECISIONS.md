@@ -426,3 +426,79 @@ Every judgment call made without asking, with how to undo it. Newest at the bott
   under it. No parallax.
 - **Release check:** `web/scripts/check-release.mjs` (`npm run check:release`). It uses fresh profiles under
   `web/.tmp/release-<stamp>/`, which are left on disk (the folder is gitignored) and never deleted by the script.
+
+## R-11. V4 Wave 1: release safety and core fixes (SKILLQUEST_V4_CLAUDE_HANDOFF.md section 2)
+- **Private content (2.1):** `src/private.js` is excluded from the React build's inputs (a negated pattern in the
+  raw-source glob) and is no longer in the assembled script. The React app never used it: the job list it holds is
+  read only by the vanilla `app.js`, which this app does not load. The vanilla `build.js` still includes it on this
+  machine, so the private local workflow is unchanged. Note: every React build before this one (including the copy in
+  `Documents\SkillQuest New`) carried the job list; it is republished from the new build.
+  Proof: `npm run check:private` (`web/scripts/check-private.mjs`) copies `src`, `labs/labs` and `web` into
+  `web/.tmp/private-check` (node_modules is a junction, never copied or deleted), writes a harmless sentinel
+  `private.js` there, builds, and searches the HTML for the sentinel. It also searches `web/dist/index.html` for every
+  long line of the real `private.js`.
+- **Portable WSL setup (2.2):** the React lab screen no longer shows the vanilla `LAB_INSTALL` value (one machine's
+  `/mnt/c/Users/...` path). It says how to find the checkout (the folder with `labs\install.sh`; open PowerShell there
+  from File Explorer's address bar) and gives `wsl bash labs/install.sh`. That works from any checkout because wsl.exe
+  maps the Windows working folder, and `install.sh` finds its files from its own location. Each step is labelled with
+  where it runs (Windows, Ubuntu (WSL), this app); the setup and lab copy buttons stay separate. "No WSL? Practice in
+  the browser" opens the Terminal console. The vanilla value is unchanged (shared behaviour).
+  Verified: a copy of `labs/` in a folder with a space in its path, `wsl env HOME=/tmp/sq-portable-test bash
+  labs/install.sh`, installed and listed every lab under the test home; the real `~/.skillquest-labs` was not touched.
+- **Held Enter (2.3):** a focused native button activates on Enter by itself, so returning early on `e.repeat` was not
+  enough. Repeated Enter or Space keydowns now call `preventDefault()` unless the target is a text field, select or
+  contenteditable, which keep their own key repeat.
+- **Dials (2.4):** the arc is always mounted (hidden with `data-zero` at 0, since the round cap would show a dot), and
+  a value change is a CSS transition on `stroke-dashoffset` with `--sq-dur-4` (0ms in Calm and with OS reduced
+  motion). Today's dial is no longer keyed by its value; Job Prep's is keyed by the goal only (a goal change draws the
+  new goal's value). Today's grid now stays mounted while the plan is remade for one render (after a Replace import),
+  which had unmounted the dial.
+- **Harness:** the release check adds a held Enter on the focused Guide Next and on a focused ticket action, a held
+  key in a text field (must repeat), and Today's dial up (merge import) and down to zero (Replace), same element
+  throughout. `check-layout.mjs` and `check-release.mjs` both take `SQ_HTML` so a snapshot can be checked while the
+  next wave is being built. The cross-fade check waits up to 1s for its layer to be removed (it failed once at 260ms
+  under load; the app's own timing did not change).
+
+## R-12. V4 Wave 2: learning paths and evidence (SKILLQUEST_V4_CLAUDE_HANDOFF.md section 3)
+
+- **Linux Permissions path (3.1):** three steps:
+  1. The Guide lesson "Permissions" ends with a step 1 note and "Next: Terminal practice →".
+  2. A set of exactly 5 terminal tasks on the engine skill "Users, processes & privilege". It has no chain task, so the count is the one the note gives.
+  3. The WSL lab "Permission denied".
+
+  The path appears only on an open lesson. The set's debrief names the skill and gives one action, "Next: the lab", which opens Hands-on on the Labs tab with that lab selected.
+- **Review date (3.1, step 3):** the engine has no due date per skill (`skillScore` and `recordSkill` keep none). Step 3 therefore shows the earliest recorded card due date (`S.cards['c'+i].due`) among Linux cards whose topic is the skill, with the count scheduled. When no card is scheduled, it says so and offers the Linux cards. It never estimates a date.
+- **Security+ bridge (3.6):** placed after the lab evidence on the Permissions path. It maps to SY0-801 objective 4.5 ("apply concepts related to identity and access management"). The term "Permissions assignments and implications" is taken verbatim from `OBJECTIVE_TERMS` in `src/exam.js`. The scenario (a payroll folder) is original and is labelled "not an exam question".
+- **Completion reporting (3.3):**
+  - Each set reports four tallies: unaided, guided (a hint was used), missed (including "Show answer"), and skipped. "Skipped" is a new outcome; a skip used to count as missed.
+  - The XP line is the engine's real change. Each record call is wrapped by `awarded()`, which reads `S.xp` before and after.
+  - "❄ Cold Solve" is shown only for a console set where every entry was done and right with no hint, show or skip. Otherwise the line states why it was not given.
+  - Tickets show "✓ Case Closed".
+  - A lab passed by its code shows "Code accepted" and states that hints used in Ubuntu are not known, so a lab is never Cold Solve.
+- **Recommended next (3.2):** Level 1 carries "★ Recommended next" while fixed Level 1 tasks remain; Level 2 carries it once Level 1 is complete. The reason line comes from the real remaining count. A "then" connector joins the two and is hidden in narrow containers.
+- **Console Reference (3.4):**
+  - A collapsed button (`aria-expanded`). It is not a hint and is not counted.
+  - Terminal: the `COMMANDS` groups as tables; the reference takes the log's place while open and closes on the next line.
+  - SQL: both table schemas plus the clause order, inside the output area; it closes on new output. It replaces the old "Show the tables" button.
+  - The prompt label changed from a personal name to `you@skillquest:~$`.
+- **Teach It Back pilot (3.5):** five recall cards: c26 MFA, c27 Least privilege, c7 rwxr-xr--, c9 chmod +x, c377 namei.
+  - After the flip, the answer shows "Your answer should include" with 2 or 3 points. Each point restates the card's own answer.
+  - Each entry is guarded by the start of its prompt, so a changed card shows nothing rather than wrong points.
+  - The rating, the scheduler and scoring are unchanged. There is no microphone and no grading.
+- **Cloud Security path (3.7, conditional):** started after the Permissions path passed end to end.
+  - The prerequisites are the engine's own: while the track is gated, the IAM lesson is a preview and no path is offered.
+  - Step 2 is 6 IAM & least privilege questions ("Policy practice"). Its debrief explains the step from reading policies to incident response.
+  - Step 3 is the one named PBQ, "Leaked key first moves", launched by its builder's title every time (`start.pbqNamed`). Job prep's round still shuffles 4 mixed tasks.
+  - The PBQ result offers "Next: Review" (the mistake journal).
+- **Fix found by the checks:** the path note read a card record by its bare index before the engine's key (`c7`). A test fixture written with the wrong key passed through that fallback. The fallback is removed; only `S.cards['c'+i]` is read.
+- **Checks:** `npm run check:paths` (`web/scripts/check-paths.mjs`) uses a fresh offline profile and file://. It walks:
+  1. lesson handoff;
+  2. an unaided set with the Reference opened (Cold Solve; the debrief XP equals the saved change);
+  3. a hint plus a skip (no Cold Solve, with reasons);
+  4. the lab code;
+  5. step 3 with no date, then a recorded date after a merge import;
+  6. the bridge;
+  7. Teach It Back (a pilot card made due by that import, so the queue is deterministic);
+  8. Recommended next;
+  9. the Cloud path: locked, opened, walked, the named PBQ 3 of 3 times, and the Job prep round still mixed.
+- **Commit:** Waves 1 and 2 share one commit. Several files (App.tsx, HandsOn.tsx, shell.css, package.json, this log) carry changes from both waves, and Wave 1 was not committed before Wave 2 began. Splitting the hunks by hand risked a commit that does not build. Both waves were checked together on the same build.

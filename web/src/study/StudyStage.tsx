@@ -1,3 +1,4 @@
+import { teachBack } from './teachBack';
 import { useLayoutEffect, useRef } from 'react';
 import type { DomainTag, Flashcard, Html, StudyItem } from '../data/model';
 import { plain } from '../data/model';
@@ -70,6 +71,13 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
         <div className="sq-answer" data-state="shown">
           <span className="sq-label">Answer</span>
           <Rich html={item.back} />
+          {/* V4 3.5, Teach It Back (pilot cards only): what a spoken or silent answer should have covered. The rating stays yours. */}
+          {teachBack(item) && (
+            <div className="sq-teachback" data-teachback>
+              <span className="sq-label">Your answer should include</span>
+              <ul>{teachBack(item)!.map(pt => <li key={pt}>{pt}</li>)}</ul>
+            </div>
+          )}
         </div>
       </div>
     ) : (

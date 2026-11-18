@@ -126,6 +126,9 @@
 .sq-dial circle { fill: none; stroke-width: 3; }
 .sq-dial-track { stroke: var(--sq-border); }
 .sq-dial-arc { stroke: var(--tone); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc((100 - var(--pct, 0)) * 1px); }   /* needs pathLength="100" */
+/* a changed value glides from the arc's current place (0ms in Calm); at zero the round cap would show a dot, so it fades out */
+.sq-dial-arc { transition: stroke-dashoffset var(--sq-dur-4) var(--sq-ease-out), opacity var(--sq-dur-2) linear; }
+.sq-dial-arc[data-zero] { opacity: 0; }
 .sq-m-sweep { animation: sq-sweep var(--sq-dur-5) var(--sq-ease-out) backwards; }
 .sq-dial > b { grid-area: 1 / 1; font: 700 .78em/1 var(--sq-font-mono); color: var(--sq-text); }
 

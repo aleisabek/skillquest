@@ -54,7 +54,11 @@ function parseScript(sh: string): Pick<Lab, 'goal' | 'mission' | 'hints'> {
   return { goal, mission, hints };
 }
 
-export const LAB_INSTALL: string = legacy.LAB_INSTALL;
+/* The vanilla app's LAB_INSTALL names one machine's checkout (/mnt/c/Users/<name>/...). This app gives a PORTABLE
+   command instead: it is run from the learner's own SkillQuest folder, and wsl.exe turns that Windows folder into
+   the Linux working directory, so labs/install.sh resolves wherever the checkout is. install.sh finds its own files
+   from its own location (dirname "$0"). The vanilla app's value stays as it is (shared behaviour, V4 1.1). */
+export const LAB_SETUP = 'wsl bash labs/install.sh';
 export const labs: Lab[] = legacy.LABS.map(l => {
   const names = l.skills.map(id => engine.skillById(id)?.sk ?? id);
   return { ...l, ...parseScript(labScripts.get(l.id) ?? ''), credits: names.filter((v, i) => names.indexOf(v) === i) };

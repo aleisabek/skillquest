@@ -66,7 +66,7 @@ function Loop({ t, a }: { t: Today; a: TodayActions }) {
   const won = useMilestones('today-steps', { ...Object.fromEntries(t.steps.map(s => [s.id, s.state === 'done' ? 1 : 0])), all: t.full ? 1 : 0 });
   return (
     <div className="sq-dtile sq-dloop" data-span="full">
-      <Dial key={t.doneCount} value={t.doneCount / 4} tone={t.full ? 'ok' : undefined} burst={won.has('all')} label={`Today’s loop: ${t.doneCount} of 4 steps done`}>{t.doneCount}/4</Dial>
+      <Dial value={t.doneCount / 4} tone={t.full ? 'ok' : undefined} burst={won.has('all')} label={`Today’s loop: ${t.doneCount} of 4 steps done`}>{t.doneCount}/4</Dial>
       <p className="sq-dnext"><span className="sq-label">Next up</span><b>{t.full ? 'Done for today ✓ · ' : ''}{t.next.label}</b></p>
       <div className="sq-dsteps" role="list" aria-label="Today’s loop">
         {t.steps.map(s => (
@@ -201,17 +201,21 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
         <span className="sq-pill" data-tone={t.streak ? 'ok' : undefined} title="Full days in a row">▲<span className="sq-pillword">streak</span><b>{t.streak}</b></span>
         <span className="sq-pill" data-priority="2" title="Security+ SY0-801 exam countdown">SY0-801 <b>{countdown(t.examDays)}</b></span>
       </header>
-      {t.ready ? (
-        <div ref={dash} className="sq-dash sq-m-stagger">
-          <Focus t={t} a={actions} />
-          <Loop t={t} a={actions} />
-          <Streak t={t} />
-          <Reviews t={t} a={actions} />
-          <Weakest t={t} a={actions} />
-          <Exam t={t} />
-          <Lab t={t} a={actions} />
-        </div>
-      ) : <div className="sq-dash"><p className="sq-dsmall">Making today’s plan…</p></div>}
+      {/* The grid and the loop tile stay mounted while today's plan is (re)made for one render, as after a Replace
+          import: the loop dial keeps its arc and glides to the new value instead of sweeping in again (V4 2.4). */}
+      <div ref={dash} className="sq-dash sq-m-stagger">
+        {t.ready && <Focus t={t} a={actions} />}
+        <Loop t={t} a={actions} />
+        {t.ready ? (
+          <>
+            <Streak t={t} />
+            <Reviews t={t} a={actions} />
+            <Weakest t={t} a={actions} />
+            <Exam t={t} />
+            <Lab t={t} a={actions} />
+          </>
+        ) : <p className="sq-dsmall">Making today’s plan…</p>}
+      </div>
     </section>
   );
 }

@@ -13,7 +13,8 @@ import { hasArtifact, Rich } from '../study/StudyStage';
 import { useFit } from '../study/fit';
 import { useTheme } from '../theme/ThemeProvider';
 import { examLeft, examPace } from './pace';
-import { IV_CATS, IV_SECS, type Drills, type ExamRun, type IvRun, type Outcome, type PbqRun, type Run, type SetRun, type TicketRun } from './drills';
+import { IV_CATS, IV_SECS, PATHS, type Drills, type ExamRun, type IvRun, type Outcome, type PbqRun, type Run, type SetRun, type TicketRun } from './drills';
+import { COMMANDS } from '../ref/reference';
 
 /** pace: drill/pace.ts (the question you are on keeps its allowance, so question 1 never starts "behind") */
 export const EXAM_PACE = 60;
@@ -35,7 +36,7 @@ const MODE = {
 type ModeId = keyof typeof MODE;
 const MARK: Record<string, string> = { picked: '●', right: '✓', wrong: '✕', mid: '◐' };
 const SPOKEN: Record<string, string> = { right: 'Right answer.', wrong: 'Your pick. Wrong.', mid: 'Your pick. Partly right.' };
-const SEG: Record<Outcome, string> = { right: 'right', assisted: 'assisted', wrong: 'wrong', shown: 'wrong' };
+const SEG: Record<Outcome, string> = { right: 'right', assisted: 'assisted', wrong: 'wrong', shown: 'wrong', skipped: 'wrong' };
 
 function Mode({ id, says }: { id: ModeId; says: string }) {
   const m = MODE[id];
@@ -98,10 +99,40 @@ function QuizBody({ r, d }: { r: SetRun; d: Drills }) {
   );
 }
 
+/* REFERENCE (V4 3.4): a collapsed control in the console's output region. It holds GENERAL material only: the
+   command reference from the Field kit (Terminal), the database's tables and the clause order (SQL), and how input is
+   read. None of it names a task's answer, so opening it is not a hint and never changes Cold Solve. The task's own
+   clue stays behind Hint (H), which does count. Expected columns are never listed here: a task that needs them
+   already says so in its own words. Grading is unchanged (Terminal: any accepted spelling; SQL: the rows returned). */
+const SQL_CLAUSES: Cell[][] = [['SELECT', 'the columns (or * for all, COUNT(*), AVG(col)...)'], ['FROM', 'the table; JOIN other ON a.col = b.col'], ['WHERE', 'filters rows before grouping'],
+  ['GROUP BY', 'one row per group'], ['HAVING', 'filters groups (after GROUP BY)'], ['ORDER BY', 'sorts: ASC or DESC'], ['LIMIT', 'keeps the first N rows']];
+function Reference({ kind, open, onToggle }: { kind: 'term' | 'sql'; open: boolean; onToggle: () => void }) {
+  return (
+    <div className="sq-dr-ref" data-open={open || undefined}>
+      <button type="button" className="sq-btn" data-kind="quiet" aria-expanded={open} aria-controls={`sq-ref-${kind}`} onClick={onToggle}
+        title="General reference: no hint credit is used">{open ? '▾' : '▸'} Reference</button>
+      {open && (
+        <div id={`sq-ref-${kind}`} className="sq-dr-refbody" role="region" aria-label={kind === 'term' ? 'Command reference' : 'Database reference'}>
+          <p className="sq-dsmall m-0">General reference: it does not count as a hint. {kind === 'term' ? 'Commands are typed as in Ubuntu; any correct spelling counts.' : 'Text in quotes must match the data exactly, capital letters included. Any correct query counts: it is graded by the rows it returns.'}</p>
+          {kind === 'sql' ? (
+            <>
+              <Table cols={DB.tickets.cols} rows={DB.tickets.rows} caption="tickets (assigned_to points to users.id)" />
+              <Table cols={DB.users.cols} rows={DB.users.rows} caption="users" />
+              <Table cols={['Clause', 'What it does (in this order)']} rows={SQL_CLAUSES} caption="Clause order" />
+            </>
+          ) : COMMANDS.map(g => <Table key={g.group} cols={['Command', 'What it does']} rows={g.items.map(c => [c.cmd, c.does])} caption={g.group} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TermBody({ r, d }: { r: SetRun; d: Drills }) {
   const e = r.entries[r.i]!, ex = e.ex as Extract<typeof e.ex, { kind: 'term' }>, t = ex.t, w = r.w;
   const log = useRef<HTMLPreElement>(null), input = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [w.lines.length, r.i]);   // pinned to the newest line
+  const [ref, setRef] = useState(false);
+  useLayoutEffect(() => { const el = log.current; if (el) el.scrollTop = el.scrollHeight; }, [w.lines.length, r.i, ref]);   // pinned to the newest line
+  useEffect(() => { setRef(false); }, [w.lines.length]);   // a command's answer is shown: the Reference closes
   useEffect(() => { if (!w.settled) input.current?.focus({ preventScroll: true }); }, [r.i, w.settled]);
   return (
     <div className="sq-dr-console">
@@ -109,16 +140,20 @@ function TermBody({ r, d }: { r: SetRun; d: Drills }) {
         <span className="sq-label sq-kicker">{t.chain ? `Scenario: ${t.chain.title} · step ${t.chain.i + 1} of ${t.chain.n}` : r.set === 'mix' ? `Question ${r.i + 1} of ${r.entries.length}` : `Task ${r.i + 1} of ${r.entries.length}`}</span>
         <p className="sq-question m-0">{t[0]}</p>
       </div>
-      <pre ref={log} className="sq-term sq-dr-pane sq-dr-log" aria-label="Terminal" aria-live="polite" tabIndex={0}>
-        {(t.out ?? []).map((l, i) => <span key={'o' + i} className={/^\$ /.test(l) ? 'c' : 'm'}>{l}</span>)}
-        <span className="m"># TASK: {t[0]}</span>
-        {w.lines.map((l, i) => <span key={i} className={l.tone === 'ok' ? 'k' : l.tone === 'bad' ? 'e' : l.tone === 'hint' ? 'n' : l.tone === 'cmd' ? 'c' : undefined}>{l.text}</span>)}
-      </pre>
+      {/* the Reference shares the output region with the log: open, it takes the log's place (the input stays) */}
+      <Reference kind="term" open={ref} onToggle={() => setRef(v => !v)} />
+      {!ref && (
+        <pre ref={log} className="sq-term sq-dr-pane sq-dr-log" aria-label="Terminal" aria-live="polite" tabIndex={0}>
+          {(t.out ?? []).map((l, i) => <span key={'o' + i} className={/^\$ /.test(l) ? 'c' : 'm'}>{l}</span>)}
+          <span className="m"># TASK: {t[0]}</span>
+          {w.lines.map((l, i) => <span key={i} className={l.tone === 'ok' ? 'k' : l.tone === 'bad' ? 'e' : l.tone === 'hint' ? 'n' : l.tone === 'cmd' ? 'c' : undefined}>{l.text}</span>)}
+        </pre>
+      )}
       {w.settled ? (
         r.set === 'mix' ? <p className="sq-dsmall m-0">This one was: <b>{e.skill}</b></p> : null
       ) : (
         <form className="sq-dr-input" onSubmit={ev => { ev.preventDefault(); d.set.command(w.draft); }}>
-          <label className="sq-label" htmlFor="sq-cmd">alei@skillquest:~$</label>
+          <label className="sq-label" htmlFor="sq-cmd">you@skillquest:~$</label>
           <input id="sq-cmd" ref={input} value={w.draft} onChange={ev => d.set.draft(ev.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label="Command" placeholder="type a command" />
           <button type="button" className="sq-btn" data-kind="quiet" data-show onClick={d.set.show} disabled={w.shown} title="Typing it in afterwards is practice only: no XP">Show answer</button>
           <button type="button" className="sq-btn" data-kind="quiet" onClick={d.set.skip} title="Counted as a miss, and noted in the journal">Skip</button>
@@ -130,7 +165,8 @@ function TermBody({ r, d }: { r: SetRun; d: Drills }) {
 
 function SqlBody({ r, d }: { r: SetRun; d: Drills }) {
   const e = r.entries[r.i]!, ex = e.ex as Extract<typeof e.ex, { kind: 'sql' }>, t = ex.t, w = r.w;
-  const [tables, setTables] = useState(false);
+  const [tables, setTables] = useState(false);   // the Reference, open
+  useEffect(() => { setTables(false); }, [w.out]);   // a run shows its result: the Reference closes
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (!w.settled) box.current?.focus({ preventScroll: true }); }, [r.i, w.settled]);
   return (
@@ -145,7 +181,6 @@ function SqlBody({ r, d }: { r: SetRun; d: Drills }) {
           <textarea id="sq-sql" ref={box} rows={3} value={w.draft} spellCheck={false} placeholder="SELECT …   (Ctrl+Enter runs it)"
             onChange={ev => d.set.draft(ev.target.value)} onKeyDown={ev => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); d.set.query(w.draft); } }} />
           <div className="sq-dr-row">
-            <button type="button" className="sq-btn" data-kind="quiet" aria-pressed={tables} onClick={() => setTables(v => !v)}>{tables ? 'Hide' : 'Show'} the tables</button>
             <span className="flex-1" />
             <button type="button" className="sq-btn" data-kind="quiet" data-show onClick={() => { setTables(false); d.set.show(); }} disabled={w.shown} title="Typing it in afterwards is practice only: no XP">Show answer</button>
             <button type="button" className="sq-btn" data-kind="quiet" onClick={d.set.skip} title="Counted as a miss, and noted in the journal">Skip</button>
@@ -153,12 +188,8 @@ function SqlBody({ r, d }: { r: SetRun; d: Drills }) {
         </div>
       )}
       <div className="sq-dr-pane sq-dr-out" aria-live="polite">
-        {tables && !w.settled ? (
-          <>
-            <Table cols={DB.tickets.cols} rows={DB.tickets.rows} caption="tickets (assigned_to points to users.id)" />
-            <Table cols={DB.users.cols} rows={DB.users.rows} caption="users" />
-          </>
-        ) : w.out ? (
+        <Reference kind="sql" open={tables} onToggle={() => setTables(v => !v)} />
+        {tables ? null : w.out ? (
           <>
             <p className="sq-verdict m-0" data-tone={w.out.tone}><span className="sq-mark" aria-hidden="true">{w.out.tone === 'ok' ? '✓' : w.out.tone === 'warn' ? '◐' : '✕'}</span><span>{w.out.text}</span></p>
             {w.out.note && <p className="sq-dsmall m-0">{w.out.note}{w.out.table ? ` · ${w.out.table.total} row${w.out.table.total === 1 ? '' : 's'}${w.out.table.total > w.out.table.rows.length ? ` (first ${w.out.table.rows.length} shown)` : ''}` : ''}</p>}
@@ -171,9 +202,20 @@ function SqlBody({ r, d }: { r: SetRun; d: Drills }) {
   );
 }
 
+/* COMPLETION, reported as it happened (V4 3.3). Unaided: solved with no hint and no answer shown. Guided: solved after
+   a hint. Missed: a wrong answer, a task left unsolved, or the answer shown and typed in (the engine counts that as not
+   solved, and awards nothing). Skipped: Skip pressed. COLD SOLVE is a Terminal or SQL set where every task was solved
+   unaided: one hint, shown answer or skip, or an ended set, rules it out. General Reference use does not count against
+   it (only the task's own Hint does). The XP line is the run's own award events (drills.ts `awarded`). */
+export function coldSolve(r: SetRun): boolean {
+  return r.set !== 'mix' && r.results.length === r.entries.length && r.results.length > 0 && r.results.every(o => o === 'right');
+}
 function SetSummary({ r }: { r: SetRun }) {
-  const n = { right: 0, assisted: 0, wrong: 0 };
+  const n = { right: 0, assisted: 0, wrong: 0, skipped: 0 };
   for (const o of r.results) n[o === 'shown' ? 'wrong' : o]++;
+  const consoleSet = r.set !== 'mix', cold = coldSolve(r), path = r.spec.set !== 'mix' && r.spec.path ? PATHS[r.spec.path] : null;
+  const notCold = [r.results.length < r.entries.length && 'the set was ended early', n.assisted && `${n.assisted} solved with a hint`,
+    n.wrong && `${n.wrong} missed or answer shown`, n.skipped && `${n.skipped} skipped`].filter(Boolean).join(', ');
   /* per skill, for a mixed set: how many right, and which of today's skills still need a right answer */
   const per = new Map<string, { skill: string; slot: number; right: number; n: number }>();
   r.entries.forEach((e, i) => { if (i >= r.results.length) return; const g = per.get(e.key) ?? { skill: e.skill, slot: e.slot, right: 0, n: 0 }; g.n++; const o = r.results[i]; if (o === 'right' || o === 'assisted') g.right++; per.set(e.key, g); });
@@ -182,13 +224,25 @@ function SetSummary({ r }: { r: SetRun }) {
     <div className="grid gap-[.9em] content-center">
       <div className="sq-zone" data-align="center">
         <span className="sq-label sq-kicker">Debrief</span>
-        <p className="sq-front m-0">{r.spec.set === 'mix' ? 'Mixed practice done' : `${n.right + n.assisted} of ${r.results.length} solved`}</p>
+        <p className="sq-front m-0">{r.spec.set === 'mix' ? 'Mixed practice done' : `${n.right + n.assisted} of ${r.entries.length} solved`}</p>
+        {cold && <p className="sq-stamp m-0" data-tone="ok" role="status"><span aria-hidden="true">❄</span> Cold Solve</p>}
       </div>
-      <div className="sq-tally sq-m-stagger">
-        <div data-tone="ok"><b>{n.right}</b><span className="sq-label">✓ right</span></div>
-        <div data-tone="warn"><b>{n.assisted}</b><span className="sq-label">◐ with a hint</span></div>
+      <div className="sq-tally sq-m-stagger" data-n={consoleSet ? 4 : undefined}>
+        <div data-tone="ok"><b>{n.right}</b><span className="sq-label">✓ {consoleSet ? 'unaided' : 'right'}</span></div>
+        <div data-tone="warn"><b>{n.assisted}</b><span className="sq-label">◐ {consoleSet ? 'guided' : 'with a hint'}</span></div>
         <div data-tone="bad"><b>{n.wrong}</b><span className="sq-label">✕ missed</span></div>
+        {consoleSet && <div><b>{n.skipped}</b><span className="sq-label">↷ skipped</span></div>}
       </div>
+      <p className="sq-dsmall m-0 sq-tnum" data-xp={r.xp}>This run awarded <b>+{r.xp} XP</b>.{consoleSet ? (cold ? ' Every task solved with no hint, no answer shown and no skip.' : notCold ? ` No Cold Solve: ${notCold}.` : '') : ''}</p>
+      {path && (
+        <div className="sq-note sq-pathnote" data-path={r.spec.set !== 'mix' ? r.spec.path : undefined}>
+          <span className="sq-label">{path.title} path · step 2 of 3 done</span>
+          <span>You practiced <b>{path.skill}</b>: {path.practiced}.</span>
+          {path.lab
+            ? <span>Next: the WSL lab <b>{path.labTitle}</b> puts the same skill on a real Ubuntu system. The dock’s main button opens it.</span>
+            : <><span>{path.bridge}</span><span>Next: the PBQ <b>{path.pbq}</b>. The dock’s main button starts it.</span></>}
+        </div>
+      )}
       {r.spec.set === 'mix' && (
         <>
           <ul className="sq-dr-list">{[...per.values()].map(g => <li key={g.skill}>{g.right ? '✓' : '✕'} {g.skill}: {g.right} of {g.n}{g.slot < 0 ? ' (older skill, mixed in)' : ''}</li>)}</ul>
@@ -206,7 +260,8 @@ function TicketBody({ r, d }: { r: TicketRun; d: Drills }) {
   if (r.done) {
     return (
       <div className="grid gap-[.9em] content-center">
-        <div className="sq-zone" data-align="center"><span className="sq-label sq-kicker">Ticket closed</span><p className="sq-front m-0">{sc.title}</p></div>
+        <div className="sq-zone" data-align="center"><span className="sq-label sq-kicker">Ticket closed</span><p className="sq-front m-0">{sc.title}</p>
+          <p className="sq-stamp m-0" data-tone="ok" role="status"><span aria-hidden="true">✓</span> Case Closed</p></div>
         <div className="sq-dr-score"><Dial key={r.pct} value={r.pct / 100} tone={r.pct >= 90 ? 'ok' : undefined} burst label={`Practice score ${r.pct} of 100`}>{r.pct}%</Dial>
           <p className="m-0">{r.pct >= 90 ? 'Ticket handled like a pro. This is exactly the thinking interviewers listen for.' : r.pct >= 70 ? 'Solid work. Re-read the feedback on the steps where you lost points, then play it again.' : 'Good practice. Play it again tomorrow; the order of the choices changes each time.'}</p></div>
         <p className="sq-dsmall m-0">A practice score: your best is kept. Interview tip: retell this as a “how would you handle…” answer.{r.mission ? ' Today’s Apply step is done.' : ''}</p>
@@ -372,7 +427,13 @@ function PbqBody({ r, d }: { r: PbqRun; d: Drills }) {
           {r.list.map((t, i) => { const v = r.res[i] ?? 0, sys = PBQ_STATION[t.title]?.[0] ?? t.title;
             return <li key={i}>{v === 1 ? '✓' : v >= 0.5 ? '◐' : '✕'} {sys} ({t.title}): {Math.round(v * 100)}%{v === 1 ? ', online' : v >= 0.5 ? ', partly restored' : ', offline'}</li>; })}
         </ul>
-        <p className="sq-dsmall m-0">On the real exam PBQs come first and take longer: many people flag them and come back after the multiple-choice questions.</p>
+        {r.path ? (
+          <div className="sq-note sq-pathnote" data-path={r.path}>
+            <span className="sq-label">{PATHS[r.path].title} path · step 3 of 3 done</span>
+            <span>You practiced the first moves after a leaked cloud key: contain, investigate, clean up, prevent.</span>
+            <span>Review: a policy question you missed is in Review’s mistake journal; it clears after right answers on two different days. The dock’s main button opens Review.</span>
+          </div>
+        ) : <p className="sq-dsmall m-0">On the real exam PBQs come first and take longer: many people flag them and come back after the multiple-choice questions.</p>}
       </div>
     );
   }
@@ -496,6 +557,13 @@ function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: num
   if (r.kind === 'set') {
     const segs = r.entries.map((_, i) => (i < r.results.length ? SEG[r.results[i]!] : i === r.i && !r.done ? 'now' : 'todo'));
     if (r.done) {
+      /* a learning path's step hands over to the next one (V4 3.1): the main button opens the matching lab */
+      const path = r.spec.set !== 'mix' && r.spec.path ? PATHS[r.spec.path] : null;
+      if (path?.pbq) { const pbq = path.pbq, id = r.spec.set !== 'mix' ? r.spec.path : undefined;
+        return { segs, at: r.results.length, quiet: { label: '✕ Close', on: d.end }, second: { label: 'Another set', on: d.set.again },
+          main: { label: <>Next: the PBQ {kbd('Enter')}</>, aria: `Next: the PBQ ${pbq}`, on: () => { if (d.start.pbqNamed(pbq, id)) a.onPbq?.(); }, dataKey: 'enter', title: `Start the PBQ "${pbq}"` } }; }
+      if (path?.lab && a.onLab) return { segs, at: r.results.length, quiet: { label: '✕ Close', on: d.end }, second: { label: 'Another set', on: d.set.again },
+        main: { label: <>Next: the lab {kbd('Enter')}</>, aria: `Next: open the lab ${path.labTitle}`, on: () => { d.end(); a.onLab?.(path.lab!); }, dataKey: 'enter', title: `Open the WSL lab "${path.labTitle}" in Hands-on` } };
       const again = r.spec.set !== 'mix' || r.entries.some((e, i) => e.slot >= 0 && r.results[i] !== 'right' && r.results[i] !== 'assisted');
       return { segs, at: r.results.length, quiet: { label: '✕ Close', on: d.end }, second: { label: 'Done', on: d.end, disabled: !again },
         main: again ? { label: <>{r.spec.set === 'mix' ? 'Another mixed set' : 'Another set'} {kbd('Enter')}</>, on: d.set.again, dataKey: 'enter' } : { label: <>Done {kbd('Enter')}</>, on: d.end, dataKey: 'enter' } };
@@ -546,13 +614,14 @@ function slotsFor(r: Run, d: Drills, a: DrillActions): { segs: string[]; at: num
         : { label: <>Next › {kbd('Enter')}</>, on: () => d.exam.go(r.i + 1), dataKey: 'enter' } };
   }
   const segs = r.list.map((_, i) => (i < r.res.length ? (r.res[i]! === 1 ? 'right' : r.res[i]! >= 0.5 ? 'assisted' : 'wrong') : i === r.i && !r.done ? 'now' : 'todo'));
+  if (r.done && r.path) return { segs, at: r.list.length, quiet: { label: '✕ Close', on: d.end }, second: { label: 'Done', on: d.end }, main: { label: <>Next: Review {kbd('Enter')}</>, on: () => { d.end(); a.onReview?.(); }, dataKey: 'enter' } };
   if (r.done) return { segs, at: r.list.length, quiet: { label: '✕ Close', on: d.end }, second: { label: 'Done', on: d.end }, main: { label: <>Another round {kbd('Enter')}</>, on: d.start.pbq, dataKey: 'enter' } };
   return { segs, at: r.i, quiet: { label: 'Show answer', on: () => d.pbq.check(true), disabled: !!r.after, title: 'No credit for this task' }, second: { label: '✕ End round', on: d.end },
     main: r.after ? { label: <>{r.i + 1 < r.list.length ? 'Next task' : 'See results'} {kbd('Enter')}</>, on: d.pbq.next, dataKey: 'enter' }
       : { label: <>{r.confirm ? 'Check anyway' : 'Check'} {kbd('Enter')}</>, on: () => d.pbq.check(), dataKey: 'enter' } };
 }
 
-export interface DrillActions { onStudy: (trackId: string) => void }
+export interface DrillActions { onStudy: (trackId: string) => void; onLab?: (labId: string) => void; onPbq?: () => void; onReview?: () => void }
 export function DrillDock({ drills: d, actions }: { drills: Drills; actions: DrillActions }) {
   const r = d.run!, s = slotsFor(r, d, actions);
   const [grid, setGrid] = useState(false);

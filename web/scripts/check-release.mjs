@@ -211,6 +211,59 @@ async function main() {
     })();
     if (!once.same || !once.main.startsWith('Next')) fail(`a held Enter did more than answer (${JSON.stringify(once)})`);
     else ok('a held Enter answers once and does not skip ahead');
+    /* V4 2.3: a held Enter on a FOCUSED native button. The button acts on Enter by itself, so the app's own handler
+       is not the only path: the repeats must be cancelled too. Guide Next turns one page; a drill's main action acts once. */
+    const heldOn = async (setup, sig) => {
+      const ready = await A.evaluate(setup);
+      if (!ready) return { ready };
+      const s0 = await A.evaluate(sig);
+      await A.key('Enter', { hold: true }); await A.evaluate(() => window.sqT.frame());
+      const s1 = await A.evaluate(sig);
+      for (let i = 0; i < 4; i++) await A.key('Enter', { repeat: true, hold: true });
+      await A.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await A.evaluate(() => window.sqT.frame());
+      return { ready, s0, s1, s2: await A.evaluate(sig) };
+    };
+    const guideHeld = await heldOn(async () => {
+      await window.sqT.nav('Guide');
+      const q = s => document.querySelector(s);
+      if (q('.sq-ls-filters input[type="search"]')) { const i = q('.sq-ls-filters input[type="search"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); await window.sqT.frame(); }
+      const main = () => q('.sq-dock [data-kind="primary"]');
+      if (/Open lesson/.test(main()?.textContent ?? '')) { main().click(); await window.sqT.frame(); }
+      for (let i = 0; i < 6 && !/^Next/.test(main()?.textContent.trim() ?? ''); i++) { main().click(); await window.sqT.frame(); }
+      if (!/^Next/.test(main()?.textContent.trim() ?? '')) return false;
+      main().focus(); return document.activeElement === main();
+    }, () => (document.querySelector('.sq-ls-cap')?.textContent ?? '') + ' | ' + (document.querySelector('.sq-dock [data-kind="primary"]')?.textContent ?? ''));
+    if (!guideHeld.ready) fail('held Enter (Guide): could not focus a Guide Next button');
+    else if (guideHeld.s0 === guideHeld.s1) fail(`held Enter (Guide): the first press did not act (${guideHeld.s0})`);
+    else if (guideHeld.s1 !== guideHeld.s2) fail(`held Enter on the focused Guide Next turned more than one page (${guideHeld.s0} → ${guideHeld.s1} → ${guideHeld.s2})`);
+    else ok(`held Enter on the focused Guide Next turns one page only ("${guideHeld.s0.split(' | ')[0].trim()}" → "${guideHeld.s1.split(' | ')[0].trim()}", then no change)`);
+    const drillHeld = await heldOn(async () => {
+      await window.sqT.nav('Job prep');
+      const q = s => document.querySelector(s);
+      q('[data-tab="practice"]')?.click(); await window.sqT.frame();
+      q('[data-practice="ticket:0"] .sq-btn')?.click(); await window.sqT.frame();
+      const o = q('.sq-drill .sq-opt:not(:disabled)'); if (!o) return false;
+      o.click(); await window.sqT.frame();
+      const main = q('.sq-dock [data-kind="primary"]'); if (!main || main.disabled) return false;
+      main.focus(); return document.activeElement === main;
+    }, () => (document.querySelector('.sq-drill .sq-kicker')?.textContent ?? '') + ' | ' + (document.querySelector('.sq-dock [data-kind="primary"]')?.textContent ?? '') + ' | ' + document.querySelectorAll('.sq-drill .sq-opt:disabled').length);
+    if (!drillHeld.ready) fail('held Enter (drill): could not focus a ticket\'s main action');
+    else if (drillHeld.s0 === drillHeld.s1) fail(`held Enter (drill): the first press did not act (${drillHeld.s0})`);
+    else if (drillHeld.s1 !== drillHeld.s2) fail(`held Enter on a focused drill action acted more than once (${drillHeld.s1} → ${drillHeld.s2})`);
+    else ok(`held Enter on a focused ticket action acts once ("${drillHeld.s0.split(' | ')[1].trim()}" → "${drillHeld.s1.split(' | ')[1].trim()}", then no change)`);
+    await A.evaluate(async () => { const b = [...document.querySelectorAll('.sq-dock .sq-btn')].find(x => /^✕ (End|Close)/.test(x.textContent.trim())); b?.click(); await window.sqT.frame(); });
+    /* a held key in a text field still repeats: the field gets every character (native editing is untouched) */
+    const fieldRepeat = await (async () => {
+      await A.evaluate(async () => { await window.sqT.nav('Guide'); const b = document.querySelector('.sq-wb-back'); if (b && b.getClientRects().length) { b.click(); await window.sqT.frame(); } const i = document.querySelector('.sq-ls-filters input[type="search"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); });
+      await A.key('s', { hold: true }); for (let i = 0; i < 3; i++) await A.key('s', { repeat: true, hold: true });
+      await A.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 's', code: 'KeyS', windowsVirtualKeyCode: 83 });
+      const v = await A.evaluate(() => document.querySelector('.sq-ls-filters input[type="search"]').value);
+      await A.evaluate(async () => { const i = document.querySelector('.sq-ls-filters input[type="search"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); await window.sqT.frame(); });
+      return v;
+    })();
+    if (fieldRepeat !== 'ssss') fail(`a held key in a text field did not repeat (value "${fieldRepeat}")`);
+    else ok('a held key in a text field still repeats ("ssss")');
     const typing = await (async () => {
       await A.evaluate(async () => { await window.sqT.nav('Guide'); const b = document.querySelector('.sq-wb-back'); if (b && b.getClientRects().length) { b.click(); await window.sqT.frame(); } document.querySelector('.sq-ls-filters input[type="search"]').focus(); });
       const xp = await A.evaluate(() => window.sqT.saved().xp);
@@ -230,7 +283,8 @@ async function main() {
       const layer = document.querySelector('.sq-lookfade'), anim = layer?.getAnimations()[0];
       const r = { theme0, theme1: document.documentElement.dataset.theme, layer: !!layer, dur: anim?.effect.getTiming().duration, textNow: getComputedStyle(document.body).color !== color0,
         focus: document.activeElement === btn, draft: input.value, screen: document.querySelector('.sq-navitem[aria-current="page"]')?.textContent.trim() };
-      await new Promise(res => setTimeout(res, 260));
+      /* removed when its 180ms run finishes; a loaded headless renderer can deliver that frame late, so allow 1s */
+      for (let t = 0; t < 20 && document.querySelector('.sq-lookfade'); t++) await new Promise(res => setTimeout(res, 50));
       r.gone = !document.querySelector('.sq-lookfade');
       return r;
     });
@@ -433,6 +487,43 @@ async function main() {
     else if (declined !== kept) fail('a declined Replace still changed the progress');
     else ok('Replace asks first; declining leaves the progress as it was');
     await A.evaluate(async () => { const c = document.querySelector('#sq-looks input[type="checkbox"]'); if (c.checked) c.click(); document.querySelector('#sq-looks').hidePopover(); });
+
+    /* V4 2.4: a dial keeps its arc when its value changes. Today's loop goes up (a merged backup ticks Apply), then down
+       to zero (an accepted Replace): the same SVG arc stays mounted, moves by a transition in Full, the number changes
+       at once, and at zero the arc is hidden, not removed. */
+    {
+      const today = await A.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+      const cur = JSON.parse(await A.evaluate(() => localStorage.getItem('skillquest-web-v1')));
+      const up = { ...cur, days: { ...cur.days, [today]: { ...(cur.days[today] ?? {}), apply: true, learn: true } } };
+      const upFile = path.join(out, 'dial-up.json'); fs.writeFileSync(upFile, JSON.stringify(up));
+      const downFile = path.join(out, 'dial-down.json'); fs.writeFileSync(downFile, JSON.stringify({ ...cur, days: {} }));
+      const read = () => A.evaluate(() => { const a = document.querySelector('.sq-dloop .sq-dial-arc'); return a ? { same: a === window.__sqArc, zero: 'zero' in a.dataset, num: a.closest('.sq-dial').querySelector('b').textContent, off: getComputedStyle(a).strokeDashoffset, trans: a.getAnimations().map(x => x.transitionProperty ?? x.animationName ?? '').join(','), dur: getComputedStyle(a).transitionDuration } : null; });
+      await A.evaluate(async () => { await window.sqT.nav('Today'); window.__sqArc = document.querySelector('.sq-dloop .sq-dial-arc'); });
+      const d0 = await read();
+      await A.evaluate(async () => { document.querySelector('.sq-lookbtn').click(); await window.sqT.frame(); });
+      await A.send('DOM.setFileInputFiles', { nodeId: await fileInput(), files: [upFile] });
+      await sleep(30);
+      const d1 = await read();
+      await sleep(700);
+      const d1b = await read();
+      answer.accept = true;
+      await A.evaluate(async () => { const c = document.querySelector('#sq-looks input[type="checkbox"]'); if (!c.checked) c.click(); await window.sqT.frame(); });
+      await A.send('DOM.setFileInputFiles', { nodeId: await fileInput(), files: [downFile] });
+      await sleep(700);
+      const d2 = await read();
+      answer.accept = false;
+      await A.evaluate(async () => { const c = document.querySelector('#sq-looks input[type="checkbox"]'); if (c.checked) c.click(); document.querySelector('#sq-looks').hidePopover(); await window.sqT.frame(); });
+      const bad = [];
+      if (!d0 || !d0.same) bad.push('no loop dial on Today');
+      else {
+        if (!d1?.same || !d1b?.same || !d2?.same) bad.push(`the arc was remounted (${[d1, d1b, d2].map(d => d?.same).join('/')})`);
+        if (d1 && d1.num === d0.num) bad.push(`the number did not change on the increase (${d0.num})`);
+        if (d1 && !/stroke-dashoffset/.test(d1.trans) && d1.off === d1b?.off) bad.push(`no glide on the increase (${JSON.stringify(d1)})`);
+        if (!d2?.zero || !/^0\//.test(d2?.num ?? '')) bad.push(`at zero the arc is not hidden or the number is wrong (${JSON.stringify(d2)})`);
+      }
+      if (bad.length) fail('dial in place: ' + bad.join('; '));
+      else ok(`Today's dial updates in place: ${d0.num} → ${d1.num} (glides, ${d1.dur}) → ${d2.num}; the same arc element throughout, hidden at zero`);
+    }
 
     // OS REDUCED MOTION: the app goes Calm by itself; a look change is instant and a keycap press has no animation
     await A.size(1366, 768);

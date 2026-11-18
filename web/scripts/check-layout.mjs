@@ -850,7 +850,7 @@ async function main() {
   const bin = findBrowser();
   const skip = why => { if (process.env.CI) { console.log('FAIL cannot run in CI:', why); process.exit(1); } console.log('layout check skipped:', why); };
   if (!bin) return skip('no Chrome or Edge installed');
-  const html = path.join(here, '..', 'dist', 'index.html');
+  const html = process.env.SQ_HTML ? path.resolve(process.env.SQ_HTML) : path.join(here, '..', 'dist', 'index.html');
   if (!fs.existsSync(html)) { console.log('FAIL dist/index.html not found: run npm run build first'); process.exit(1); }
   const profile = path.join(here, '..', '.tmp', 'browser-profile');   // reused every run, never deleted
   fs.mkdirSync(profile, { recursive: true });
@@ -910,14 +910,20 @@ async function main() {
       // each size starts 28 lessons further down the list (14 looks and layouts, two lessons each), so the five sizes cover all of them
       const guide = { ids: LESSON_IDS, scenes: SCENE_IDS, old: OLD_READ, start: Math.max(0, SIZES.indexOf(size)) * 28 };
       await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: size.width < 600 });
+      // start every size from an empty save, so the walk is the same each run (this profile's copy of the React app's own
+      // keys). The seed is written by a script that runs before the page's own code, once per size: writing it into a
+      // loaded page raced the app's own saves (a save from that page could land after the seed and before the reload,
+      // and the size then began with the previous size's progress: no recall page, every lab already passed).
+      const seedOnce = `if (sessionStorage.getItem('sq-layout-seed') !== ${JSON.stringify(size.name)}) {
+        localStorage.setItem('skillquest-web-v1', ${JSON.stringify(JSON.stringify(SEED))}); localStorage.removeItem('skillquest-web:labs');
+        sessionStorage.setItem('sq-layout-seed', ${JSON.stringify(size.name)}); }`;
+      const { identifier: seedId } = (await send('Page.addScriptToEvaluateOnNewDocument', { source: seedOnce })).result;
       const load = new Promise(r => { loaded = r; });
       await send('Page.navigate', { url: pathToFileURL(html).href });
       await within(load, 30000, 'page load'); await sleep(300);
-      // start every size from an empty save, so the walk is the same each run (this profile's copy of the React app's own keys)
-      await send('Runtime.evaluate', { expression: `localStorage.setItem('skillquest-web-v1', ${JSON.stringify(JSON.stringify(SEED))}); localStorage.removeItem('skillquest-web:labs')` });
-      const again = new Promise(r => { loaded = r; });
-      await send('Page.reload');
-      await within(again, 30000, 'page reload'); await sleep(300);
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: seedId });
+      const seeded = (await send('Runtime.evaluate', { expression: `(() => { const S = JSON.parse(localStorage.getItem('skillquest-web-v1') || '{}'); return !!S.lessons?.[${JSON.stringify(OLD_READ.id)}] && !(S.xp > 0) && !localStorage.getItem('skillquest-web:labs'); })()`, returnByValue: true })).result.result.value;
+      if (!seeded) { bad++; console.log(`FAIL ${size.name}: the size did not start from the seed save`); }
       const res = await send('Runtime.evaluate', { expression: `(${WALK})(${JSON.stringify(LABS)}, ${JSON.stringify(guide)})`, awaitPromise: true, returnByValue: true }, SIZE_TIMEOUT_MS);
       if (res.result.exceptionDetails) { bad++; console.log('FAIL', size.name, res.result.exceptionDetails.exception?.description ?? res.result.exceptionDetails.text); continue; }
       const { problems, steps, scrolled, dashSteps, dashScrolled, retries, labSteps, labsPassed, guideSteps, lessonsWalked, lessonsRead, scenesWalked, pagesSplit, stripScrolled, recallSeen, drillSteps, drillsDone } = res.result.result.value;
