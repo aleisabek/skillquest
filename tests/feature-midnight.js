@@ -125,5 +125,14 @@ if (p10.day !== X || p10.ids.length !== 3) fail('an old plan should be replaced 
 if (p10.ids.includes(A)) fail('a skill that just held a slot 2 days running should rest', p10.ids);
 if (!p10.seen || p10.seen[A] !== '2026-11-19') fail('the old plan\'s skills should be remembered as seen', JSON.stringify(p10.seen));
 
+/* 11. the study day starts at 4 a.m.: the real dayStr, with the clock faked (local times) */
+const realDayStr = line('function dayStr(');
+const dayAt = (iso, arg) => { const c = { R: Date }; vm.createContext(c);
+  vm.runInContext('const Date = class extends R { constructor(...a){ super(...(a.length ? a : [' + JSON.stringify(iso) + '])); } };\n' + realDayStr +
+    '\nglobalThis.r = ' + (arg ? 'dayStr(new Date(' + JSON.stringify(arg) + '))' : 'dayStr()') + ';', c); return c.r; };
+[['2026-11-20T23:30:00', '2026-11-20'], ['2026-11-21T00:10:00', '2026-11-20'], ['2026-11-21T03:59:00', '2026-11-20'], ['2026-11-21T04:00:00', '2026-11-21'], ['2026-11-21T12:00:00', '2026-11-21']]
+  .forEach(([now, want]) => { const got = dayAt(now); if (got !== want) fail('at ' + now + ' the study day should be ' + want + ', got ' + got); });
+if (dayAt('2026-11-21T01:00:00', '2026-11-21T01:00:00') !== '2026-11-21') fail('a date passed in must not be shifted');
+
 console.log(bad ? bad + ' midnight/rotation check(s) FAILED' : '✔ midnight rollover and Today rotation OK');
 process.exit(bad ? 1 : 0);

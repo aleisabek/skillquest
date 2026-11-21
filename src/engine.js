@@ -30,7 +30,9 @@ function migrateTerm(st){
   return st;
 }
 
-function dayStr(d){ d = d || new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+/* The study day starts at 4 a.m., not midnight: anything done before then counts for the evening before, so a late
+   session never uses up the next day's loop. Only "now" shifts; a date passed in is read as it is. */
+function dayStr(d){ const now = !d; d = d || new Date(); if(now) d.setHours(d.getHours() - 4); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function addDays(str, n){ const d = new Date(str+'T12:00:00'); d.setDate(d.getDate()+n); return dayStr(d); }
 function dayNum(){ return Math.floor(new Date(dayStr()+'T12:00:00').getTime()/86400000); }
 function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
