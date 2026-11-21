@@ -119,7 +119,9 @@ function vLesson(id, mission, opts){
   /* a lesson counts as read when you finish it (Practice or Back), not when it opens. From today's plan (mission
      'p0'..'p2') that can complete the Learn step, and its practice is that slot's exercises. */
   const fromPlan = /^p[0-2]$/.test(mission||'');
-  const markRead = ()=>{ S.lessons = S.lessons || {}; S.lessons[id] = dayStr(); S.days[dayStr()] = S.days[dayStr()] || {}; afterStep(); save(); };
+  /* the midnight rule (completeMission): a lesson opened before midnight is read on that day, so it never ticks the new day's Learn */
+  const day0 = dayStr();
+  const markRead = ()=>{ S.lessons = S.lessons || {}; S.lessons[id] = day0; S.days[day0] = S.days[day0] || {}; afterStepOn(day0); save(); };
   const v = skillScore(id), [st, cls] = skillStatus(id);
   /* Coming back to a lesson read on an earlier day: recall what you remember first, then reread (recallCard below). */
   const readOn = (S.lessons||{})[id], returning = !preview && !!readOn && readOn !== dayStr();
@@ -167,7 +169,9 @@ function vLesson(id, mission, opts){
     queueMicrotask(()=>{ const t = $('#recallText'); if(t) t.focus(); });
   }
   /* after the lesson: today's plan goes on to its next step (another lesson, or the mixed set); otherwise 6 problems */
-  const goOn = ()=>{ markRead(); if(fromPlan){ go('today'); const n = $('#nextUp'); if(n) n.click(); } else startSkill(s, 6, null); };
+  const goOn = ()=>{ markRead();
+    if(fromPlan && day0 !== dayStr()){ go('today'); toast('Past midnight: that lesson counted for '+day0+'. Today\'s loop starts fresh.', 5000); }
+    else if(fromPlan){ go('today'); const n = $('#nextUp'); if(n) n.click(); } else startSkill(s, 6, null); };
   if($('#toLabs')) $('#toLabs').onclick = e=>{ e.preventDefault(); markRead(); go('labs'); };
   $('#prac').onclick = goOn;
   $('#back').onclick = ()=>{ markRead(); go(fromPlan ? 'today' : 'skills'); };

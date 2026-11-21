@@ -260,7 +260,7 @@ function vToday(){
     (!saveBlocked && !hasProgress() ? '<div class="slim">👋 Studied SkillQuest in another browser, profile or on your phone? Merge that backup so your progress follows you. <button id="fixMerge">Merge a backup</button></div>' : '')+
     (backupDue() ? '<div class="slim">💾 '+(S.lastBackup ? 'Last backup '+esc(S.lastBackup)+'.' : 'No backup yet.')+' <button id="bk">'+(PHONE?'Copy backup':'Back up now')+'</button></div>' : '')+
     (journal().some(labDue) ? '<div class="slim">🧭 Permissions pilot: your delayed check is due. In Ubuntu: <code>sq-lab start '+esc(pilotEvidence().round.recheck)+'</code> <button id="pilotDue">Open the pilot</button></div>' : '')+
-    '<h1>Today\'s loop</h1>'+syncNote()+(examFirst ? '<div class="card exfirst">'+sessionCard(true)+'</div>' : '')+
+    '<h1 data-day="'+dayStr()+'">Today\'s loop</h1>'+syncNote()+(examFirst ? '<div class="card exfirst">'+sessionCard(true)+'</div>' : '')+
     '<div class="bento"><div class="card today hero"><div class="row" style="justify-content:space-between"><span class="ring" style="--p:'+(doneN*25)+'" aria-hidden="true"><span>'+doneN+'/4</span></span><b>'+doneN+' of 4 done</b><span class="small">'+(isFullDay(S.days[dayStr()]) ? 'Full day ✓' : next ? '~'+Math.max(mins,1)+' min left' : '')+'</span></div>'+
       /* the one thing to do now leads the card, so it is on screen without scrolling (phone included) */
       '<div class="row nextrow">'+(next ? '<button class="primary" id="nextUp">Next up: '+next[0]+'</button>' : '<b class="donetoday">Orbit reached: done for today ✓</b> <span class="small">That\'s the daily loop. Stop here, or keep going below.</span> <button id="logGo">🎙 Captain\'s log (1 min)</button>')+'</div>'+
@@ -474,7 +474,7 @@ function startQuiz(tid, n, mission, list, lv, endless, sk){
     items = endless ? fresh : shuffle(items.slice(0, n - fresh.length).concat(fresh));
   }
   if(!items.length){ toast('Quiz questions for this level are coming soon'); return; }
-  const sess = {items, i:0, right:0, mission, tid, lv, endless, sk};
+  const sess = {items, i:0, right:0, mission, tid, lv, endless, sk, day:dayStr()};   /* day: the midnight rule (completeMission) */
   quizStep(sess);
 }
 /* Signal decoding: each quiz round carries a scrambled transmission (one of the study tips). Every right answer
@@ -505,7 +505,7 @@ function quizStep(s){
   const advance = ()=>{ s.i++; s.showChoices = false; s.usedChoices = false; quizStep(s); };
   const finish = (ok, viaChoice, your, picked)=>{
     /* Mistake journal: retries update their entry; new misses are saved with your answer. */
-    if(idx.journal){ if(journalResult(idx.journal, ok)) noteReview(); if(ok){ s.right++; addXP(10); } }
+    if(idx.journal){ if(journalResult(idx.journal, ok)) noteReview(s.day); if(ok){ s.right++; addXP(10); } }
     else {
       if(!ok) addMistake(q, {kind:'quiz', your, sid, qi: isGen ? null : idx});
       if(isGen){
@@ -516,7 +516,7 @@ function quizStep(s){
         const fade = quizStatus(idx) === 'fading';
         if(ok){ s.right++; quizRight(quizId(idx)); addXP(10); }
         else { S.miss[quizId(idx)] = true; (S.missAt = S.missAt || {})[quizId(idx)] = dayStr(); save(); }
-        if(fade) noteReview();   /* reviewing a fading question counts, right or wrong (wrong moves it to Learning) */
+        if(fade) noteReview(s.day);   /* reviewing a fading question counts, right or wrong (wrong moves it to Learning) */
       }
     }
     { const sg = view.querySelector('.signal'); if(sg) sg.outerHTML = sigHTML(s); }
@@ -586,7 +586,7 @@ function startCards(tid, n, mission, list, lv){
     $('#home').onclick=()=>go('today'); return;
   }
   const items = pool.slice(0,n);
-  cardStep({items, first:items.length, i:0, flipped:false, mission, tid, good:0, missed:[], held: pool.length < n ? held : 0});
+  cardStep({items, first:items.length, i:0, day:dayStr(), flipped:false, mission, tid, good:0, missed:[], held: pool.length < n ? held : 0});
 }
 function psToggle(){ return '<button class="chip" id="psBtn" title="Show or hide the PowerShell line on Linux cards">PowerShell: '+(psOn()?'shown':'hidden')+'</button>'; }
 function bindPsToggle(){ const b = $('#psBtn'); if(b) b.onclick = ()=>{ setPref('skillquest-ps', psOn()?'off':'on'); applyPs(); b.textContent = 'PowerShell: '+(psOn()?'shown':'hidden'); }; }
@@ -616,7 +616,7 @@ function cardStep(s){
     const rate = good=>{
       const prior = S.cards[cardId(idx)], next = rateCard(prior, good);
       if(next) S.cards[cardId(idx)] = next;
-      if(next && prior) noteReview();   /* a due card (not a brand-new one) counts toward today's reviews */
+      if(next && prior) noteReview(s.day);   /* a due card (not a brand-new one) counts toward today's reviews */
       if(good && !retry){ s.good++; if(next) addXP(5); else save(); }
       else save();
       /* a miss is asked once more at the end of this session (no box change: it is now due tomorrow) */
@@ -701,7 +701,7 @@ function startTerm(n, mission, lv, sk){
   if(chain){ items = items.slice(0, Math.max(n - 2, 1)).concat(chain); rememberRecent(S.recent, 'chain', [chainKey(chain)]); }
   rememberRecent(S.recent, 'term', items.filter(Array.isArray).map(termKey)); save();
   if(!items.length){ toast('No terminal tasks for this yet'); return; }
-  const s = {items, i:0, mission, lv, sk, lines:[], hinted:false, right:0};
+  const s = {items, i:0, day:dayStr(), mission, lv, sk, lines:[], hinted:false, right:0};
   termStep(s);
 }
 function termStep(s){
@@ -771,6 +771,7 @@ function vInterview(){
 let timerT = null;
 function stopTimer(){ if(timerT){ clearInterval(timerT); timerT=null; } }
 function startIV(i, mission){
+  const day0 = dayStr();   /* the midnight rule (completeMission): the rep counts for the day it started */
   current = 'interview'; header(); stopTimer();
   const q = IV[i];
   view.innerHTML = '<h1>🎤 Interview rep</h1><div class="card"><div class="small">'+IVCATS.find(c=>c[0]===q.c)[1]+'</div><p class="q">'+esc(q.q)+'</p><p class="small">💡 '+esc(q.tip)+'</p>'+
@@ -797,7 +798,7 @@ function startIV(i, mission){
       const r = +b.dataset.r, id='i'+i;
       S.iv[id] = Math.max(S.iv[id]||0, r);
       addXP([0,10,15,25][r], 'Interview rep');
-      if(mission) completeMission(mission);
+      if(mission) completeMission(mission, day0);
       const nextI = (i+1) % IV.length;
       $('#after').insertAdjacentHTML('beforeend','<div class="row" style="margin-top:14px"><button class="primary" id="nxt">Next question</button><button id="home">Back to Today</button></div>');
       $('#after').querySelectorAll('[data-r]').forEach(x=>x.disabled=true);
@@ -838,7 +839,7 @@ function startSQL(n, mission, lv, sk){
   }
   rememberRecent(S.recent, 'sql', items.filter(Array.isArray).map(sqlKey)); save();
   if(!items.length){ toast('No SQL challenges for this yet'); return; }
-  sqlStep({items, i:0, mission, lv, sk, right:0, hinted:false});
+  sqlStep({items, i:0, day:dayStr(), mission, lv, sk, right:0, hinted:false});
 }
 function sqlStep(s){
   if(s.i >= s.items.length){
@@ -966,7 +967,7 @@ function vTickets(){
 }
 function playTicket(i, mission){
   current = 'tickets'; header();
-  ticketStep({i, step:0, score:0, mission});
+  ticketStep({i, step:0, score:0, mission, day:dayStr()});
 }
 function ticketStep(st){
   const sc = SCEN[st.i];
@@ -995,7 +996,7 @@ function ticketEnd(st){
   const prev = S.tickets[sc.id];
   S.tickets[sc.id] = Math.max(prev||0, pct);
   addXP(Math.round(pct/4), 'Ticket closed');
-  if(st.mission) completeMission(st.mission);
+  if(st.mission) completeMission(st.mission, st.day);
   const verdict = pct>=90 ? 'Ticket handled like a pro. This is exactly the thinking interviewers listen for.'
     : pct>=70 ? 'Solid work. Re-read the feedback on the steps where you lost points, then play it again.'
     : 'Good practice. Play it again tomorrow; the order of the choices changes each time.';
@@ -1456,6 +1457,16 @@ function blip(kind){
   ['pointermove','pointerdown','keydown','wheel','touchstart','scroll'].forEach(e=>addEventListener(e, wake, {passive:true}));
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ clearTimeout(t); sleep(); } else wake(); });
   wake(); settleSoon();   /* the first screen settles too, not only screens reached through go() */
+})();
+
+/* A new calendar day always opens a fresh Today: an open Today screen drawn on an earlier date redraws itself (checked
+   each minute and whenever the window comes back), so last night's finished loop never stands in for the new day's.
+   Only the Today screen itself carries the date marker, so a lesson or practice set in progress is never interrupted. */
+(function(){
+  const check = ()=>{ const h = view.querySelector('h1[data-day]'); if(h && h.dataset.day !== dayStr() && !document.hidden) go('today'); };
+  setInterval(check, 60000);
+  document.addEventListener('visibilitychange', check);
+  addEventListener('focus', check);
 })();
 
 /* Display panel */

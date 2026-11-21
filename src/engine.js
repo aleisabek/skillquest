@@ -315,6 +315,9 @@ function trackOpen(tid){
 /* "Security L1 54/70 · Networking L1 41/70": the honest distance to unlocking a gated track (floored, so 69.6 never reads 70/70) */
 function unlockText(tid){ return (PATH.after[tid] || []).map(t=>track(t).name+' L1 '+Math.floor(trackL1Avg(t))+'/'+PATH.solid).join(' · '); }
 const PRACTICE_N = 4;
+/* Today's rotation (dailyPlan): days in a row a skill may hold a slot, then days off before it returns */
+const PLAN_RUN = 2;
+const restDays = v=>1 + Math.min(3, Math.floor(v / 30));
 function pathSkills(){ return allSkills().filter(s=>PATH.weights[s.tid] && lessonFor(s.id)); }
 const skillLevel = s=>Math.min(...s.lvs);
 function trackL1Avg(tid){
@@ -330,20 +333,36 @@ function dailyPlan(){
   /* how many days in a row each skill has held a slot; a skill that has held one 3 days running steps aside for a new one */
   const prev = S.plan && S.plan.day === addDays(d, -1) ? S.plan : null, runs0 = (prev && prev.runs) || {};
   const run = s=>prev && prev.ids.includes(s.id) ? (runs0[s.id] || 1) : 0;
+  /* seen: the last day each skill held a slot, carried from plan to plan (plans saved before this have none: those
+     skills simply count as not seen) */
+  const old = S.plan && S.plan.day < d ? S.plan : null, seen = Object.assign({}, (S.plan && S.plan.seen) || {});
+  if(old) old.ids.forEach(id=>{ if(!(seen[id] >= old.day)) seen[id] = old.day; });
   const M = S.mastery||{}, tie = s=>hashStr(s.id+d);
+  /* Rotation: a skill holds a slot at most PLAN_RUN days in a row, then rests before Today brings it back: 1 day off
+     under 30%, 2 under 60%, 3 under 90%, else 4, so a skill stuck at a middling score no longer comes back every day.
+     It still turns up in mixed practice (mixOlder) while it rests. Among skills free to return, the one away longest
+     goes first. When everything is resting, the fill-up below still uses them. */
+  const ago = s=>seen[s.id] ? daysSince(seen[s.id]) : 1e4;
+  const resting = s=>run(s) ? run(s) >= PLAN_RUN : !!seen[s.id] && ago(s) <= restDays(skillScore(s.id));
   /* a later-stage track is taught in its own order: only its first unstarted skill is offered (Scoping before anything offensive) */
   const firstNew = tid=>pathSkills().find(x=>x.tid===tid && !M[x.id]);
   const pool = pathSkills().filter(s=>trackOpen(s.tid) && (skillLevel(s)===1 || trackL1Avg(s.tid) >= PATH.solid) && (!isGated(s.tid) || M[s.id] || firstNew(s.tid) === s));
   /* at most PATH.gatedMax of the day's skills may come from a gated (later-stage) track */
   const room = s=>!isGated(s.tid) || ids.filter(id=>isGated(skillById(id).tid)).length < PATH.gatedMax;
-  const key = s=>M[s.id] ? [0, skillScore(s.id), 0, tie(s)] : [1, -PATH.weights[s.tid], skillLevel(s), tie(s)];
-  const cmp = (a,b)=>{ const x = key(a), y = key(b); for(let i=0;i<4;i++) if(x[i] !== y[i]) return x[i] - y[i]; return 0; };
-  const need = pool.filter(s=>skillScore(s.id) < PATH.solid).sort((a,b)=>(run(a) >= 3) - (run(b) >= 3) || cmp(a,b));
-  const ids = [];
-  for(const s of need){ if(ids.length < 2 && room(s) && !ids.some(id=>skillById(id).tid === s.tid)) ids.push(s.id); }
+  /* started skills: yesterday's (finishing their run) first, then the weakest, the longest away breaking ties; then new ones */
+  const key = s=>M[s.id] ? [0, run(s) ? 0 : 1, skillScore(s.id), -ago(s), tie(s)] : [1, -PATH.weights[s.tid], skillLevel(s), 0, tie(s)];
+  const cmp = (a,b)=>{ const x = key(a), y = key(b); for(let i=0;i<5;i++) if(x[i] !== y[i]) return x[i] - y[i]; return 0; };
+  const need = pool.filter(s=>skillScore(s.id) < PATH.solid && !resting(s)).sort(cmp);
+  const ids = [], other = s=>!ids.some(id=>skillById(id).tid === s.tid);
+  /* slot 1: the started skill most in need (yesterday's new skill finishing its run, else the weakest one free to
+     return); slot 2: a new skill from another track, so new material keeps arriving while older skills are still weak
+     (they come back in slot 1 and the third slot as their rest ends); then need order */
+  const first = need.find(room); if(first) ids.push(first.id);
+  const newOne = need.find(s=>!M[s.id] && room(s) && !ids.includes(s.id) && other(s)); if(newOne) ids.push(newOne.id);
+  for(const s of need){ if(ids.length < 2 && room(s) && !ids.includes(s.id) && other(s)) ids.push(s.id); }
   for(const s of need){ if(ids.length < 2 && room(s) && !ids.includes(s.id)) ids.push(s.id); }
   /* any started skill can come back here, including Level 2 skills whose track foundations have since dipped */
-  const slipping = pathSkills().filter(s=>trackOpen(s.tid) && M[s.id] && !ids.includes(s.id) && room(s)).sort((a,b)=>skillScore(a.id)-skillScore(b.id) || tie(a)-tie(b));
+  const slipping = pathSkills().filter(s=>trackOpen(s.tid) && M[s.id] && !ids.includes(s.id) && room(s) && !resting(s)).sort((a,b)=>skillScore(a.id)-skillScore(b.id) || ago(b)-ago(a) || tie(a)-tie(b));
   const tracksSoFar = ids.map(id=>skillById(id).tid);
   /* third slot: a skill that has really slipped (under PATH.solid) first; then an opened later-stage track, so
      later-stage tracks don't wait behind every half-learned skill once unlocked; then a mildly slipping skill; then a new skill elsewhere.
@@ -351,16 +370,18 @@ function dailyPlan(){
   const gatedFree = need.filter(s=>isGated(s.tid) && room(s) && !ids.includes(s.id)), gatedNext = gatedFree[0];
   const practicedLately = tid=>pathSkills().some(s=>s.tid===tid && M[s.id] && M[s.id].last && daysSince(M[s.id].last) < 3);
   const gatedStale = gatedFree.find(s=>!practicedLately(s.tid));
-  const third = gatedStale || slipping.find(s=>skillScore(s.id) < PATH.solid) || gatedNext
+  /* a skill introduced yesterday gets its second day (its run) here when slot 1 went to another */
+  const third = gatedStale || slipping.find(s=>run(s) === 1 && skillScore(s.id) < 85) || slipping.find(s=>skillScore(s.id) < PATH.solid) || gatedNext
     || slipping.find(s=>skillScore(s.id) < 85)
     || need.find(s=>room(s) && !ids.includes(s.id) && !tracksSoFar.includes(s.tid)) || need.find(s=>room(s) && !ids.includes(s.id)) || slipping[0];
   if(third) ids.push(third.id);
   /* everything solid: keep it fresh with the weakest path skills, different tracks first */
-  const rest = pool.slice().sort((a,b)=>skillScore(a.id)-skillScore(b.id) || tie(a)-tie(b));
+  const rest = pool.slice().sort((a,b)=>resting(a)-resting(b) || skillScore(a.id)-skillScore(b.id) || ago(b)-ago(a) || tie(a)-tie(b));
   for(const s of rest) if(ids.length < 3 && room(s) && !ids.includes(s.id) && !ids.some(id=>skillById(id).tid === s.tid)) ids.push(s.id);
   for(const s of rest) if(ids.length < 3 && room(s) && !ids.includes(s.id)) ids.push(s.id);
   const runs = {}; ids.slice(0, 3).forEach(id=>{ runs[id] = prev && prev.ids.includes(id) ? (runs0[id] || 1) + 1 : 1; });
-  S.plan = {day:d, ids:ids.slice(0, 3), runs, apply:applyRep(ids[0])};
+  /* prev: the plan this one replaces, so a session that crossed midnight can still settle that day (settlePastDay) */
+  S.plan = {day:d, ids:ids.slice(0, 3), runs, apply:applyRep(ids[0]), seen, prev:old ? {day:old.day, ids:old.ids.slice()} : null};
   save();
   return S.plan;
 }
@@ -404,13 +425,30 @@ function afterStep(){ syncPlanFlags(); checkReviews(); checkFullDay(); }
    don't count), so a slot can't be ticked by skipping through it. Other missions complete as before. */
 function finishMission(s){
   if(/^p[0-2]$/.test(s.mission) && !(s.right >= 1)){ toast('Not counted for today: get at least one right without revealing it. Try a fresh set.', 5000); return false; }
-  completeMission(s.mission); return true;
+  completeMission(s.mission, s.day); return true;
 }
-function completeMission(key){
-  const d = dayStr(); S.days[d] = S.days[d] || {};
+/* Midnight rule: a Today step belongs to the day its session started (day = that date; sessions record it when they
+   open). Work begun before midnight and finished after it completes that earlier day's loop, never the new day's, so
+   a new calendar day always opens a fresh Today. Without a day it is today, as before. */
+function completeMission(key, day){
+  const d = typeof day === 'string' && day ? day : dayStr(); S.days[d] = S.days[d] || {};
   if(S.days[d][key]) return;
   S.days[d][key] = true;
-  afterStep();
+  afterStepOn(d);
+}
+function afterStepOn(d){ if(typeof d !== 'string' || !d || d === dayStr()) afterStep(); else settlePastDay(d); }
+/* The step flags and full-day check for an earlier day (a session that crossed midnight), using the plan that day
+   had: S.plan until the new day's plan replaces it, then S.plan.prev. */
+function settlePastDay(d){
+  const day = S.days[d]; if(!day || saveBlocked) return;
+  const plan = [S.plan, S.plan && S.plan.prev].find(p=>p && p.day === d && Array.isArray(p.ids));
+  if(plan){
+    if(plan.ids.every((id, i)=>day['p'+i])) day.practice = true;
+    const began = plan.ids.some(id=>(S.lessons||{})[id] === d) || plan.ids.some((id, i)=>day['p'+i]) || day.apply;
+    if(began && plan.ids.every(id=>(S.lessons||{})[id] === d || !lessonNeeded(id))) day.learn = true;
+  }
+  if(day.rev !== true && (STEP_KEYS.some(k=>day[k]) || day.reviews) && ((day.reviews||0) >= REVIEW_CAP || dueReviewCount() === 0)) day.rev = true;
+  checkFullDay(d);
 }
 /* A day is full when the loop is done (learn, practice, apply) AND reviews are handled: nothing due (cards, mistakes,
    fading quiz questions) or REVIEW_CAP reviewed that day, so a backlog can't block it. day.rev: true = handled,
@@ -432,10 +470,16 @@ function checkReviews(){
   else if(day && STEP_KEYS.some(k=>day[k])) day.rev = false;   /* "not yet" is only stored once a step is done */
 }
 /* one due item reviewed (a due card, a mistake retry or a fading quiz question) */
-function noteReview(){ const day = S.days[dayStr()] = S.days[dayStr()] || {}; day.reviews = (day.reviews||0) + 1; checkReviews(); save(); }
-function checkFullDay(){
-  const d = dayStr();
-  if(S.lastFull !== d && isFullDay(S.days[d])){
+/* day: the date the review session started (see the midnight rule at completeMission) */
+function noteReview(day){
+  const d = typeof day === 'string' && day ? day : dayStr(), rec = S.days[d] = S.days[d] || {}; rec.reviews = (rec.reviews||0) + 1;
+  if(d === dayStr()) checkReviews(); else settlePastDay(d);
+  save();
+}
+/* day: an earlier day being settled after midnight (settlePastDay); a newer full day already counted is never undone */
+function checkFullDay(day){
+  const d = day || dayStr();
+  if(S.lastFull !== d && !(day && (S.lastFull||'') > d) && isFullDay(S.days[d])){
     S.streak = (S.lastFull === addDays(d,-1)) ? S.streak+1 : 1;
     S.best = Math.max(S.best||0, S.streak);
     S.lastFull = d; save();

@@ -17,10 +17,10 @@ vm.runInContext(before + '\n' + [
   line('function dayStr(').replace('d = d || new Date();', 'if(!d) return TODAY;'), line('function addDays('), line('function dayNum('), line('function esc('),
   line('function cardId('), line('function quizId('), line('function cardDue('), grab('quizStatus'), line('function fadingQuiz('),
   app.slice(app.indexOf('const PATH'), app.indexOf('};', app.indexOf('const PATH')) + 2), line('const isGated'), grab('trackOpen'), line('function unlockText('), line('function previewLesson('),
-  'function track(id){ return TRACKS.find(t=>t.id===id); }', line('const PRACTICE_N'), line('function pathSkills('), line('const skillLevel'), grab('trackL1Avg'), line('function hashStr('),
+  'function track(id){ return TRACKS.find(t=>t.id===id); }', line('const PRACTICE_N'), line('const PLAN_RUN'), line('const restDays'), line('function pathSkills('), line('const skillLevel'), grab('trackL1Avg'), line('function hashStr('),
   grab('dailyPlan'), line('const SCEN_TRACK'), grab('applyRep'), grab('lessonNeeded'), grab('todaySteps'), grab('syncPlanFlags'), line('function afterStep('),
-  grab('finishMission'), grab('completeMission'), line('const REVIEW_CAP'), line('const STEP_KEYS'), grab('isFullDay'), line('function dueReviewCount('), line('const reviewsOk'),
-  grab('checkReviews'), line('function noteReview('), grab('checkFullDay'), grab('dayState'), line('const LAB_FOR'), app.slice(app.indexOf('const LAB_FOR'), app.indexOf('function labPick(')).split('\n').slice(1).join('\n'), grab('labPick'),
+  grab('finishMission'), grab('completeMission'), line('function afterStepOn('), grab('settlePastDay'), line('const REVIEW_CAP'), line('const STEP_KEYS'), grab('isFullDay'), line('function dueReviewCount('), line('const reviewsOk'),
+  grab('checkReviews'), grab('noteReview'), grab('checkFullDay'), grab('dayState'), line('const LAB_FOR'), app.slice(app.indexOf('const LAB_FOR'), app.indexOf('function labPick(')).split('\n').slice(1).join('\n'), grab('labPick'),
   'globalThis.T = { dailyPlan, finishMission, addDays, trackOpen, unlockText, previewLesson, lessonNeeded, todaySteps, syncPlanFlags, completeMission, isFullDay, dayState, labPick, applyRep, pathSkills, skillLevel, skillById, allSkills, DEFAULT, PATH, LAB_FOR, RES_FOR, SCEN,',
   '  completeLab, LABS, get S(){ return S; }, set S(v){ S = v; }, set today(v){ TODAY = v; } };',
   'vLabs = function(){};'

@@ -72,7 +72,7 @@ function mixStep(m){
   const then = s=>{
     const ok = s.right > 0, g = m.got[e.key] = m.got[e.key] || {s:e.s, slot:e.slot, right:0, n:0};
     g.n++; if(ok) g.right++;
-    if(ok && e.slot >= 0 && dayStr() === m.day) completeMission('p'+e.slot);
+    if(ok && e.slot >= 0) completeMission('p'+e.slot, m.day);   /* a set begun before midnight counts for that day (completeMission) */
     m.at++; mixStep(m);
   };
   const s = {items:[e.item], i:0, right:0, mission:null, sk:e.s.sk, lv:0, then, mix:{n:m.at + 1, of:m.queue.length, sk:e.s.sk}};
@@ -85,13 +85,14 @@ const mixLabel = s=>'Question '+s.mix.n+' of '+s.mix.of;
 const mixReveal = s=>'<p class="small mixwas">This one was: <b>'+esc(s.mix.sk)+'</b></p>';
 function mixEnd(m){
   const rows = Object.values(m.got), right = rows.reduce((a, g)=>a + g.right, 0), n = rows.reduce((a, g)=>a + g.n, 0);
-  const st = todaySteps(), missed = rows.filter(g=>g.slot >= 0 && !st.practice[g.slot]);
+  const late = m.day !== dayStr(), done = S.days[m.day] || {}, missed = rows.filter(g=>g.slot >= 0 && !done['p'+g.slot]);
   view.innerHTML = '<h1>🔀 Mixed practice done</h1><div class="card"><p class="q">'+right+' / '+n+' ('+(n ? Math.round(100 * right / n) : 0)+'%)</p>'+
     '<ul class="clean">'+rows.map(g=>'<li>'+g.s.icon+' '+esc(g.s.sk)+': '+g.right+' of '+g.n+(g.slot < 0 ? ' <span class="small">(older skill, mixed in)</span>' : '')+'</li>').join('')+'</ul>'+
     '<p class="small">Mixed sets score lower than one-topic sets while you do them. That is expected: working out what each question needs is the part that makes it stick, and it is what the exam asks of you.</p>'+
-    (missed.length ? '<p><b>Not counted yet:</b> '+missed.map(g=>esc(g.s.sk)).join(', ')+'. Get one of its questions right without showing the answer.</p>' : '')+
-    '<div class="row">'+(missed.length ? '<button class="primary" id="mixAgain">Another mixed set</button>' : '')+'<button'+(missed.length ? '' : ' class="primary"')+' id="home">Back to Today</button></div></div>';
+    (late ? '<p class="small"><b>Past midnight:</b> this set counted for '+esc(m.day)+', the day you started it. Today\'s loop starts fresh.</p>' : '')+
+    (missed.length && !late ? '<p><b>Not counted yet:</b> '+missed.map(g=>esc(g.s.sk)).join(', ')+'. Get one of its questions right without showing the answer.</p>' : '')+
+    '<div class="row">'+(missed.length && !late ? '<button class="primary" id="mixAgain">Another mixed set</button>' : '')+'<button'+(missed.length && !late ? '' : ' class="primary"')+' id="home">Back to Today</button></div></div>';
   if($('#mixAgain')) $('#mixAgain').onclick = startMix;
   $('#home').onclick = ()=>go('today');
-  (missed.length ? $('#mixAgain') : $('#home')).focus();
+  ($('#mixAgain') || $('#home')).focus();
 }
