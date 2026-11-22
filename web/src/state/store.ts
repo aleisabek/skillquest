@@ -183,7 +183,7 @@ if (status.repaired) showToast('Some saved progress was damaged. SkillQuest rebu
 
 /* R-10. THE LOCAL DAY. Views read the day from the engine (engine.dayStr) as they draw, so a tab left open overnight
    kept yesterday's plan, due count and date until something else re-drew it. The day is checked when the page is
-   shown or focused again and at each local midnight; a new day re-draws everything (Today then makes its plan). A
+   shown or focused again and at each 4 a.m. day change; a new day re-draws everything (Today then makes its plan). A
    run already in progress keeps the day it started on (drills.ts). */
 let day = engine.dayStr();
 let midnight: ReturnType<typeof setTimeout> | undefined;
@@ -191,7 +191,8 @@ function checkDay() {
   const now = engine.dayStr();
   if (now !== day) { day = now; notify(); }
   clearTimeout(midnight);
-  const d = new Date(), next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 0, 0, 1);   // local midnight, DST-safe
+  /* the study day starts at 4 a.m. (engine.js dayStr): wake at the next 4:00 local, today's if it is not 4 yet. DST-safe. */
+  const d = new Date(), next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (d.getHours() < 4 ? 0 : 1), 4, 0, 1);
   midnight = setTimeout(checkDay, Math.min(next.getTime() - d.getTime(), 2 ** 31 - 1));
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkDay(); });
