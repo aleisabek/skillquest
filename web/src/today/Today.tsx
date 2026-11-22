@@ -6,11 +6,14 @@
    steps' second lines. The loop itself
    never goes. The grid scrolls inside the card only if even that is not enough. Only the "Next up" step has an accent
    edge, and the dock's main button is Next up. */
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { lessons } from '../data/model';
+import { engine } from '../engine/engine';
+import type { CourseDayStatus } from '../legacy/loadLegacy';
 import { Dial } from '../motion/primitives';
 import { useMilestones } from '../motion/hooks';
 import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
-import { setExamDate } from '../state/record';
+import { selectCourseDay, setExamDate, startCourse } from '../state/record';
 import { useTheme } from '../theme/ThemeProvider';
 import type { DayCell, FocusStop, LoopStep, StepState, Today } from './loop';
 
@@ -89,6 +92,44 @@ function Loop({ t, a }: { t: Today; a: TodayActions }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/* THE DAY PATH (Nov 22, Alei): a fixed path of numbered days, three lessons each. The path waits: the current day stays
+   until it is done, and future days are view only. A date with no study is recorded as missed; a day finished after the
+   date it opened is late, and XP is halved while you are behind. Pick any day up to the current one to work on it: the
+   loop above then runs that day's lessons. Rules: engine.js, "THE COURSE PATH". */
+const DAY_MARK: Record<CourseDayStatus, string> = { done: '✓', 'partly learned': '◐', 'partly done': '◔', today: '○', todo: '○', locked: '·' };
+const lessonTitle = (id: string) => lessons.find(l => l.id === id)?.name ?? engine.skillById(id)?.sk ?? id;
+const LESSON_MARK = { learned: '✓', 'partly learned': '◐', 'partly done': '◔', todo: '○' } as const;
+function Path() {
+  const c = engine.courseInfo();
+  if (!c) return null;
+  const from = Math.max(0, Math.min(c.view, c.current) - 5), shown = c.days.slice(from, Math.min(c.total, c.current + 4));
+  const v = c.days[c.view];
+  const recentMissed = c.missed.slice(-4).map(m => m.day.slice(5)).join(', ');
+  return (
+    <div className="sq-dtile sq-dpath" data-span="full">
+      <span className="sq-label">Day path · Day {Math.min(c.current, c.total - 1) + 1} of {c.total}{c.behind ? ' · catching up: half XP until it’s done' : ''}</span>
+      <div className="sq-dchips" role="list" aria-label="Path days">
+        {shown.map(d => (
+          <span role="listitem" key={d.k}>
+            <button className="sq-btn" data-kind={d.k === c.view ? undefined : 'quiet'} aria-pressed={d.k === c.view} disabled={d.status === 'locked'}
+              onClick={() => selectCourseDay(d.k)}
+              title={`Day ${d.k + 1}: ${d.status}${d.late ? ' (late)' : ''}${d.opened ? ` · opened ${d.opened}` : ''}${d.done ? ` · done ${d.done}` : ''}\n${d.ids.map(lessonTitle).join(' · ')}`}>
+              {DAY_MARK[d.status]} Day {d.k + 1}{d.late ? ' · late' : ''}
+            </button>
+          </span>
+        ))}
+      </div>
+      {v && <span className="sq-dsmall">
+        <b>Day {v.k + 1}{v.k === c.current ? ' (current)' : ''}:</b> {v.lessons.map(l => `${LESSON_MARK[l.state]} ${lessonTitle(l.id)} (${l.state})`).join(' · ')}
+      </span>}
+      <span className="sq-dsmall">
+        {c.missed.length ? `Missed dates: ${c.missed.length}${recentMissed ? ` (latest ${recentMissed})` : ''}. ` : 'No missed dates. '}
+        {c.needsWork.length ? `Needs work: ${c.needsWork.map(lessonTitle).join(', ')}.` : ''}
+      </span>
     </div>
   );
 }
@@ -191,6 +232,7 @@ function Lab({ t, a }: { t: Today; a: TodayActions }) {
 
 export function TodayStage({ today: t, actions }: { today: Today; actions: TodayActions }) {
   const { prefs } = useTheme();
+  useEffect(() => { if (!engine.courseInfo()) startCourse(); }, []);
   /* measured again when what the tiles say changes, or the text size does (the grid's box may stay the same size) */
   const dash = useDashFit(`${t.ready}:${t.focus?.map(x => +x.done).join('')}:${t.doneCount}:${t.due}:${t.examDate}:${t.lessons.length}:${t.lab?.id}:${t.weak.length}:${prefs.textSize}`);
   return (
@@ -206,6 +248,7 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
       <div ref={dash} className="sq-dash sq-m-stagger">
         {t.ready && <Focus t={t} a={actions} />}
         <Loop t={t} a={actions} />
+        {t.ready && <Path />}
         {t.ready ? (
           <>
             <Streak t={t} />

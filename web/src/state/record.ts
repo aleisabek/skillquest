@@ -105,6 +105,10 @@ export function recordRetry(entryId: string, ok: boolean): void {
 }
 
 /** The exam date for the countdown (S.goal, as the vanilla Today screen saves it). '' removes it. */
+/** THE COURSE PATH: start it (crediting lessons already learned) and pick which day Today works on. Future days refuse. */
+export function startCourse(): void { engine.courseStart(); save(); }
+export function selectCourseDay(k: number): boolean { const ok = engine.courseSelect(k); save(); return ok; }
+
 export function setExamDate(day: string): void {
   engine.getState().goal = { exam: day, set: engine.dayStr() };
   save();

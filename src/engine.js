@@ -41,6 +41,7 @@ function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;'
 function rankOf(xp){ let r = RANKS[0], next = null; for(let i=0;i<RANKS.length;i++){ if(xp>=RANKS[i][0]){ r=RANKS[i]; next=RANKS[i+1]||null; } } return {r, next}; }
 
 function addXP(n, why){
+  if(typeof courseBehind === 'function' && courseBehind() && n > 0){ n = Math.max(1, Math.round(n/2)); why = why && why+' (half: catching up)'; }
   const before = rankOf(S.xp).r[1];
   S.xp += n; save(); header();
   const after = rankOf(S.xp).r[1];
@@ -331,6 +332,12 @@ function hashStr(t){ let h = 0; for(const c of t) h = (h * 31 + c.charCodeAt(0))
    track weight and level), plus one "weakest" slot for a started path skill that is slipping. */
 function dailyPlan(){
   const d = dayStr();
+  if(S.course){ courseTick(); const k = courseView(), ids = courseDays()[k] || [], o = S.plan;
+    if(!(o && o.day === d && o.course === k && o.ids.join() === ids.join())){
+      const prev = o && o.day < d ? {day:o.day, ids:o.ids} : o && o.prev;
+      S.plan = {day:d, ids, course:k, apply:applyRep(ids[0] || ''), prev:prev || null}; save();
+    }
+    return S.plan; }
   if(S.plan && S.plan.day === d && S.plan.ids.length && S.plan.ids.every(skillById)) return S.plan;
   /* how many days in a row each skill has held a slot; a skill that has held one 3 days running steps aside for a new one */
   const prev = S.plan && S.plan.day === addDays(d, -1) ? S.plan : null, runs0 = (prev && prev.runs) || {};
@@ -408,10 +415,87 @@ function lessonNeeded(id){
   const v = skillScore(id), slipped = !!m && m.s >= 60 && v < 50, stuck = !!m && v < 50 && read <= addDays(dayStr(), -3);
   return slipped || stuck || (!!slip && slip.n >= 2 && slip.day > read);
 }
+/* ===== THE COURSE PATH (Nov 22, Alei). A fixed path of numbered days, COURSE_PER_DAY lessons each, in path order:
+   each level is dealt round-robin across the tracks (heaviest PATH weight first), later-stage (gated) tracks after the
+   rest. The path WAITS: the current day is the first one not done, and nothing after it unlocks until it is. A date that
+   passes with no study while a day is open is recorded as missed. A day finished after the date it opened is LATE, and
+   while you are behind, XP is halved (the small catch-up cost). Future days can be looked at, not worked on.
+   A day is done when every lesson is read and practiced (one right answer in its slot). Per lesson: 'learned' (read,
+   practiced, score 60+), 'partly learned' (practiced but under 60: it comes back in mixed practice and is listed
+   under Needs work), 'partly done' (read, not practiced), 'todo'. Everything lives in S.course; with no S.course the
+   adaptive daily plan below runs exactly as before. */
+const COURSE_PER_DAY = 3, COURSE_LEARNED = 60;
+function courseOrder(){
+  const all = pathSkills(), out = [];
+  for(const lv of [1, 2]) for(const gated of [false, true]){
+    const tids = Object.keys(PATH.weights).filter(t=>isGated(t) === gated).sort((a, b)=>PATH.weights[b] - PATH.weights[a]);
+    const q = tids.map(t=>all.filter(x=>x.tid === t && skillLevel(x) === lv && !out.includes(x.id)).map(x=>x.id));
+    while(q.some(l=>l.length)) for(const l of q) if(l.length) out.push(l.shift());
+  }
+  return out;
+}
+function courseDays(){ const ids = courseOrder(), out = []; for(let i=0; i<ids.length; i+=COURSE_PER_DAY) out.push(ids.slice(i, i+COURSE_PER_DAY)); return out; }
+function courseRec(k){ const c = S.course; c.days[k] = c.days[k] || {opened:null, p:{}, done:null}; return c.days[k]; }
+function courseCurrent(){ const n = courseDays().length; for(let k=0; k<n; k++) if(!(S.course.days[k] || {}).done) return k; return n; }
+const courseStudied = x=>!!S.days[x] && (STEP_KEYS.some(k=>S.days[x][k]) || (S.days[x].reviews || 0) > 0);
+/* once per day (and on start): dates since the last visit with no study while a day was open are missed */
+function courseTick(){
+  const c = S.course, d = dayStr(); if(!c || c.last === d) return;
+  const k = courseCurrent();
+  if(c.last) for(let x=c.last; x<d; x=addDays(x, 1)) if(!courseStudied(x) && !c.missed.some(m=>m.day === x)) c.missed.push({day:x, k});
+  if(k < courseDays().length && !courseRec(k).opened) courseRec(k).opened = d;
+  c.last = d; c.view = null; save();
+}
+/* Starting the path credits what you already know: a lesson already read whose skill is 60+ counts as practiced, and
+   days fully covered that way are done on the start date (not late), so nothing already learned is redone. */
+function courseStart(){
+  if(S.course) return;
+  const d = dayStr(); S.course = {start:d, days:{}, missed:[], last:null, view:null};
+  courseDays().forEach((ids, k)=>ids.forEach(id=>{ if(((S.lessons||{})[id] || !lessonFor(id)) && skillScore(id) >= COURSE_LEARNED) courseRec(k).p[id] = true; }));
+  for(let k=0; k<courseDays().length; k++){ const ids = courseDays()[k]; if(!ids.every(id=>courseLesson(k, id) === 'learned')) break; Object.assign(courseRec(k), {opened:d, done:d, late:false}); }
+  courseTick(); save();
+}
+function courseView(){ const cur = courseCurrent(), v = S.course.view; return v != null && v < cur ? v : cur; }
+/* pick a day to work on: today's (current) or any earlier one (to redo parts); future days stay locked */
+function courseSelect(k){ if(!S.course) return false; if(k > courseCurrent()) return false; S.course.view = k === courseCurrent() ? null : k; save(); return true; }
+function courseLesson(k, id){
+  const r = (S.course.days[k] || {p:{}}), read = !!(S.lessons||{})[id] || !lessonFor(id), pr = !!r.p[id];
+  if(pr && read) return skillScore(id) >= COURSE_LEARNED || isStrong(id) ? 'learned' : 'partly learned';
+  return read || pr ? 'partly done' : 'todo';
+}
+function courseLate(k){ const r = S.course.days[k]; return !!r && !!r.opened && (r.done ? r.done > r.opened : dayStr() > r.opened); }
+function courseStatus(k){
+  const cur = courseCurrent(), r = S.course.days[k];
+  if(k > cur) return 'locked';
+  const ids = courseDays()[k] || [], st = ids.map(id=>courseLesson(k, id));
+  if(r && r.done) return st.includes('partly learned') ? 'partly learned' : 'done';
+  return st.some(x=>x !== 'todo') ? 'partly done' : k === cur && !courseLate(k) ? 'today' : 'todo';
+}
+function courseBehind(){ return !!S.course && courseLate(courseCurrent()); }
+/* after any step: tick practice for the day being worked on, then finish it when every lesson is read and practiced */
+function courseSync(){
+  if(!S.course) return;
+  const k = courseView(), ids = courseDays()[k]; if(!ids) return;
+  const r = courseRec(k);
+  if(!r.done && ids.every(id=>courseLesson(k, id) !== 'todo' && courseLesson(k, id) !== 'partly done')){
+    r.done = dayStr(); r.late = courseLate(k);
+    if(k === courseCurrent() - 1){ const nx = courseCurrent(); if(nx < courseDays().length) courseRec(nx).opened = dayStr(); S.course.view = null; }
+    toast(r.late ? '📅 Day '+(k+1)+' made up (late: half XP).' : '📅 Day '+(k+1)+' done.');
+  }
+}
+/* the calendar for the views: every day with its lessons and status, the missed dates, the lessons that need work */
+function courseInfo(){
+  if(!S.course) return null;
+  const days = courseDays(), cur = courseCurrent(), view = courseView();
+  return {start:S.course.start, current:cur, view, total:days.length, behind:courseBehind(), missed:S.course.missed.slice(),
+    days:days.map((ids, k)=>{ const r = S.course.days[k] || {}; return {k, ids, status:courseStatus(k), opened:r.opened || null, done:r.done || null, late:courseLate(k),
+      lessons:ids.map(id=>({id, state:courseLesson(k, id)}))}; }),
+    needsWork:days.slice(0, cur).flatMap((ids, k)=>ids.filter(id=>courseLesson(k, id) === 'partly learned'))};
+}
 function todaySteps(){
   const plan = dailyPlan(), d = dayStr(), day = S.days[d] || {};
-  const lessons = plan.ids.map(id=>({id, state:(S.lessons||{})[id] === d ? 'read' : lessonNeeded(id) ? 'todo' : 'skip'}));
-  const practice = plan.ids.map((id,i)=>!!day['p'+i]);
+  const lessons = plan.ids.map(id=>({id, state:(S.lessons||{})[id] === d ? 'read' : plan.course != null ? ((S.lessons||{})[id] || !lessonFor(id) ? 'skip' : 'todo') : lessonNeeded(id) ? 'todo' : 'skip'}));
+  const practice = plan.ids.map((id,i)=>!!day['p'+i] || (plan.course != null && !!((S.course.days[plan.course] || {}).p || {})[id]));
   return {plan, day, lessons, practice, learn:lessons.every(l=>l.state !== 'todo'), practiced:practice.every(Boolean), applied:!!day.apply, reviewed:reviewsOk(day)};
 }
 /* Store the step flags a full day needs (learn, practice) once they're earned. Learn counts once a lesson was read or
@@ -422,7 +506,7 @@ function syncPlanFlags(){
   if(st.practiced) day.practice = true;
   if(st.learn && (st.lessons.some(l=>l.state === 'read') || st.practice.some(Boolean) || day.apply)) day.learn = true;
 }
-function afterStep(){ syncPlanFlags(); checkReviews(); checkFullDay(); }
+function afterStep(){ syncPlanFlags(); if(typeof courseSync === 'function') courseSync(); checkReviews(); checkFullDay(); }
 /* End of a practice session: a plan slot (p0-p2) counts only with at least one right answer (revealed answers and skips
    don't count), so a slot can't be ticked by skipping through it. Other missions complete as before. */
 function finishMission(s){
@@ -434,6 +518,8 @@ function finishMission(s){
    a new calendar day always opens a fresh Today. Without a day it is today, as before. */
 function completeMission(key, day){
   const d = typeof day === 'string' && day ? day : dayStr(); S.days[d] = S.days[d] || {};
+  /* course path: a practice slot counts for the course day being worked on, even if that slot was already ticked today for another day */
+  if(S.course && /^p[0-2]$/.test(key) && d === dayStr()){ const k = courseView(), id = (courseDays()[k] || [])[+key[1]]; if(id && !courseRec(k).p[id]){ courseRec(k).p[id] = true; if(S.days[d][key]) { afterStep(); return; } } }
   if(S.days[d][key]) return;
   S.days[d][key] = true;
   afterStepOn(d);

@@ -24,6 +24,10 @@ const lessonFiles = import.meta.glob<string>('../../../src/lessons/*.js', { quer
 /** the WSL labs' own scripts (labs/labs/NAME/lab.sh), as text: handson/labs.ts reads each lab's mission and hints from them */
 const labFiles = import.meta.glob<string>('../../../labs/labs/*/lab.sh', { query: '?raw', import: 'default', eager: true });
 
+export type CourseLessonState = 'learned' | 'partly learned' | 'partly done' | 'todo';
+export type CourseDayStatus = 'done' | 'partly learned' | 'partly done' | 'today' | 'todo' | 'locked';
+export interface CourseDay { k: number; ids: string[]; status: CourseDayStatus; opened: string | null; done: string | null; late: boolean; lessons: { id: string; state: CourseLessonState }[] }
+export interface CourseInfo { start: string; current: number; view: number; total: number; behind: boolean; missed: { day: string; k: number }[]; days: CourseDay[]; needsWork: string[] }
 export interface LegacyTrack { id: string; name: string; icon: string; blurb: string }
 /** [track, level, front, back, topic?]: front and back are HTML */
 export type LegacyCard = [track: string, level: number, front: string, back: string, topic?: string];
@@ -95,6 +99,8 @@ export interface LegacyEngine {
   /* ---- the daily loop, the streak and reviews (Today) ---- */
   REVIEW_CAP: number; STEP_KEYS: string[];
   dailyPlan(): DailyPlan; todaySteps(): TodaySteps; checkReviews(): void;
+  /* ---- the course path (Nov 22): fixed numbered days, the path waits, missed dates recorded, late days half XP ---- */
+  courseStart(): void; courseSelect(k: number): boolean; courseInfo(): CourseInfo | null;
   /* ---- honest mastery and the mistake journal (Review, Job prep) ---- */
   /** the share (0 to 100) of a track level's cards and questions that are retained right now */
   mastery(tid: string, lv?: number): number;
@@ -203,7 +209,7 @@ const ENGINE = ['DEFAULT', 'QUIZ_FADE', 'NEW_PER_DAY', 'dayStr', 'addDays', 'car
   'allSkills', 'lessonLinks', 'labForLesson', 'trackOpen', 'unlockText', 'afterStep', 'sceneState',
   'migrateTerm', 'migrateQuiz', 'recountStreak', 'oneJournalPerId', 'mergeProgress', 'sanitizeBackup', 'hasProgress', 'examDays', 'isFullDay',
   'REVIEW_CAP', 'STEP_KEYS', 'dailyPlan', 'todaySteps', 'checkReviews', 'mastery', 'levelStats', 'fadingQuiz', 'journal', 'isDue', 'isOpen', 'journalResult',
-  'PATH', 'trackL1Avg', 'examCoverage',
+  'PATH', 'trackL1Avg', 'examCoverage', 'courseStart', 'courseSelect', 'courseInfo',
   'PRACTICE_N', 'MIX_OLD', 'quizSet', 'termSet', 'sqlSet', 'chainSet', 'rememberRecent', 'quizKey', 'termKey', 'sqlKey', 'chainKey', 'skillIdFor',
   'termNorm', 'termSlip', 'sqlNorm', 'sqlGrade', 'addNote', 'completeMission', 'applyRep', 'mixOrder', 'mixOlder', 'mixItemsFor',
   'buildExam', 'coverageLine', 'domThin', 'domCovered', 'pbqNum', 'money'] as const satisfies readonly (keyof LegacyEngine)[];
