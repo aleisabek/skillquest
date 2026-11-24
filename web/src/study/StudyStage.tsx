@@ -86,7 +86,7 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
         <div className="sq-zone" data-align="center">
           <span className="sq-label sq-kicker">Recall</span>
           <Rich html={item.front} className="sq-front" />
-          {s.hinted && <p className="sq-m-rise m-0 text-[.8em] text-warn">◐ Hint: {item.topic ? item.topic + '. ' : ''}It starts “{opening(item.back)}”</p>}
+          {s.hinted && <p className="sq-hint sq-m-rise m-0 text-[.8em] text-warn">◐ Hint: {item.topic ? item.topic + '. ' : ''}It starts “{opening(item.back)}”</p>}
         </div>
         <div className="sq-answer sq-secondary" data-state="hidden">
           <span className="sq-label">Answer hidden</span>

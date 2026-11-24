@@ -184,3 +184,6 @@
 [data-motion="full"][data-ambient="awake"] .sq-orbs { animation-play-state: running; }
 [data-motion="full"][data-ambient="awake"] .sq-stage::before { opacity: 1; animation-play-state: running; }
 }
+
+/* THE OPENING (motion/Opening.tsx): a canvas over everything that never takes the pointer */
+.sq-opening { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; z-index: 9000; pointer-events: none; }

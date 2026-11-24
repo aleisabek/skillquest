@@ -98,7 +98,7 @@ export function useToday(active: boolean) {
     { id: 'apply', name: 'Apply', state: st.applied ? 'done' : 'todo', detail: st.applied ? 'Rep done' : repName },
     { id: 'reviews', name: 'Reviews', state: st.reviewed ? 'done' : 'todo',
       /* an empty queue satisfies the step by itself (engine reviewsOk): say so, instead of a bare "0 due" */
-      detail: due === 0 && !doneReviews ? 'No reviews due · counts as done' : st.reviewed ? 'Handled for today' : `${due} due · ${doneReviews} of ${engine.REVIEW_CAP} done` },
+      detail: due === 0 && !doneReviews ? 'Nothing due' : due === 0 ? 'You’re caught up' : st.reviewed ? 'Handled for today' : `${due} due · ${doneReviews} of ${engine.REVIEW_CAP} done` },
   ] : [];
   const doneCount = steps.filter(s => s.state === 'done').length;
 
@@ -117,6 +117,19 @@ export function useToday(active: boolean) {
         : st && !st.reviewed && due > 0 ? { kind: 'review', label: `Reviews (${due} due)` }
           : { kind: 'study', trackId: weak[0]?.track.id ?? 'sec', label: `Study ${weak[0]?.track.name ?? 'Security'}` };
 
+  /* ONE RECOMMENDATION (Codex review 04): the highlighted step, the hero and the dock's main button all come from
+     next, so they can never disagree. The reason says why this task is first, in particular when reviews jump the queue. */
+  const STEP_OF = { lesson: 'learn', practice: 'practice', apply: 'apply', review: 'reviews', study: null } as const;
+  const nextStep: StepId | null = STEP_OF[next.kind];
+  const ex = engine.examDays();
+  const reason = next.kind === 'lesson' ? (todo.length > 1 ? `Lesson 1 of ${todo.length} today. Lessons come before practice.` : 'Today’s lesson. Practice comes after it.')
+    : next.kind === 'review' && (pLeft > 0 || !st?.applied)
+      ? (due >= engine.REVIEW_CAP ? `${due} cards are due, a full day’s worth, so they come before practice.` : `Your exam is ${ex} day${ex === 1 ? '' : 's'} away, so due cards come before new practice.`)
+    : next.kind === 'practice' ? 'One mixed set covers every skill from today’s lessons.'
+    : next.kind === 'apply' ? (rep?.kind === 'ticket' ? `Use today’s skills on a support ticket: ${SCEN[rep.i]?.title ?? ''}` : 'Say it out loud as an interview answer.')
+    : next.kind === 'review' ? `${due} due. Clearing them finishes today’s loop.`
+    : full ? 'Today’s loop is done. Extra study goes to your weakest track.' : 'Extra study on your weakest track.';
+
   /* one lab to try: one that practices today's lessons first, else the first one not passed yet */
   const planLab = st?.plan.ids.map(id => engine.labForLesson(id)).find(l => l && !S.labs?.[l.id]);
   const lab: Lab | undefined = (planLab && labs.find(l => l.id === planLab.id)) || labs.find(l => !S.labs?.[l.id]);
@@ -126,7 +139,7 @@ export function useToday(active: boolean) {
   const goal = S.goal as { exam?: string } | undefined;
 
   return {
-    ready: !!st, today, steps, doneCount, full, next, due, doneReviews, reviewCap: engine.REVIEW_CAP, reviewed: !!st?.reviewed,
+    ready: !!st, today, steps, doneCount, full, next, nextStep, reason, due, doneReviews, reviewCap: engine.REVIEW_CAP, reviewed: !!st?.reviewed,
     lessons: st?.lessons.map(l => ({ ...l, name: lessonName(l.id) })) ?? [],
     weak, lab, strip, streak: liveStreak, best: S.best || 0,
     examDate: goal?.exam || '', examDays: engine.examDays(),

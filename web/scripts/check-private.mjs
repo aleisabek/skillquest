@@ -22,7 +22,11 @@ fs.cpSync(path.join(repo, 'labs', 'labs'), path.join(copy, 'labs', 'labs'), { re
 fs.mkdirSync(path.join(copy, 'web'), { recursive: true });
 for (const f of fs.readdirSync(web)) if (!skip.has(f)) fs.cpSync(path.join(web, f), path.join(copy, 'web', f), { recursive: true, force: true });
 const link = path.join(copy, 'web', 'node_modules');
-if (!fs.existsSync(link)) fs.symlinkSync(path.join(web, 'node_modules'), link, 'junction');
+// a link left from an older checkout can point at a folder that is gone: existsSync follows it and says no, so
+// check the link itself and replace a broken one (unlinking a junction removes the link only, never its target)
+let linked = false; try { fs.lstatSync(link); linked = true; } catch {}
+if (linked && !fs.existsSync(link)) { fs.unlinkSync(link); linked = false; }
+if (!linked) fs.symlinkSync(path.join(web, 'node_modules'), link, 'junction');
 
 const SENTINEL = 'SQ-PRIVATE-SENTINEL-' + Date.now().toString(36);
 fs.writeFileSync(path.join(copy, 'src', 'private.js'),

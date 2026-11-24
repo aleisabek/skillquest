@@ -228,7 +228,10 @@
 @container sq-dock (max-width: 30rem) {
   .sq-actions .sq-pillword, .sq-actions kbd { display: none; }   /* a phone-width dock: no keyboard to show keys for */
   /* a label never spills out of its button: it wraps to two lines first (the larger text sizes, a long drill label) */
-  .sq-actions > .sq-btn { min-width: 0; padding-inline: .55rem; white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+  .sq-actions > .sq-btn { min-width: 0; padding-inline: .45rem; white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+  /* the slots keep their fixed shares (they never move), so the labels give a little instead: at Larger text on a small
+     phone, a word as short as Review otherwise broke mid-word ("Revie / w") */
+  .sq-actions > .sq-btn:not([data-kind="quiet"]) { font-size: .92em; }
 }
 @container sq-dock (min-width: 40rem) {
   .sq-dockrow { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.25rem; }
@@ -359,11 +362,12 @@
 @container sq-card (min-width: 44rem) {
   .sq-fit[data-density="2"] .sq-opts, .sq-fit[data-density="3"] .sq-opts { grid-template-columns: 1fr 1fr; }
 }
-.sq-fit[data-density="1"] { --fit: .87; }
-.sq-fit[data-density="2"], .sq-fit[data-density="3"] { --fit: .76; gap: .55em; padding: .7rem .8rem; }
+/* Nov 24 (Codex review 03, approved direction B): the ladder never shrinks the text below the size you chose.
+   compact tightens the spacing and drops the zone labels; dense also drops decoration (.sq-secondary: anchor strips,
+   asides), never a reason, an answer or your notes; the last step scrolls at full size. */
+.sq-fit[data-density="1"], .sq-fit[data-density="2"], .sq-fit[data-density="3"] { gap: .55em; padding: .7rem .8rem; }
 .sq-fit[data-density="2"] .sq-secondary, .sq-fit[data-density="3"] .sq-secondary { display: none; }
-/* dense also drops what is only framing: the zone labels, the options' minimum height, some of their padding */
-.sq-fit[data-density="2"] .sq-kicker, .sq-fit[data-density="3"] .sq-kicker { display: none; }
+.sq-fit:not([data-density="0"]) .sq-kicker { display: none; }
 .sq-fit[data-density="2"] .sq-ask, .sq-fit[data-density="3"] .sq-ask { gap: .55em; }
 .sq-fit[data-density="2"] .sq-opts, .sq-fit[data-density="3"] .sq-opts { gap: .38em; }
 .sq-fit[data-density="2"] .sq-opt, .sq-fit[data-density="3"] .sq-opt { min-height: 0; padding: .36em .6em .36em .5em; }
@@ -378,6 +382,9 @@
 
 /* zones inside the body: a labelled prompt zone, then the answer */
 .sq-zone { display: grid; gap: .55em; min-width: 0; }
+/* a hint quotes the answer's opening, which can be one long command such as (Get-CimInstance Win32_OperatingSystem).LastBootUpTime:
+   let it break anywhere, or its unbreakable width stretches the card's column past the edge on a phone */
+.sq-hint { min-width: 0; overflow-wrap: anywhere; }
 .sq-kicker { display: flex; align-items: center; gap: .7em; }
 .sq-kicker::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--sq-border), transparent); }
 .sq-zone[data-align="center"] { text-align: center; align-self: center; }
@@ -490,9 +497,8 @@
 .sq-inverdict[data-tone="bad"] { border-left-color: var(--sq-bad); }
 .sq-inv-right > div, .sq-inv-right > span:last-child { display: inline; }
 .sq-inv-why { color: var(--sq-text-muted); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-/* the fit ladder: the pick's reason goes first, then the right answer in words (its option is still marked ✓ on the card) */
-.sq-fit:not([data-density="0"]) .sq-inv-why { display: none; }
-.sq-fit:is([data-density="2"], [data-density="3"]) .sq-inv-right { display: none; }
+/* the pick's reason and the right answer stay at every step of the fit ladder (Codex review 03) */
+.sq-fit[data-density="3"] .sq-inv-why { -webkit-line-clamp: unset; line-clamp: none; }
 .sq-evidence[data-idle] .sq-evbody { display: grid; gap: .6rem; justify-items: start; }
 
 /* ---------- evidence: a verdict, then ruled notes ---------- */
@@ -612,6 +618,8 @@
 .sq-labsteps li::marker { font: 700 .9em var(--sq-font-mono); color: var(--sq-accent); }
 .sq-labsteps b { color: var(--sq-text); font-weight: 600; }
 .sq-labsteps code { font: 500 .92em var(--sq-font-mono); color: var(--sq-accent); overflow-wrap: anywhere; }
+.sq-wb-proof { flex: none; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2em .6em; font-size: .86em; color: var(--sq-text-muted); }
+.sq-wb-proof > .sq-label { flex: none; }
 .sq-ls-filters { display: grid; gap: .45rem; position: sticky; top: calc(-1 * clamp(.6rem, 2.2cqi, 1rem)); z-index: 1; margin: calc(-1 * clamp(.6rem, 2.2cqi, 1rem)) calc(-1 * clamp(.6rem, 2.2cqi, 1rem)) 0; padding: clamp(.6rem, 2.2cqi, 1rem); background: var(--sq-surface-1); border-bottom: 1px solid var(--sq-border); }
 .sq-ls-filter { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); align-items: center; gap: .6rem; }
 .sq-ls-filter input { min-width: 0; padding: .4rem .5rem; font-size: .86rem; color: var(--sq-text); background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); }
@@ -738,6 +746,20 @@
 .sq-dtitle { font-weight: 650; line-height: 1.3; }
 .sq-dtile > .sq-btn { justify-self: start; min-height: 2rem; padding: .2rem .65rem; font-size: .85em; }
 .sq-dstrip { flex: none; height: 1.25rem; }
+/* the hero: the one recommendation, as a headline (Today.tsx Hero). Its button is the only primary one on the card. */
+.sq-dhero { gap: .35em; border-color: color-mix(in srgb, var(--sq-accent) 40%, var(--sq-border)); box-shadow: var(--sq-elev-1), inset 3px 0 0 var(--sq-accent); }
+.sq-dherohead { margin: 0; font: 650 clamp(1.25em, 3.2cqi, 1.75em)/1.2 var(--sq-font-display); color: var(--sq-text); overflow-wrap: anywhere; }
+.sq-dheroreason { font-size: .88em; color: var(--sq-text-muted); }
+.sq-dherorow { display: flex; flex-wrap: wrap; align-items: center; gap: .5em .9em; margin-top: .2em; }
+.sq-dherorow > .sq-btn { min-height: 2.4rem; padding: .3rem 1rem; }
+.sq-dherorow b[data-tone="warn"] { color: var(--sq-warn); } .sq-dherorow b[data-tone="ok"] { color: var(--sq-ok); }
+/* the day plan opens on request (Codex review 01: the itinerary goes behind View day plan) */
+.sq-dpath > summary { cursor: pointer; list-style: none; }
+.sq-dpath > summary::-webkit-details-marker { display: none; }
+.sq-dpath > summary::before { content: "▸ "; } .sq-dpath[open] > summary::before { content: "▾ "; }
+.sq-dpath > summary:focus-visible { outline: 2px solid var(--sq-accent); outline-offset: 2px; }
+/* the dock's main button names the task; a long lesson title is cut, never wrapped */
+.sq-docktask { display: inline-block; max-width: min(22rem, 46vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .sq-dloop { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 1em; }
 .sq-dloop > .sq-dial { grid-row: span 2; }
 .sq-dnext { margin: 0; display: flex; align-items: baseline; gap: .6em; min-width: 0; }
@@ -774,6 +796,23 @@
 .sq-dash:is([data-drop="4"], [data-drop="5"]) :is(.sq-dsmall, .sq-dchips),
 .sq-dash[data-drop="5"] .sq-dsteptext > span { display: none; }
 .sq-dash[data-drop="5"] .sq-dstep { padding-block: .3em; }
+/* the last step: the hero folds to one line (task + button) and the loop drops its caption, which the hero already says */
+.sq-dash[data-drop="5"] .sq-dhero { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .3em 1em; }
+.sq-dash[data-drop="5"] .sq-dhero > .sq-label, .sq-dash[data-drop="5"] .sq-dloop .sq-dnext { display: none; }
+.sq-dash[data-drop="5"] .sq-dherohead { font-size: 1.15em; }
+.sq-dash[data-drop="5"] .sq-dherorow { margin: 0; }
+/* last step: the dial shrinks (it still shows the loop's score) and the closed day plan becomes a slim bar */
+.sq-dash[data-drop="5"] { row-gap: .45em; padding-block: .55em; }
+.sq-dash[data-drop="5"] .sq-dloop > .sq-dial { width: 3.2em; }
+.sq-dash[data-drop="5"] .sq-dpath:not([open]) { padding-block: .45em; }
+/* a narrow card (a small phone): the dial goes, since the telemetry bar above already says "Loop n/4", and the steps
+   (names only by now) take the full width as a 2 x 2 block. The hero's task shares its line with the button, clamped
+   to two lines. Together they give back about 100px, which the last step needed. */
+@container sq-card (max-width: 30rem) {
+  .sq-dash[data-drop="5"] .sq-dloop > .sq-dial { display: none; }
+  .sq-dash[data-drop="5"] .sq-dloop > .sq-dsteps { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3em; }
+}
+.sq-dash[data-drop="5"] .sq-dherohead { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 /* a step is a button: it starts that step's work */
 button.sq-dstep { width: 100%; height: 100%; font: inherit; text-align: left; color: inherit; cursor: pointer; transition: border-color var(--sq-dur-1), opacity var(--sq-dur-2) var(--sq-ease-out); }
 button.sq-dstep:hover { border-color: var(--sq-accent); }

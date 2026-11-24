@@ -2,9 +2,9 @@
    "density ladder" until it fits:
 
      0  comfortable   full type size
-     1  compact       type at 87%
-     2  dense         type at 76%, tighter padding, secondary lines hidden (.sq-secondary)
-     3  scroll        dense, plus the body scrolls inside its own box. The page and the dock still never move.
+     1  compact       tighter spacing, zone labels hidden, type at the size you chose
+     2  dense         decoration hidden too (.sq-secondary); reasons, answers and notes always stay
+     3  scroll        dense, plus the body scrolls inside its own box at full size. The page and dock never move.
 
    The CSS for each step is in styles/shell.css (.sq-fit[data-density]). */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';

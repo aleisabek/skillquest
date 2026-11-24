@@ -218,7 +218,12 @@ const WALK = async (LABS, GUIDE) => {
           const fit = document.querySelector('.sq-fit');
           if (fit.dataset.density === '3') scrolled++;
           else if (fit.scrollHeight > fit.clientHeight + 1) say(`card body clipped at density ${fit.dataset.density}`);
-          if (fit.scrollWidth > fit.clientWidth + 1) say('card body overflows sideways');
+          if (fit.scrollWidth > fit.clientWidth + 1) {
+            /* name the card and the widest thing in it, so the failure can be found again without a rerun */
+            const edge = fit.getBoundingClientRect().right;
+            const wide = [...fit.querySelectorAll('*')].filter(c => c.getBoundingClientRect().right > edge + 1 && !c.children.length)[0];
+            say(`card body overflows sideways ("${fit.textContent.trim().slice(0, 30)}"${wide ? `; ${wide.tagName.toLowerCase()} "${wide.textContent.trim().slice(0, 30)}"` : ''})`);
+          }
           const primary = document.querySelector('.sq-dock [data-kind="primary"]');
           const r = primary.getBoundingClientRect(), at = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}`;
           if (home && home !== at) say(`the main button moved (${home} -> ${at})`);
@@ -281,7 +286,10 @@ const WALK = async (LABS, GUIDE) => {
           if (qa('.sq-dstep').length !== 4) say(`the loop shows ${qa('.sq-dstep').length} steps, not 4`);
           if (qa('.sq-dstrip i').length !== 14) say(`the day strip shows ${qa('.sq-dstrip i').length} days, not 14`);
           if (!q('.sq-dloop .sq-dial')) say('the loop has no dial');
-          if (!primary()?.textContent.startsWith('Next up')) say(`the main button says "${primary()?.textContent.trim()}"`);
+          // one recommendation (Codex review 04): the dock button names the task, and a lesson it starts is the hero's lesson
+          { const task = q('.sq-docktask')?.textContent.trim() ?? '', head = q('.sq-dherohead')?.textContent.trim() ?? '';
+            if (!task) say(`the main button names no task: "${primary()?.textContent.trim()}"`);
+            else if (task.startsWith('Start ') && !head.startsWith('Done') && task !== 'Start ' + head) say(`the main button ("${task}") and the hero ("${head}") name different tasks`); }
           if (qa('.sq-dstep[data-next]').length > 1) say('more than one step is marked Next up');
           const date = q('#sq-examdate');
           if (visible(date)) {
@@ -860,6 +868,17 @@ async function main() {
   if (process.platform === 'linux') args.unshift('--no-sandbox', '--disable-dev-shm-usage');
   const sizes = sizesToRun();
   if (!sizes.length) { console.log(`FAIL no screen size matches "${ONLY}" (sizes: ${SIZES.map(s => s.name).join(', ')}; or give WIDTHxHEIGHT)`); process.exit(1); }
+  /* On Windows, Edge can hand its window to a helper process, so killing the PID we spawned may leave the browser
+     running with this profile open. A later run then finds the profile in use and exits without a DevToolsActivePort.
+     So, before the launch and after the run, stop every process whose command line names THIS check's own profile folder
+     (web/.tmp/browser-profile). The user's own browser never uses that folder, so it is never touched. */
+  const sweepProfile = () => {
+    if (process.platform !== 'win32') return;
+    // Edge rewrites the flag with quotes (user-data-dir="C:\...\browser-profile"), so match the folder alone.
+    const dir = profile.replace(/'/g, "''");
+    try { execFileSync('powershell', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${dir}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`], { stdio: 'ignore' }); } catch { /* nothing to stop */ }
+  };
+  sweepProfile();
   const proc = spawn(bin, args, { stdio: 'ignore' });
   /* THE BROWSER IS ALWAYS CLOSED, however the run ends (a pass, a failure, a stalled page, an exception, Ctrl+C):
      politely over the DevTools protocol first (Browser.close), then the whole process tree is killed, because a
@@ -879,7 +898,7 @@ async function main() {
   })());
   const onSignal = () => { killTree(); process.exit(130); };
   process.once('SIGINT', onSignal); process.once('SIGTERM', onSignal);
-  process.once('exit', killTree);   // last resort: runs even on process.exit(); it is synchronous
+  process.once('exit', () => { killTree(); sweepProfile(); });   // last resort: runs even on process.exit(); it is synchronous
   let bad = 0;
   try {
     for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) await sleep(100);

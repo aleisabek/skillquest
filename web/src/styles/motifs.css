@@ -83,3 +83,37 @@
   --sq-mo-b-c: var(--sq-accent-2);
   --sq-mo-b-o: .18;
 }
+
+/* ONE EDGE PER LOOK (Codex review 02, approved): the focal card's top edge carries each glass look's signature, the
+   way the corner brackets carry Watchfloor's. The glass family has the brackets off, so ::before is free to draw it.
+   Layout, spacing and every learning control stay the same in all seven looks; only this line differs. */
+:is([data-theme="warp"], [data-theme="future"], [data-theme="aurora"], [data-theme="solar"], [data-theme="glacier"], [data-theme="jade"]) .sq-frame::before {
+  opacity: 1; width: auto; height: 2px; top: -1px; left: 1.4rem; right: 1.4rem; border: 0; border-radius: 2px;
+}
+/* WARP: speed streaks, dense at the leading edge and thinning out behind it */
+[data-theme="warp"] .sq-frame::before {
+  background: repeating-linear-gradient(90deg, var(--sq-accent) 0 14px, transparent 14px 20px);
+  -webkit-mask: linear-gradient(90deg, #000, transparent 70%); mask: linear-gradient(90deg, #000, transparent 70%);
+}
+/* FUTURE: a readout tab, a solid index bar with a ruler of ticks after it */
+[data-theme="future"] .sq-frame::before {
+  height: 3px; background: linear-gradient(90deg, var(--sq-accent) 0 3.2rem, transparent 3.2rem),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--sq-accent) 55%, transparent) 0 1px, transparent 1px 9px);
+}
+/* AURORA: a ribbon that shades from one accent into the other and fades at both ends */
+[data-theme="aurora"] .sq-frame::before {
+  background: linear-gradient(90deg, transparent, var(--sq-accent) 25%, var(--sq-accent-2) 75%, transparent);
+}
+/* SOLAR: a corona, brightest at the centre */
+[data-theme="solar"] .sq-frame::before {
+  background: radial-gradient(closest-side, var(--sq-accent), transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--sq-accent) 45%, transparent);
+}
+/* GLACIER: a faceted line, two cut segments meeting at an angle */
+[data-theme="glacier"] .sq-frame::before {
+  background: linear-gradient(90deg, transparent, var(--sq-accent) 18% 46%, transparent 46% 54%, var(--sq-accent-2) 54% 82%, transparent);
+}
+/* JADE: a double inlay line */
+[data-theme="jade"] .sq-frame::before {
+  height: 4px; background: linear-gradient(var(--sq-accent) 0 1px, transparent 1px 3px, color-mix(in srgb, var(--sq-accent) 50%, transparent) 3px);
+}

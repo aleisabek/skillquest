@@ -90,7 +90,7 @@ function QuizBody({ r, d }: { r: SetRun; d: Drills }) {
             <p className="sq-verdict m-0" data-tone={w.ok ? 'ok' : 'bad'}><span className="sq-mark" aria-hidden="true">{w.ok ? '✓' : '✕'}</span>{w.ok ? 'Correct.' : 'Not quite.'}</p>
             {!w.ok && picked?.why && <div className="sq-note" data-tone="bad"><span className="sq-label">Why not that one</span><Rich html={picked.why} /></div>}
             {!w.ok && right && <div className="sq-note" data-tone="ok"><span className="sq-label">Answer</span><Rich html={right.html} /></div>}
-            <div className="sq-note sq-secondary"><span className="sq-label">Explanation</span><Rich html={q.explain} /></div>
+            <div className="sq-note"><span className="sq-label">Explanation</span><Rich html={q.explain} /></div>
             {r.set === 'mix' && <p className="sq-dsmall">This one was: <b>{e.skill}</b></p>}
           </div>
         )}
@@ -288,7 +288,7 @@ function TicketBody({ r, d }: { r: TicketRun; d: Drills }) {
           <div className="sq-dr-feedback sq-m-rise">
             <p className="sq-verdict m-0" data-tone={pts >= 8 ? 'ok' : pts >= 4 ? 'warn' : 'bad'}><span className="sq-mark" aria-hidden="true">{pts >= 8 ? '✓' : pts >= 4 ? '◐' : '✕'}</span>+{pts} of {top}</p>
             <div className="sq-note"><Rich html={fromContent(step.c[r.pick]![2])} /></div>
-            {pts < top && best && <p className="sq-dsmall m-0 sq-secondary">Best move: {plain(fromContent(best[0]))}</p>}
+            {pts < top && best && <p className="sq-dsmall m-0">Best move: {plain(fromContent(best[0]))}</p>}
           </div>
         )}
       </div>
@@ -319,7 +319,7 @@ function IvBody({ r, d }: { r: IvRun; d: Drills }) {
           <p className="sq-front m-0">{q.q}</p>
           <p className="sq-dsmall m-0">◐ {q.tip}</p>
         </div>
-        <div className="sq-ls-recall sq-secondary">
+        <div className="sq-ls-recall">
           <label className="sq-label" htmlFor="sq-ivnotes">Your answer, out loud · notes optional (saved on this device)</label>
           <textarea id="sq-ivnotes" value={notes} onChange={ev => d.iv.notes(ev.target.value)} placeholder="Key points, or the whole answer." />
         </div>
@@ -331,7 +331,7 @@ function IvBody({ r, d }: { r: IvRun; d: Drills }) {
       <div className="sq-anchor" data-kind="prompt"><span className="sq-label">Question</span><span className="sq-anchor-text" title={q.q}>{q.q}</span></div>
       <div className="sq-answer" data-state="shown"><span className="sq-label">Model answer</span><span className="sq-dr-model">{q.model}</span>
         <span className="sq-dsmall">Anything in [brackets] is yours to fill with a real story. Never say something that did not happen.</span></div>
-      <fieldset className="sq-dr-checks sq-secondary">
+      <fieldset className="sq-dr-checks">
         <legend className="sq-label">Did you cover these?</legend>
         {q.points.map((p, k) => <label key={k}><input type="checkbox" checked={!!r.checked[k]} onChange={() => d.iv.check(k)} /> {p}</label>)}
       </fieldset>

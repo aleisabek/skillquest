@@ -136,8 +136,11 @@ function Bench({ bench, lab, onPractice, onStudy }: { bench: Labs; lab: Lab; onP
       <ol className="sq-labsteps" aria-label="How to do this lab">
         <li><b>Windows, once:</b> <span>PowerShell in your SkillQuest folder,</span> <code>{LAB_SETUP}</code> <button type="button" className="sq-linkbtn" onClick={() => bench.copy(LAB_SETUP)}>⧉ Copy setup command</button></li>
         <li><b>Ubuntu (WSL):</b> <code>sq-lab start {lab.id}</code> <button type="button" className="sq-linkbtn" onClick={() => bench.copy(`sq-lab start ${lab.id}`)}>⧉ Copy lab command</button></li>
-        <li><b>This app:</b> <span>enter the completion code below when the lab passes.</span>{onPractice && <> <button type="button" className="sq-linkbtn" onClick={onPractice}>No WSL? Practice in the browser ›</button></>}</li>
+        <li><b>Pass looks like:</b> <code>sq-lab check {lab.id}</code> <span>prints <b>Lab passed!</b> and a 6-character completion code. Enter that code below.</span></li>
       </ol>
+      {/* the evidence, before the run: what the lab proves you can do, and the way in when there is no Ubuntu (a phone, a borrowed PC) */}
+      {lab.goal && <p className="sq-wb-proof"><span className="sq-label">You'll show</span> <span>{lab.goal}</span></p>}
+      {onPractice && <p className="sq-wb-proof"><span className="sq-label">On a phone or without WSL</span> <button type="button" className="sq-linkbtn" onClick={onPractice}>Practice the same commands in the browser terminal ›</button></p>}
       <TermLines key={lab.id} ref={term} lines={lines.map(termLine)} from={from} label={`Run sheet for ${lab.title}`} />
       <Hints bench={bench} lab={lab} />
       {lab.id === PERM.lab && <PermLabStep passed={bench.passed} onStudy={onStudy} />}

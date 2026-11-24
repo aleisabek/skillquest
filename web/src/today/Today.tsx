@@ -63,14 +63,50 @@ function stepGo(s: LoopStep, t: Today, a: TodayActions) {
   else a.onReview();
 }
 
+/** what the one recommendation does. The hero's button, the dock's main button and Enter all call this (Codex review 04). */
+function goNext(t: Today, a: TodayActions) {
+  const n = t.next;
+  if (n.kind === 'lesson') a.onLesson(n.id); else if (n.kind === 'practice') a.onPractice(); else if (n.kind === 'apply') a.onApply();
+  else if (n.kind === 'study') a.onStudy(n.trackId); else a.onReview();
+}
+/** the dock button's words: short enough for a phone, but always naming the task */
+function dockLabel(t: Today) {
+  const n = t.next;
+  return n.kind === 'lesson' ? `Start ${lessonTitle(n.id)}` : n.kind === 'review' ? `Reviews (${t.due})` : n.kind === 'practice' ? 'Mixed practice'
+    : n.label;
+}
+
+/* THE HERO (Codex review 01, approved directions A and D): the first thing on Today says what you will do next and lets
+   you start it. The course day is shown apart from the date (the date is in the header). A course day that is already
+   partly done says Continue. The headline, the reason and the button all come from one recommendation (today.next). */
+function Hero({ t, a }: { t: Today; a: TodayActions }) {
+  const c = engine.courseInfo(), v = c?.days[c.view];
+  const resuming = !!v && (v.status === 'partly learned' || v.status === 'partly done');
+  const dayNo = c && v ? `Course day ${pad(v.k + 1)} / ${c.total}` : '';
+  const n = t.next, head = n.kind === 'lesson' ? lessonTitle(n.id) : n.label;
+  const also = t.lessons.filter(l => l.state === 'todo' && !(n.kind === 'lesson' && l.id === n.id)).map(l => l.name);
+  const review = t.due ? `${t.due} due` : t.doneReviews ? 'You’re caught up' : 'Nothing due';
+  return (
+    <div className="sq-dtile sq-dhero" data-span="full">
+      <span className="sq-label">{resuming ? `Continue · ${dayNo}` : dayNo || 'Today'}</span>
+      <h2 className="sq-dherohead">{t.full ? 'Done for today ✓' : head}</h2>
+      <p className="sq-dsmall sq-dheroreason">{t.reason}</p>
+      <div className="sq-dherorow">
+        <button className="sq-btn" data-kind="primary" onClick={() => goNext(t, a)}>{n.kind === 'lesson' ? (resuming ? 'Resume' : 'Start') : 'Go'} →</button>
+        <span className="sq-dsmall">{also.length ? <>Also today: <b>{also.join(' · ')}</b> · </> : null}Review: <b data-tone={t.due ? 'warn' : 'ok'}>{review}</b></span>
+      </div>
+    </div>
+  );
+}
+
 function Loop({ t, a }: { t: Today; a: TodayActions }) {
-  const nextStep = t.steps.find(s => s.state === 'todo')?.id;
+  const nextStep = t.nextStep;
   /* a step that just turned done bursts once (motion.css, [data-celebrate]); the whole loop at 4/4 bursts the dial */
   const won = useMilestones('today-steps', { ...Object.fromEntries(t.steps.map(s => [s.id, s.state === 'done' ? 1 : 0])), all: t.full ? 1 : 0 });
   return (
     <div className="sq-dtile sq-dloop" data-span="full">
       <Dial value={t.doneCount / 4} tone={t.full ? 'ok' : undefined} burst={won.has('all')} label={`Today’s loop: ${t.doneCount} of 4 steps done`}>{t.doneCount}/4</Dial>
-      <p className="sq-dnext"><span className="sq-label">Next up</span><b>{t.full ? 'Done for today ✓ · ' : ''}{t.next.label}</b></p>
+      <p className="sq-dnext"><span className="sq-label">Today’s loop</span><b>{t.full ? 'All four steps done ✓' : 'Learn · Practice · Apply · Review'}</b></p>
       <div className="sq-dsteps" role="list" aria-label="Today’s loop">
         {t.steps.map(s => (
           <div key={s.id} role="listitem">
@@ -110,8 +146,8 @@ function Path() {
   const v = c.days[c.view];
   const recentMissed = c.missed.slice(-4).map(m => m.day.slice(5)).join(', ');
   return (
-    <div className="sq-dtile sq-dpath" data-span="full">
-      <span className="sq-label">Day path · Day {Math.min(c.current, c.total - 1) + 1} of {c.total}{c.behind ? ' · catching up: half XP until it’s done' : ''}</span>
+    <details className="sq-dtile sq-dpath" data-span="full">
+      <summary className="sq-label">View day plan · Day {Math.min(c.current, c.total - 1) + 1} of {c.total}{c.behind ? ' · catching up: half XP until it’s done' : ''}</summary>
       <div className="sq-dchips" role="list" aria-label="Path days">
         {shown.map(d => (
           <span role="listitem" key={d.k}>
@@ -130,7 +166,7 @@ function Path() {
         {c.missed.length ? `Missed dates: ${c.missed.length}${recentMissed ? ` (latest ${recentMissed})` : ''}. ` : 'No missed dates. '}
         {c.needsWork.length ? `Needs work: ${c.needsWork.map(lessonTitle).join(', ')}.` : ''}
       </span>
-    </div>
+    </details>
   );
 }
 
@@ -176,7 +212,7 @@ function Reviews({ t, a }: { t: Today; a: TodayActions }) {
         <span className="sq-dnum" data-tone={t.due ? 'warn' : 'ok'}>{t.due ? '◐ ' : '✓ '}{t.due}<small> · {t.doneReviews}/{t.reviewCap} done today</small></span>
         <span className="sq-dsmall">{t.reviewed ? 'Handled for today.' : 'Clear them, or do ' + t.reviewCap + '.'} Due cards, mistake retries and fading questions.</span>
       </> : <>
-        <span className="sq-dnum" data-tone="ok">✓ <small>No reviews due</small></span>
+        <span className="sq-dnum" data-tone="ok">✓ <small>Nothing due</small></span>
         <span className="sq-dsmall">An empty queue counts as today’s review step. Cards and questions come due here after you study them.</span>
       </>}
       <button className="sq-btn" data-kind="quiet" onClick={a.onReview}>Open Review →</button>
@@ -234,7 +270,7 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
   const { prefs } = useTheme();
   useEffect(() => { if (!engine.courseInfo()) startCourse(); }, []);
   /* measured again when what the tiles say changes, or the text size does (the grid's box may stay the same size) */
-  const dash = useDashFit(`${t.ready}:${t.focus?.map(x => +x.done).join('')}:${t.doneCount}:${t.due}:${t.examDate}:${t.lessons.length}:${t.lab?.id}:${t.weak.length}:${prefs.textSize}`);
+  const dash = useDashFit(`${t.ready}:${t.focus?.map(x => +x.done).join('')}:${t.doneCount}:${t.due}:${t.examDate}:${t.lessons.length}:${t.lab?.id}:${t.weak.length}:${t.next.kind}:${t.next.label}:${t.full}:${prefs.textSize}`);
   return (
     <section className="sq-frame sq-panel" data-size="wide" data-enter="rise" aria-label="Today">
       <header className="sq-framehead">
@@ -246,6 +282,7 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
       {/* The grid and the loop tile stay mounted while today's plan is (re)made for one render, as after a Replace
           import: the loop dial keeps its arc and glides to the new value instead of sweeping in again (V4 2.4). */}
       <div ref={dash} className="sq-dash sq-m-stagger">
+        {t.ready && <Hero t={t} a={actions} />}
         {t.ready && <Focus t={t} a={actions} />}
         <Loop t={t} a={actions} />
         {t.ready && <Path />}
@@ -265,12 +302,8 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
 
 /* THE DOCK: the loop's four steps as segments, then [Lessons] | [Review] [Next up]. */
 export function TodayDock({ today: t, actions }: { today: Today; actions: TodayActions }) {
-  const nextStep = t.steps.find(s => s.state === 'todo')?.id;
-  const go = () => {
-    const n = t.next;
-    if (n.kind === 'lesson') actions.onLesson(n.id); else if (n.kind === 'practice') actions.onPractice(); else if (n.kind === 'apply') actions.onApply();
-    else if (n.kind === 'study') actions.onStudy(n.trackId); else actions.onReview();
-  };
+  const nextStep = t.nextStep;
+  const go = () => goNext(t, actions);
   const stepped = useMilestones('today-dock', { done: t.doneCount }).has('done');
   return (
     <footer className="sq-dock sq-panel" data-complete={t.full || undefined}>
@@ -286,7 +319,7 @@ export function TodayDock({ today: t, actions }: { today: Today; actions: TodayA
           <button className="sq-btn" data-kind="quiet" onClick={() => actions.onStudy(t.weak[0]?.track.id ?? 'sec')} title="A study session on your weakest track">▸ Study</button>
           <button className="sq-btn" onClick={actions.onReview}>Review</button>
           <button className="sq-btn" data-kind="primary" data-key="enter" disabled={!t.ready} onClick={go} title={t.next.label}>
-            Next up <kbd>Enter</kbd>
+            <span className="sq-docktask">{dockLabel(t)}</span> <kbd>Enter</kbd>
           </button>
         </div>
       </div>
