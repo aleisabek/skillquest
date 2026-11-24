@@ -254,3 +254,19 @@ export function importBackup(raw: string, mode: 'merge' | 'replace'): ImportResu
   base = (() => { try { return localStorage.getItem(STORAGE_KEY); } catch { return base; } })();   // this replace is not a conflict with itself
   return save() ? (mode === 'merge' ? 'merged' : 'replaced') : 'unsaved';
 }
+
+/* ---------- the OneDrive sync file (state/syncFile.ts) ----------
+   A quiet merge: no before-import copy (it runs on every focus), never a replace. */
+const savedSubs = new Set<() => void>();
+export const onSaved = (f: () => void) => { savedSubs.add(f); };
+listeners.add(() => { if (base) savedSubs.forEach(f => f()); });
+/** merges a sync file's text in; true when it was a readable SkillQuest save */
+export function mergeIn(raw: string): boolean {
+  let b: Progress | null = null;
+  try { b = engine.sanitizeBackup(JSON.parse(raw)); } catch { b = null; }
+  if (!b || status.blocked) return false;
+  const before = JSON.stringify(engine.getState());
+  const next = engine.mergeProgress(engine.getState(), b);
+  if (JSON.stringify(next) !== before) { engine.setState(next); save(); }
+  return true;
+}

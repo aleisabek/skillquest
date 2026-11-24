@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import { linkFile, onSync, syncNow, syncState, syncSupported, unlinkFile } from '../state/syncFile';
 import { PopClose } from '../shell/PopClose';
 import { backupText, importBackup, showToast, useProgress } from '../state/store';
 import { LAYOUTS, TEXT_SIZES, THEMES } from './themes';
@@ -114,7 +115,27 @@ function Backup() {
         <label className="text-xs text-muted flex items-center gap-1.5"><input type="checkbox" checked={replace} onChange={e => setReplace(e.target.checked)} />Replace instead of merge</label>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => { void load(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
+      <SyncFile />
       <p className="text-xs text-muted m-0">{last ? `Last backup: ${last}.` : 'No backup yet.'} Files from the classic SkillQuest app work here too.</p>
     </section>
+  );
+}
+
+/* One shared file in OneDrive, linked on each computer: progress merges in on open and focus, and is written back after each save. */
+function SyncFile() {
+  const st = useSyncExternalStore(onSync, syncState);
+  if (!syncSupported) return <p className="text-xs text-muted m-0">Sync file needs Chrome or Edge on a computer.</p>;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {st.name ? <>
+        <button className="sq-btn" onClick={() => void syncNow()}>⟳ Sync now</button>
+        <span className="text-xs text-muted">{st.ready ? `Synced with ${st.name}${st.at ? ' at ' + new Date(st.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}.` : `${st.name} is linked. Click Sync now to allow it for this visit.`}</span>
+        <button className="sq-btn" data-kind="quiet" onClick={() => void unlinkFile()}>Unlink</button>
+      </> : <>
+        <button className="sq-btn" onClick={() => void linkFile(false)}>☁ Make sync file</button>
+        <button className="sq-btn" onClick={() => void linkFile(true)}>☁ Use existing sync file</button>
+        <span className="text-xs text-muted">Save it in OneDrive, then pick the same file on the Mac.</span>
+      </>}
+    </div>
   );
 }
