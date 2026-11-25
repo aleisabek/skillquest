@@ -18,7 +18,7 @@ const app = path.join(dest, 'SkillQuest.html');
 if (fs.existsSync(app)) fs.copyFileSync(app, path.join(dest, 'SkillQuest.previous.html'));
 fs.copyFileSync(built, app);
 for (const f of ['SkillQuest.ico', 'SkillQuest-icon.png']) {
-  const icon = path.join(web, '.tmp', 'icons', f);
-  if (fs.existsSync(icon)) fs.copyFileSync(icon, path.join(dest, f));
+  const icon = path.join(web, '..', 'assets', f);
+  fs.copyFileSync(icon, path.join(dest, f));
 }
 console.log(`published ${(fs.statSync(app).size / 1024).toFixed(0)} KB to ${app}`);
