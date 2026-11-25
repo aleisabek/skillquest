@@ -26,6 +26,9 @@
 }
 
 @keyframes sq-pulse { 0% { opacity: 0; transform: scale(.985); } 25% { opacity: .9; transform: none; } }   /* on an overlay that rests at opacity 0 */
+@keyframes sq-pop { 40% { transform: scale(1.03, .9); } 75% { transform: scale(.99, 1.02); } }
+@keyframes sq-nudge { 30% { translate: -3px 0; } 65% { translate: 2px 0; } }
+@keyframes sq-flap { 0% { transform: rotateX(-90deg); opacity: .4; } 70% { transform: rotateX(8deg); opacity: 1; } }
 @keyframes sq-lock { 0% { transform: scale(.9); } 55% { transform: scale(1.06); } }
 @keyframes sq-breathe { 40% { opacity: .8; } }                                                              /* same: rests at 0 */
 @keyframes sq-line { from { opacity: 0; transform: translateX(-.35rem); } }
@@ -70,10 +73,17 @@
    status keeps inherit: a pill stays a pill) */
 .sq-opt::after { border-radius: calc(var(--sq-radius-m) + 4px); }
 .sq-opt[data-state="right"]::after, .sq-verify[data-state="verified"]::after { animation: sq-pulse var(--sq-dur-5) var(--sq-ease-out); }
-.sq-opt[data-state="right"] { animation: sq-settle var(--sq-dur-3) var(--sq-ease-spring); }
+/* the answer pop (brief 136): a right pick squashes about 10% and springs back inside one content-rise beat */
+.sq-opt[data-state="right"] { animation: sq-pop var(--sq-dur-2) var(--sq-ease-spring); }
 /* V4 4.2: a wrong pick no longer shakes. The shake moved the option text sideways while the learner reads why it was
    wrong; the same overlay as a right answer pulses once in the bad tone instead (a border cue, the text stays put) */
-.sq-opt[data-state="wrong"]::after { border-color: var(--sq-bad); background: var(--sq-bad-soft); animation: sq-pulse var(--sq-dur-4) var(--sq-ease-out); }
+.sq-opt[data-state="wrong"]::after { border-color: var(--sq-bad); background: var(--sq-bad-soft); animation: sq-pulse var(--sq-dur-4) var(--sq-ease-out), sq-nudge var(--sq-dur-2) var(--sq-ease-out); }
+/* brief 136's short sideways settle lives on that ring only, so the option text still never moves while it is read */
+
+/* split-flap counters in the top bar (shell/FlipValue.tsx): only a changed character flips, once */
+.sq-flip { display: inline-flex; white-space: pre; perspective: 12em; }
+.sq-flip-ch { display: inline-block; transform-origin: 50% 0; backface-visibility: hidden; }
+.sq-flip-ch[data-flip] { animation: sq-flap var(--sq-dur-3) var(--sq-ease-out); }
 
 /* lab status: UNVERIFIED (dashed, hollow mark) -> VERIFYING (the working state: solid, accent, a part-filled mark;
    it lasts one status lock-in and does not loop) -> VERIFIED (solid, filled mark, one spring and one pulse) */

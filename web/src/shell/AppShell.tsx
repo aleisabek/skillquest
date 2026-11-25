@@ -3,6 +3,7 @@ import { useGlide } from '../motion/hooks';
 import { ThemeSwitcher } from '../theme/ThemeSwitcher';
 import { FieldKit } from '../ref/FieldKit';
 import { PracticeRank } from './Rank';
+import { FlipValue } from './FlipValue';
 import type { KeyContext } from '../ref/reference';
 
 /** a number as two digits (01, 02, ...): step and task counters across the screens */
@@ -138,7 +139,7 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
           <button ref={menuBtn} className="sq-btn sq-menubtn" data-kind="quiet" aria-expanded={navOpen} aria-controls="sq-nav" aria-label="Menu" onClick={() => onNavOpen(!navOpen)}>☰</button>
           {stats.map(s => s.label === 'XP' ? <PracticeRank key="xp" stat={s} /> : (
             <span key={s.label} className="sq-stat" data-tone={s.tone} data-priority={s.priority ?? 1}>
-              <span className="sq-label">{s.short ? <><span className="sq-statlong">{s.label}</span><span className="sq-statshort" aria-hidden="true">{s.short}</span></> : s.label}</span><b>{s.value}</b>
+              <span className="sq-label">{s.short ? <><span className="sq-statlong">{s.label}</span><span className="sq-statshort" aria-hidden="true">{s.short}</span></> : s.label}</span><FlipValue value={s.value} />
             </span>
           ))}
           <span className="sq-telemetry-end">{telemetryEnd}</span>
