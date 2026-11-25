@@ -300,12 +300,15 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
   const at = `${lesson.id}:${page}`;
   if (reveal.current.at !== at) { reveal.current = { at, fresh: !seen.current.has(at) }; seen.current.add(at); }
   const fresh = reveal.current.fresh;
+  /* the title's rule draws outward once, the first time a lesson opens in this visit; paging, Back and re-reading leave it still */
+  const titled = useRef({ id: '', fresh: false });
+  if (titled.current.id !== lesson.id) { titled.current = { id: lesson.id, fresh: !seen.current.has(`title:${lesson.id}`) }; seen.current.add(`title:${lesson.id}`); }
   return (
     <div className="sq-wb-lab sq-ls" data-kind={kind}>
       <div className="sq-wb-head">
         <div className="sq-zone">
           <span className="sq-label">{lesson.area} · {levelsOf(lesson)} · practice score {engine.skillScore(lesson.id)}% ({status})</span>
-          <h2 className="sq-wb-title">{lesson.name}</h2>
+          <h2 className="sq-wb-title sq-ls-title" data-draw={titled.current.fresh || undefined}>{lesson.name}</h2>
         </div>
         <span className="sq-pill sq-m-stamp" data-tone={guide.locked ? 'warn' : read ? 'ok' : undefined} data-celebrate={stamped || undefined}>
           {guide.locked ? <>⊘ <b>preview</b></> : read ? <>✓ <span className="sq-pillword">read</span> <b>{read}</b></> : <>○ <b>not read</b></>}

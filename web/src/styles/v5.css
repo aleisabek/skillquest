@@ -415,3 +415,37 @@
 .sq-ls-page[data-reveal] .sq-ls-flow > * > :nth-child(n+6) { animation-delay: calc(var(--sq-stagger) * 5); }
 
 }
+
+/* ---------- 7. Lit lesson header and answer hand-off (approved in 04-CLAUDE-PAGE-POLISH) ----------
+   The title holds the look's colour and a steady bloom the whole time a lesson is open. A short rule sits under it;
+   the first time a lesson opens it draws outward from the title's start, then stays still. When an answer is shown
+   (Show answer, Compare answer, or a prediction), the light moves to the evidence: the answer panel takes a lit edge
+   and its key words get an underline. The title does not dim. Calm and reduced motion paint the end states. */
+.sq-ls-title {
+  width: fit-content; max-width: 100%; color: var(--sq-accent);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--sq-accent) 40%, transparent);
+}
+.sq-ls-title::after {
+  content: ""; display: block; width: 2.2em; height: 2px; margin-top: .3em; border-radius: 1px;
+  background: linear-gradient(90deg, var(--sq-accent), transparent); transform-origin: left;
+}
+.sq-ls-title[data-draw]::after { animation: sq-ls-rule 210ms var(--sq-ease-out) backwards; }
+@keyframes sq-ls-rule { from { transform: scaleX(.35); opacity: .4; } }
+:root:not([data-motion="full"]) .sq-ls-title::after { animation: none; }
+
+/* the evidence takes the light: a lit keyline, a faint wash of the success colour and a glow that spills left */
+.sq-ls .sq-answer[data-state="shown"] {
+  background: color-mix(in srgb, var(--sq-ok) 9%, var(--sq-surface-2));
+  box-shadow: var(--sq-elev-1), -5px 0 18px -8px var(--sq-ok);
+  animation: sq-rise var(--sq-dur-2) var(--sq-ease-out) backwards, sq-ls-handoff 150ms var(--sq-ease-out) backwards;
+}
+.sq-ls .sq-answer[data-state="shown"]::before { background: var(--sq-ok); }
+@keyframes sq-ls-handoff { from { box-shadow: var(--sq-elev-1), 0 0 0 -8px var(--sq-ok); } }
+/* the exact words the answer turns on (the lesson marks them bold or as code) */
+.sq-ls .sq-answer[data-state="shown"] :is(b, strong, code) {
+  text-decoration: underline solid var(--sq-ok) 2px; text-underline-offset: .28em; text-decoration-skip-ink: auto;
+}
+/* a prediction: the right choice carries the same underline once picked */
+.sq-ls-asks > .sq-btn:is([data-verdict="right"], [data-verdict="answer"]) {
+  text-decoration: underline solid var(--sq-ok) 2px; text-underline-offset: .28em;
+}
