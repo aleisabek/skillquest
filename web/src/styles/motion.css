@@ -81,7 +81,7 @@
 /* brief 136's short sideways settle lives on that ring only, so the option text still never moves while it is read */
 
 /* split-flap counters in the top bar (shell/FlipValue.tsx): only a changed character flips, once */
-.sq-flip { display: inline-flex; white-space: pre; perspective: 12em; }
+.sq-flapnum { display: inline-flex; white-space: pre; perspective: 12em; }
 .sq-flip-ch { display: inline-block; transform-origin: 50% 0; backface-visibility: hidden; }
 .sq-flip-ch[data-flip] { animation: sq-flap var(--sq-dur-3) var(--sq-ease-out); }
 

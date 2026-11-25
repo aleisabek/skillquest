@@ -10,7 +10,7 @@ export function FlipValue({ value }: { value: string }) {
     if (prev.current !== value) { setOld(prev.current); setGen(g => g + 1); prev.current = value; }
   }, [value]);
   return (
-    <b className="sq-flip" aria-label={value}>
+    <b className="sq-flapnum" aria-label={value}>
       {[...value].map((c, i) => {
         const changed = gen > 0 && old[i] !== c;
         return <span key={changed ? `${i}-${gen}` : i} className="sq-flip-ch" data-flip={changed || undefined} aria-hidden="true">{c}</span>;
