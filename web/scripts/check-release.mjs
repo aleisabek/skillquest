@@ -498,7 +498,8 @@ async function main() {
       const upFile = path.join(out, 'dial-up.json'); fs.writeFileSync(upFile, JSON.stringify(up));
       const downFile = path.join(out, 'dial-down.json'); fs.writeFileSync(downFile, JSON.stringify({ ...cur, days: {} }));
       const read = () => A.evaluate(() => { const a = document.querySelector('.sq-dloop .sq-dial-arc'); return a ? { same: a === window.__sqArc, zero: 'zero' in a.dataset, num: a.closest('.sq-dial').querySelector('b').textContent, off: getComputedStyle(a).strokeDashoffset, trans: a.getAnimations().map(x => x.transitionProperty ?? x.animationName ?? '').join(','), dur: getComputedStyle(a).transitionDuration } : null; });
-      await A.evaluate(async () => { await window.sqT.nav('Today'); window.__sqArc = document.querySelector('.sq-dloop .sq-dial-arc'); });
+      /* v5: the loop dial lives in the "More for today" sheet; open it so the arc is rendered and can glide */
+      await A.evaluate(async () => { await window.sqT.nav('Today'); const m = document.querySelector('.sq-scene-more'); if (m && m.getAttribute('aria-expanded') !== 'true') { m.click(); await window.sqT.frame(); } window.__sqArc = document.querySelector('.sq-dloop .sq-dial-arc'); });
       const d0 = await read();
       await A.evaluate(async () => { document.querySelector('.sq-lookbtn').click(); await window.sqT.frame(); });
       await A.send('DOM.setFileInputFiles', { nodeId: await fileInput(), files: [upFile] });

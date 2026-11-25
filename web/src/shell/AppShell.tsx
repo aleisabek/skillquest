@@ -56,6 +56,9 @@ interface ShellProps {
   kitClosed?: boolean;
   /** which Keys group is the active screen's (the Field Kit lists it first) */
   keysHere?: KeyContext;
+  /** v5: today's lessons with their progress (SkillTrack), drawn inside the rail on a wide screen and as a sideways
+      row above the stage on a phone. The CSS shows one or the other; both are the same component. */
+  track?: (variant: 'rail' | 'row') => ReactNode;
 }
 
 /* THE APP SHELL: five regions (nav, telemetry, stage, evidence, dock) in a fixed order. The grid in styles/shell.css
@@ -64,8 +67,9 @@ interface ShellProps {
    The menu button means "open the nav" in every layout that has one, and the CSS decides what that is: on a wide
    screen the rail widens and the stage reflows beside it; on a phone a drawer slides in over a scrim. Either way the
    nav never sits on top of the card undimmed. */
-export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stage, evidencePanel, dock, navOpen, onNavOpen, kitClosed = false, keysHere, reserve = false }: ShellProps) {
+export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stage, evidencePanel, dock, navOpen, onNavOpen, kitClosed = false, keysHere, reserve = false, track }: ShellProps) {
   const scrim = useRef<HTMLButtonElement>(null);
+  const row = track?.('row');
   /* One active marker for the whole nav. It glides from the screen you were on to the one you chose. */
   const navlist = useRef<HTMLDivElement>(null);
   const pill = useGlide<HTMLSpanElement>(navlist, '[aria-current="page"]', screen);
@@ -131,6 +135,7 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
               </button>
             ))}
           </div>
+          {track?.('rail')}
           <FieldKit closed={kitClosed} here={keysHere} />
           <ThemeSwitcher />
         </nav>
@@ -145,6 +150,8 @@ export function AppShell({ screen, onScreen, stats, telemetryEnd, evidence, stag
           <span className="sq-telemetry-end">{telemetryEnd}</span>
         </div>
 
+        {/* the phone's sideways lesson row: a grid region of its own above the stage (shown under 640px only) */}
+        {row && <div className="sq-trackrow">{row}</div>}
         {/* data-fit-bounds: the box the fit ladder measures against (study/fit.ts). Its size comes from the grid. */}
         <main ref={main} className="sq-stage" data-fit-bounds tabIndex={-1}>{stage}</main>
         {evidencePanel}

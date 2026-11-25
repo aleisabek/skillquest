@@ -289,8 +289,11 @@ const WALK = async (LABS, GUIDE) => {
           // one recommendation (Codex review 04): the dock button names the task, and a lesson it starts is the hero's lesson
           { const task = q('.sq-docktask')?.textContent.trim() ?? '', head = q('.sq-dherohead')?.textContent.trim() ?? '';
             if (!task) say(`the main button names no task: "${primary()?.textContent.trim()}"`);
-            else if (task.startsWith('Start ') && !head.startsWith('Done') && task !== 'Start ' + head) say(`the main button ("${task}") and the hero ("${head}") name different tasks`); }
+            else if (q('.sq-docktask')?.dataset.task !== q('.sq-dherohead')?.dataset.task) say(`the main button ("${task}") and the headline ("${head}") name different tasks`); }
           if (qa('.sq-dstep[data-next]').length > 1) say('more than one step is marked Next up');
+          // v5: the exam date lives in More for today; open it, as a learner would
+          const moreBtn = q('.sq-scene-more'); if (moreBtn && moreBtn.getAttribute('aria-expanded') !== 'true') { moreBtn.click(); await frame(); }
+          if (moreBtn && !visible(q('#sq-dmore'))) say('More for today does not open');
           const date = q('#sq-examdate');
           if (visible(date)) {
             await typeIn(date, '2027-03-01');
@@ -303,6 +306,8 @@ const WALK = async (LABS, GUIDE) => {
           }
           rules(say, 'exam date removed');
           if (q('.sq-dfocus')) say('the exam-focus card stays after the date is removed');
+          q('#sq-dmore .sq-popclose')?.click(); await frame();
+          if (visible(q('#sq-dmore'))) say('More for today does not close');
           // Next up goes somewhere real: another screen, or a drill on Today's card (practice, or the Apply rep)
           primary().click(); await frame();
           if (q('.sq-drill')) {

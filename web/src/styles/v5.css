@@ -1,0 +1,417 @@
+/* v5 COMBINED LAYOUT (Nov 25 build night). Four ideas on one navigation model:
+   1. the Watchfloor rail is the frame: a curved, solid edge, with today's lessons inside it as stations (SkillTrack);
+   2. Today is one scene with one action (today/Today.tsx, .sq-scene); everything else waits behind "More for today";
+   3. a lesson is a numbered walk of four chapters (guide/Guide.tsx, .sq-chapters), its text revealing once;
+   4. on a phone (and in the classic layout, which has no rail) the stations fold into one sideways row above the stage.
+   Motion: entrances only, transform and opacity, timings from the tokens. Calm and reduced motion show the end state. */
+@layer components {
+
+/* ================= 1. THE RAIL: a curved, solid edge ================= */
+@media (min-width: 640px) {
+  [data-layout="watchfloor"] .sq-nav {
+    position: relative;
+    /* solid material, no glass: the look's own surfaces laid over its background colour */
+    background:
+      radial-gradient(120% 40% at 100% 50%, color-mix(in oklch, var(--sq-accent) 9%, transparent), transparent 70%),
+      linear-gradient(180deg, color-mix(in oklch, var(--sq-surface-2) 80%, var(--sq-bg)), color-mix(in oklch, var(--sq-surface-1) 70%, var(--sq-bg))),
+      var(--sq-bg);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    /* the outer edge bows out: long, gentle elliptical corners on the stage side only */
+    border-radius: var(--sq-radius-m) 1.4rem 1.4rem var(--sq-radius-m) / var(--sq-radius-m) 14% 14% var(--sq-radius-m);
+    border-right-color: color-mix(in oklch, var(--sq-accent) 38%, var(--sq-border));
+    box-shadow:
+      inset -1px 0 0 color-mix(in oklch, var(--sq-accent) 30%, transparent),
+      .5rem 0 1.6rem -1rem color-mix(in oklch, var(--sq-accent) 45%, transparent),
+      var(--sq-shadow);
+  }
+}
+
+/* ================= 2. THE TRACK: today's lessons as stations ================= */
+.sq-track { display: grid; gap: .35rem; min-width: 0; min-height: 0; }
+.sq-track-head { padding-inline: .2rem; }
+.sq-track-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; min-height: 0; }
+.sq-track-list > li { position: relative; min-width: 0; }
+
+.sq-station {
+  --tone: var(--sq-accent);
+  position: relative; display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); align-items: center; gap: .55rem;
+  width: 100%; min-height: 2.75rem; padding: .2rem .35rem; text-align: left;
+  color: var(--sq-text-muted); background: transparent; border: 1px solid transparent; border-radius: var(--sq-radius-m);
+  translate: 0 0;
+  transition: translate var(--sq-dur-3) var(--sq-ease-spring), color var(--sq-dur-2) var(--sq-ease-out),
+    border-color var(--sq-dur-2) var(--sq-ease-out), background-color var(--sq-dur-2) var(--sq-ease-out);
+}
+.sq-station[data-state="read"] { --tone: var(--sq-ok); }
+.sq-station[data-state="skip"] { --tone: color-mix(in oklch, var(--sq-ok) 55%, var(--sq-text-faint)); }
+.sq-station:hover { color: var(--sq-text); background: color-mix(in oklch, var(--sq-text) 5%, transparent); }
+.sq-station:active { scale: var(--sq-press); }
+/* the track list scrolls (rail and phone row), so a ring drawn outside the station would be cut off: draw it inside */
+.sq-track .sq-station:focus-visible { outline-offset: -2px; }
+/* the glow behind the open lesson: it rests at 0 and fades up, so it never needs a looping animation */
+.sq-station::after {
+  content: ""; position: absolute; inset: -.15rem; z-index: -1; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(70% 90% at 1.6rem 50%, color-mix(in oklch, var(--sq-accent) 34%, transparent), transparent 75%);
+  transition: opacity var(--sq-dur-3) var(--sq-ease-out);
+}
+/* THE STEP FORWARD: the lesson open in the Guide moves out of the column toward the stage, and carries the light */
+.sq-station[data-now] {
+  translate: .45rem 0; color: var(--sq-text);
+  border-color: color-mix(in oklch, var(--sq-accent) 45%, transparent);
+  background: color-mix(in oklch, var(--sq-accent) 9%, transparent);
+}
+.sq-station[data-now]::after { opacity: 1; }
+
+/* the ring: a quarter per chapter, cut into four arcs, the lit part in the station's tone */
+.sq-station-ring {
+  position: relative; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--tone) 14%, var(--sq-bg)) 70%, transparent 72%);
+}
+.sq-station-ring::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--tone) calc(var(--lit, 0) * 25%), color-mix(in oklch, var(--sq-text) 16%, transparent) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)), repeating-conic-gradient(from 4deg, #000 0 82deg, transparent 82deg 90deg);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px)), repeating-conic-gradient(from 4deg, #000 0 82deg, transparent 82deg 90deg);
+  mask-composite: intersect;
+}
+.sq-station[data-now] .sq-station-ring { box-shadow: 0 0 0 1px color-mix(in oklch, var(--sq-accent) 40%, transparent), 0 0 1.1rem color-mix(in oklch, var(--sq-accent) 45%, transparent); }
+.sq-station-num { font: 700 .72rem/1 var(--sq-font-mono); color: var(--tone); }
+.sq-station[data-state="todo"]:not([data-now]) .sq-station-num { color: var(--sq-text-muted); }
+
+.sq-station-text { display: grid; gap: .1rem; min-width: 0; }
+.sq-station-text > b { font: 600 .84rem/1.25 var(--sq-font-display); color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sq-station-text > span { font: 600 .62rem/1.2 var(--sq-font-mono); letter-spacing: var(--sq-label-tracking); text-transform: uppercase; color: var(--sq-text-faint); white-space: nowrap; }
+/* the current chapter's name lights up */
+.sq-station[data-now] .sq-station-text > span { color: var(--sq-accent); text-shadow: 0 0 .6rem color-mix(in oklch, var(--sq-accent) 55%, transparent); animation: sq-fade var(--sq-dur-3) var(--sq-ease-out) backwards; }
+.sq-station[data-state="read"] .sq-station-text > span { color: var(--sq-ok); }
+
+/* the four chapter ticks */
+.sq-station-ticks { display: none; gap: 3px; }
+.sq-station-ticks > i { flex: 1 1 0; height: 3px; border-radius: 2px; background: color-mix(in oklch, var(--sq-text) 16%, transparent); }
+.sq-station-ticks > i[data-on] { background: var(--tone); }
+.sq-station-ticks > i[data-here] { background: var(--sq-accent); box-shadow: 0 0 .4rem var(--sq-accent); }
+
+/* ---- the track inside the rail (watchfloor, 640px and wider) ---- */
+.sq-nav .sq-track { display: none; }
+@media (min-width: 640px) {
+  [data-layout="watchfloor"] .sq-nav .sq-track {
+    display: grid; flex: 0 1 auto; width: 100%; margin-top: .55rem; padding-top: .6rem;
+    border-top: 1px solid color-mix(in oklch, var(--sq-accent) 22%, var(--sq-border));
+  }
+  [data-layout="watchfloor"] .sq-nav .sq-track-list { overflow-y: auto; overflow-x: hidden; scrollbar-width: none; padding-right: .5rem; }
+  [data-layout="watchfloor"] .sq-nav .sq-track-list::-webkit-scrollbar { display: none; }
+  /* the rail is narrow: a station is its ring, centered; the name is in its title and its screen-reader line */
+  [data-layout="watchfloor"] .sq-shell:not([data-nav="open"]) .sq-nav .sq-track-head { display: none; }
+  [data-layout="watchfloor"] .sq-shell:not([data-nav="open"]) .sq-nav .sq-station { grid-template-columns: 2.4rem; justify-content: center; padding-inline: 0; }
+  [data-layout="watchfloor"] .sq-shell:not([data-nav="open"]) .sq-nav .sq-station-text { display: none; }
+  [data-layout="watchfloor"] .sq-shell:not([data-nav="open"]) .sq-nav .sq-station[data-now] { translate: .3rem 0; }
+  /* the line that joins one station to the next: solid up to the furthest station reached */
+  [data-layout="watchfloor"] .sq-nav .sq-track-list > li + li::before {
+    content: ""; position: absolute; top: -.45rem; height: .45rem; width: 2px; left: calc(.35rem + 1.2rem - 1px);
+    background: var(--sq-accent); opacity: clamp(.18, calc(var(--reached) - var(--i) + 1), .8);
+  }
+  [data-layout="watchfloor"] .sq-shell:not([data-nav="open"]) .sq-nav .sq-track-list > li + li::before { left: calc(50% - 1px); }
+}
+/* in the phone drawer the stations are full entries, names and all */
+@media (max-width: 639.98px) {
+  [data-layout="watchfloor"] .sq-nav .sq-track { display: grid; padding-top: .6rem; border-top: 1px solid var(--sq-border); }
+}
+
+/* ================= 4. THE SIDEWAYS ROW (phones, and the classic layout) ================= */
+.sq-trackrow { grid-area: track; display: none; min-width: 0; }
+[data-layout="classic"] .sq-trackrow { display: block; }
+[data-layout="classic"] .sq-shell:has(> .sq-trackrow) { grid-template: "nav" auto "telemetry" auto "track" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+@media (min-width: 900px) {
+  [data-layout="classic"] .sq-shell:has(> .sq-trackrow) {
+    grid-template: "nav nav" auto "telemetry telemetry" auto "track track" auto "stage evidence" minmax(0, 1fr) "dock dock" auto / minmax(0, 1fr) minmax(15rem, 19rem);
+  }
+  [data-layout="classic"] .sq-shell:has(> .sq-trackrow):is([data-evidence="closed"], [data-evidence="auto"]):not([data-reserve]) {
+    grid-template: "nav" auto "telemetry" auto "track" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr);
+  }
+}
+@media (max-width: 639.98px) {
+  [data-layout="watchfloor"] .sq-trackrow { display: block; }
+  [data-layout="watchfloor"] .sq-shell:has(> .sq-trackrow) { grid-template: "telemetry" auto "track" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+}
+
+.sq-track[data-variant="row"] { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .6rem; }
+.sq-track[data-variant="row"] > .sq-track-head { writing-mode: vertical-rl; rotate: 180deg; font: 600 .56rem/1 var(--sq-font-mono); letter-spacing: var(--sq-label-tracking); text-transform: uppercase; color: var(--sq-text-faint); padding: 0; }
+.sq-track[data-variant="row"] .sq-track-list {
+  grid-auto-flow: column; grid-auto-columns: minmax(9.5rem, 11.5rem); gap: .7rem;
+  overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none; padding: .15rem 1.25rem .15rem .1rem; scroll-padding-inline: .1rem;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.6rem), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1.6rem), transparent);
+}
+.sq-track[data-variant="row"] .sq-track-list::-webkit-scrollbar { display: none; }
+.sq-track[data-variant="row"] .sq-track-list > li { scroll-snap-align: start; }
+/* the link between two cards is the progress: solid up to the furthest card reached */
+.sq-track[data-variant="row"] .sq-track-list > li + li::before {
+  content: ""; position: absolute; left: -.7rem; top: 50%; width: .7rem; height: 2px; margin-top: -1px;
+  background: var(--sq-accent); opacity: clamp(.18, calc(var(--reached) - var(--i) + 1), .85);
+}
+.sq-track[data-variant="row"] .sq-station {
+  grid-template-columns: 2.1rem minmax(0, 1fr); grid-template-rows: auto auto; row-gap: .3rem; column-gap: .5rem;
+  padding: .35rem .55rem .4rem .4rem; min-height: 3.1rem;
+  background:
+    linear-gradient(180deg, color-mix(in oklch, var(--sq-surface-2) 85%, var(--sq-bg)), color-mix(in oklch, var(--sq-surface-1) 85%, var(--sq-bg)));
+  border-color: var(--sq-border);
+  border-radius: 1rem var(--sq-radius-m) var(--sq-radius-m) 1rem;
+}
+.sq-track[data-variant="row"] .sq-station[data-now] {
+  translate: 0 -.15rem; border-color: color-mix(in oklch, var(--sq-accent) 60%, var(--sq-border));
+  box-shadow: 0 .4rem 1.1rem -.6rem color-mix(in oklch, var(--sq-accent) 70%, transparent);
+}
+.sq-track[data-variant="row"] .sq-station-ring { grid-row: 1 / span 2; width: 2.1rem; height: 2.1rem; }
+.sq-track[data-variant="row"] .sq-station-ticks { display: flex; grid-column: 2; }
+.sq-track[data-variant="row"] .sq-station-text > b { font-size: .8rem; }
+/* every card arrives once, in order */
+.sq-track[data-variant="row"] .sq-track-list > li { animation: sq-rise var(--sq-dur-2) var(--sq-ease-out) backwards; animation-delay: calc(var(--i, 0) * var(--sq-stagger)); }
+
+/* on a phone the row is a strip of slim pills: the ring carries the progress, the name says which; only the open
+   lesson's pill also shows its chapter. A phone's height belongs to the page, not to the row. */
+@media (max-width: 639.98px) {
+  .sq-track[data-variant="row"] { gap: .4rem; }
+  .sq-track[data-variant="row"] > .sq-track-head { display: none; }
+  .sq-track[data-variant="row"] .sq-track-list { grid-auto-columns: max-content; gap: .55rem; padding-block: .1rem; }
+  .sq-track[data-variant="row"] .sq-track-list > li + li::before { left: -.55rem; width: .55rem; }
+  .sq-track[data-variant="row"] .sq-station {
+    grid-template-columns: 1.6rem auto; grid-template-rows: auto; align-items: center; column-gap: .4rem;
+    min-height: 2.2rem; padding: .2rem .7rem .2rem .25rem; border-radius: 999px;
+  }
+  .sq-track[data-variant="row"] .sq-station-ring { grid-row: auto; width: 1.6rem; height: 1.6rem; }
+  .sq-track[data-variant="row"] .sq-station-num { font-size: .56rem; }
+  .sq-track[data-variant="row"] .sq-station-ticks { display: none; }
+  .sq-track[data-variant="row"] .sq-station-text { display: flex; align-items: baseline; gap: .4rem; }
+  .sq-track[data-variant="row"] .sq-station-text > b { font-size: .74rem; max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sq-track[data-variant="row"] .sq-station:not([data-now]) .sq-station-text > span { display: none; }
+  .sq-track[data-variant="row"] .sq-station[data-now] { translate: none; }
+}
+/* a short phone with a lesson open: the chapter header already shows where you are, so the row steps aside */
+@media (max-width: 639.98px) and (max-height: 760px) {
+  .sq-shell:has(.sq-frame[data-view="lesson"]) > .sq-trackrow { display: none; }
+  [data-layout="classic"] .sq-shell:has(> .sq-trackrow):has(.sq-frame[data-view="lesson"]) { grid-template: "nav" auto "telemetry" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+  [data-layout="watchfloor"] .sq-shell:has(> .sq-trackrow):has(.sq-frame[data-view="lesson"]) { grid-template: "telemetry" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+}
+/* a short laptop (Classic shows the row above the stage): same rule, or the lesson page is squeezed to nothing at 600px tall */
+@media (min-width: 640px) and (max-height: 760px) {
+  [data-layout="classic"] .sq-shell:has(.sq-frame[data-view="lesson"]) > .sq-trackrow { display: none; }
+  [data-layout="classic"] .sq-shell:has(> .sq-trackrow):has(.sq-frame[data-view="lesson"]) { grid-template: "nav" auto "telemetry" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+}
+@media (min-width: 900px) and (max-height: 760px) {
+  [data-layout="classic"] .sq-shell:has(> .sq-trackrow):has(.sq-frame[data-view="lesson"]) {
+    grid-template: "nav nav" auto "telemetry telemetry" auto "stage evidence" minmax(0, 1fr) "dock dock" auto / minmax(0, 1fr) minmax(15rem, 19rem);
+  }
+  [data-layout="classic"] .sq-shell:has(> .sq-trackrow):has(.sq-frame[data-view="lesson"]):is([data-evidence="closed"], [data-evidence="auto"]):not([data-reserve]) {
+    grid-template: "nav" auto "telemetry" auto "stage" minmax(0, 1fr) "dock" auto / minmax(0, 1fr);
+  }
+}
+
+}
+
+/* ================= 3. TODAY AS ONE SCENE (today/Today.tsx, Scene) ================= */
+@layer components {
+
+.sq-scenewrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.sq-dash.sq-dscene { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; }
+
+.sq-scene {
+  position: relative; isolation: isolate; display: grid; align-content: center; min-height: 0; padding: clamp(1rem, 4cqi, 2.6rem);
+  border-color: color-mix(in oklch, var(--sq-accent) 30%, var(--sq-border));
+  border-radius: calc(var(--sq-radius-m) * 1.6);
+  background:
+    radial-gradient(90% 70% at 0% 0%, color-mix(in oklch, var(--sq-accent) 10%, transparent), transparent 60%),
+    linear-gradient(160deg, color-mix(in oklch, var(--sq-surface-2) 92%, var(--sq-bg)), color-mix(in oklch, var(--sq-surface-1) 80%, var(--sq-bg)));
+  box-shadow: var(--sq-elev-1), inset 0 1px 0 color-mix(in oklch, var(--sq-text) 8%, transparent);
+}
+
+/* ---- the sky: clipped by its own box, so nothing drawn here can widen the tile ---- */
+.sq-scene-sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; --px: 0; --py: 0; }
+.sq-scene-sky > * { position: absolute; transition: translate var(--sq-dur-4) var(--sq-ease-out); }
+.sq-scene-grid {
+  inset: -10%;
+  background:
+    repeating-linear-gradient(90deg, color-mix(in oklch, var(--sq-accent) 9%, transparent) 0 1px, transparent 1px 3.2rem),
+    repeating-linear-gradient(0deg, color-mix(in oklch, var(--sq-accent) 7%, transparent) 0 1px, transparent 1px 3.2rem);
+  -webkit-mask-image: radial-gradient(60% 70% at 78% 60%, #000, transparent 75%);
+  mask-image: radial-gradient(60% 70% at 78% 60%, #000, transparent 75%);
+  translate: calc(var(--px) * -6px) calc(var(--py) * -6px);
+}
+.sq-scene-horizon {
+  left: -20%; right: -20%; bottom: -55%; height: 90%; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--sq-accent) 26%, transparent), transparent);
+  box-shadow: 0 -1px 0 color-mix(in oklch, var(--sq-accent) 35%, transparent);
+  translate: calc(var(--px) * -10px) calc(var(--py) * -4px);
+  animation: sq-fade var(--sq-dur-5) var(--sq-ease-out) backwards;
+}
+
+/* ---- the orbit: the day's loop as four stations around a core; a quarter lights per step done ---- */
+.sq-scene-orbit {
+  --o: min(46cqi, 82cqh, 22rem); --r: calc(var(--o) / 2 - .6rem);
+  right: clamp(.5rem, 6cqi, 4rem); top: 50%; width: var(--o); aspect-ratio: 1; margin-top: calc(var(--o) / -2); border-radius: 50%;
+  translate: calc(var(--px) * -16px) calc(var(--py) * -12px);
+  animation: sq-fade var(--sq-dur-4) var(--sq-ease-out) backwards; animation-delay: var(--sq-dur-2);
+}
+.sq-scene-path {
+  position: absolute; inset: .6rem; border-radius: 50%;
+  background: conic-gradient(var(--sq-ok) calc(var(--done, 0) * 25%), color-mix(in oklch, var(--sq-text) 14%, transparent) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+.sq-scene-orbit::before {
+  content: ""; position: absolute; inset: 22%; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklch, var(--sq-accent) 22%, transparent), transparent);
+  border: 1px dashed color-mix(in oklch, var(--sq-accent) 30%, transparent);
+}
+.sq-scene-node {
+  position: absolute; left: 50%; top: 50%; width: 1.1rem; height: 1.1rem; margin: -.55rem;
+  border-radius: 50%; border: 2px solid color-mix(in oklch, var(--sq-text) 35%, transparent); background: var(--sq-bg);
+  transform: rotate(calc(var(--k) * 90deg - 90deg)) translate(var(--r)) rotate(calc(var(--k) * -90deg + 90deg));
+}
+.sq-scene-node[data-state="done"], .sq-scene-node[data-state="clear"] { background: var(--sq-ok); border-color: var(--sq-ok); box-shadow: 0 0 .8rem color-mix(in oklch, var(--sq-ok) 60%, transparent); }
+.sq-scene-node[data-next] { border-color: var(--sq-accent); background: color-mix(in oklch, var(--sq-accent) 35%, var(--sq-bg)); box-shadow: 0 0 0 .35rem color-mix(in oklch, var(--sq-accent) 18%, transparent), 0 0 1.2rem var(--sq-accent); }
+.sq-scene-node > b {
+  position: absolute; top: 50%; left: 50%; translate: -50% .9rem; white-space: nowrap;
+  font: 600 .6rem/1 var(--sq-font-mono); letter-spacing: var(--sq-label-tracking); text-transform: uppercase; color: var(--sq-text-faint);
+}
+.sq-scene-node[data-next] > b { color: var(--sq-accent); }
+.sq-scene-node:nth-of-type(1) > b { translate: -50% -1.6rem; }
+.sq-scene-core { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--sq-text-muted); font: 500 .8rem/1 var(--sq-font-mono); }
+.sq-scene-core > b { font: 700 clamp(2rem, 9cqi, 3.4rem)/1 var(--sq-font-display); color: var(--sq-text); }
+
+/* ---- the words ---- */
+.sq-scene-body { position: relative; display: grid; gap: clamp(.55rem, 1.8cqh, 1rem); justify-items: start; max-width: min(100%, 38rem); }
+.sq-scene-eyebrow { display: inline-flex; align-items: center; gap: .5rem; color: var(--sq-accent); animation: sq-fade var(--sq-dur-3) var(--sq-ease-out) backwards; }
+.sq-scene-eyebrow > i { width: 1.6rem; height: 2px; background: var(--sq-accent); box-shadow: 0 0 .5rem var(--sq-accent); animation: sq-line var(--sq-dur-4) var(--sq-ease-out) backwards; }
+.sq-dash .sq-dherohead.sq-scene-head {
+  margin: 0; display: block; -webkit-line-clamp: unset; overflow: visible;
+  font: 700 clamp(1.7rem, 6cqi, 3.5rem)/1.04 var(--sq-font-display); letter-spacing: -.02em; color: var(--sq-text);
+  overflow-wrap: anywhere; text-wrap: balance; max-width: 16ch;
+}
+.sq-scene-head > span { display: inline-block; animation: sq-rise var(--sq-dur-4) var(--sq-ease-out) backwards; animation-delay: calc(var(--sq-dur-1) + var(--w, 0) * var(--sq-stagger)); }
+.sq-scene-head > span:last-child { color: var(--sq-accent); text-shadow: 0 0 1.4rem color-mix(in oklch, var(--sq-accent) 45%, transparent); }
+.sq-scene[data-full] .sq-scene-head > span:last-child { color: var(--sq-ok); }
+.sq-scene-reason { margin: 0; max-width: 46ch; font-size: clamp(.9rem, 1.9cqi, 1.05rem); line-height: 1.5; color: var(--sq-text-muted); animation: sq-rise var(--sq-dur-3) var(--sq-ease-out) backwards; animation-delay: calc(var(--sq-dur-2) + var(--sq-stagger) * 3); }
+
+.sq-scene-go { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: .3rem; animation: sq-rise var(--sq-dur-3) var(--sq-ease-out) backwards; animation-delay: calc(var(--sq-dur-2) + var(--sq-stagger) * 4); }
+.sq-btn.sq-scene-start {
+  min-height: 3.1rem; padding: .4rem .45rem .4rem 1.5rem; gap: .9rem; border-radius: 999px; font-size: 1.05rem;
+  box-shadow: 0 .6rem 1.6rem -.7rem var(--sq-accent), var(--sq-elev-main);
+}
+.sq-scene-start > i {
+  display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; font-style: normal;
+  background: color-mix(in oklch, var(--sq-on-accent) 16%, transparent);
+  transition: translate var(--sq-dur-2) var(--sq-ease-spring);
+}
+.sq-scene-start:hover > i { translate: .25rem 0; }
+.sq-scene-start:active { scale: var(--sq-press); }
+.sq-btn.sq-scene-more { min-height: 2.75rem; border-radius: 999px; padding-inline: 1rem; }
+
+.sq-scene-also { display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; margin: .2rem 0 0; font-size: .8rem; color: var(--sq-text-faint); animation: sq-fade var(--sq-dur-4) var(--sq-ease-out) backwards; animation-delay: calc(var(--sq-dur-3) + var(--sq-stagger) * 4); }
+.sq-scene-also > * { display: inline-flex; gap: .4rem; align-items: baseline; }
+.sq-scene-also b { color: var(--sq-text-muted); font-weight: 600; }
+.sq-scene-also b[data-tone="warn"] { color: var(--sq-warn); }
+.sq-scene-also b[data-tone="ok"] { color: var(--sq-ok); }
+.sq-scene-focus { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; min-height: 1.5rem; }
+.sq-scene-focus b { color: var(--sq-accent); }
+
+/* side by side when there is room; on a narrow card the orbit sits small and faint in the top right, behind the words */
+@container sq-dash (max-width: 40rem) {
+  .sq-scene { align-content: end; }
+  .sq-scene-orbit { --o: min(44cqi, 10rem); top: clamp(.6rem, 4cqi, 1.2rem); right: clamp(.4rem, 4cqi, 1rem); margin-top: 0; opacity: .7; }
+  .sq-scene-node > b { display: none; }
+  .sq-dash .sq-dherohead.sq-scene-head { max-width: none; }
+}
+@container sq-dash (min-width: 40rem) { .sq-scene-body { max-width: min(38rem, calc(100% - min(46cqi, 82cqh, 22rem) - 3rem)); } }
+
+/* the scene's own give-way ladder (useDashFit's data-drop): small print, then the reason, then smaller words */
+.sq-dash.sq-dscene:is([data-drop="1"], [data-drop="2"], [data-drop="3"], [data-drop="4"], [data-drop="5"]) .sq-scene-also { display: none; }
+.sq-dash.sq-dscene:is([data-drop="2"], [data-drop="3"], [data-drop="4"], [data-drop="5"]) .sq-scene-reason { display: none; }
+.sq-dash.sq-dscene:is([data-drop="3"], [data-drop="4"], [data-drop="5"]) .sq-dherohead.sq-scene-head { font-size: clamp(1.3rem, 4.4cqi, 2rem); }
+.sq-dash.sq-dscene:is([data-drop="4"], [data-drop="5"]) .sq-scene-eyebrow { display: none; }
+.sq-dash.sq-dscene[data-drop="5"] .sq-scene-orbit { display: none; }
+.sq-dash.sq-dscene[data-drop="5"] .sq-scene { padding: .8rem; }
+
+/* the lean only with full motion: calm and reduced motion keep the sky still */
+:root:not([data-motion="full"]) .sq-scene-sky > * { translate: none; }
+@media (prefers-reduced-motion: reduce) { .sq-scene-sky > * { translate: none; } }
+
+/* ---- More for today: a sheet over the scene, scrolling on its own ---- */
+.sq-dmore {
+  position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; min-height: 0;
+  background: color-mix(in oklch, var(--sq-surface-1) 96%, var(--sq-bg));
+  border: 1px solid color-mix(in oklch, var(--sq-accent) 30%, var(--sq-border));
+  border-radius: calc(var(--sq-radius-m) * 1.4); box-shadow: var(--sq-elev-3);
+  animation: sq-rise var(--sq-dur-3) var(--sq-ease-out); outline: none;
+}
+.sq-dmore[hidden] { display: none; }
+.sq-dmore-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .6rem .45rem 1rem; border-bottom: 1px solid var(--sq-line); }
+.sq-dmore-grid {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  display: grid; gap: .6em; align-content: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  padding: .8rem; font-size: .9375rem;
+}
+.sq-dmore-grid > .sq-dtile { grid-column: auto; }
+/* the sheet is narrower than the old dashboard: the exam-focus button wraps rather than pushing past the tile */
+.sq-dmore-grid .sq-dfocusrow > .sq-btn { max-width: 100%; min-width: 0; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+/* the tile is a grid with an auto column, which grows to the longest no-wrap stop name; a 0-minimum column keeps it
+   inside the card so the stop's own ellipsis can shorten it */
+.sq-dfocus { grid-template-columns: minmax(0, 1fr); }
+.sq-dmore-grid .sq-dfocus { min-width: 0; overflow-wrap: anywhere; }
+.sq-dmore-grid .sq-dfocus > .sq-label { display: block; }
+.sq-dmore-grid .sq-dfocusrow > * { min-width: 0; max-width: 100%; }
+.sq-dmore-grid .sq-dfocusstops { flex-basis: 10rem; }
+
+}
+
+/* ================= 4. LESSONS AS CHAPTERS (guide/Guide.tsx, Chapters) ================= */
+@layer components {
+
+.sq-ls-chapters {
+  flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .4rem;
+  margin: 0; padding: 0; list-style: none; counter-reset: none;
+}
+.sq-ls-chapter {
+  --tone: var(--sq-text-faint);
+  position: relative; display: flex; align-items: baseline; gap: .45rem; min-width: 0; padding: .35rem .1rem .5rem;
+  color: var(--tone); transition: color var(--sq-dur-3) var(--sq-ease-out);
+}
+.sq-ls-chapter[data-state="now"] { --tone: var(--sq-accent); }
+.sq-ls-chapter[data-state="done"] { --tone: var(--sq-ok); }
+.sq-ls-chnum { flex: none; font: 700 .7rem/1 var(--sq-font-mono); letter-spacing: .06em; }
+.sq-ls-chname {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 600 .78rem/1.1 var(--sq-font-display); letter-spacing: .01em; color: var(--sq-text-muted);
+  transition: color var(--sq-dur-3) var(--sq-ease-out), text-shadow var(--sq-dur-3) var(--sq-ease-out);
+}
+.sq-ls-chapter[data-state="next"] .sq-ls-chname { color: var(--sq-text-faint); }
+.sq-ls-chapter[data-state="now"] .sq-ls-chname { color: var(--sq-text); text-shadow: 0 0 .9rem color-mix(in oklch, var(--sq-accent) 55%, transparent); }
+/* the bar under each chapter: a track, filled as far as you have read in it */
+.sq-ls-chbar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px; overflow: hidden;
+  background: color-mix(in oklch, var(--sq-text) 12%, transparent);
+}
+.sq-ls-chbar::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--tone);
+  transform-origin: left; transform: scaleX(var(--fill, 0));
+  transition: transform var(--sq-dur-4) var(--sq-ease-out);
+}
+.sq-ls-chapter[data-state="now"] .sq-ls-chbar::after { box-shadow: 0 0 .6rem var(--sq-accent); }
+/* the chapter you are in: a small lit marker above its number */
+.sq-ls-chapter[data-state="now"]::before {
+  content: ""; position: absolute; left: .1rem; top: -.1rem; width: .35rem; height: .35rem; border-radius: 50%;
+  background: var(--sq-accent); box-shadow: 0 0 .5rem var(--sq-accent);
+}
+@container (max-width: 26rem) { .sq-ls-chapter:not([data-state="now"]) .sq-ls-chname { display: none; } }
+@media (max-width: 420px) { .sq-ls-chapter:not([data-state="now"]) .sq-ls-chname { display: none; } }
+.sq-ls[data-kind="watch"] > .sq-ls-chapters { display: none; }
+
+/* reveal once: the first time a section opens, its blocks rise in one after another; reopening it shows it still */
+.sq-ls-page[data-reveal] :is(.sq-ls-flow > *, .sq-ls-flow > * > *) { animation: sq-rise var(--sq-dur-4) var(--sq-ease-out) backwards; }
+.sq-ls-page[data-reveal] .sq-ls-flow > * > :nth-child(2) { animation-delay: calc(var(--sq-stagger) * 1); }
+.sq-ls-page[data-reveal] .sq-ls-flow > * > :nth-child(3) { animation-delay: calc(var(--sq-stagger) * 2); }
+.sq-ls-page[data-reveal] .sq-ls-flow > * > :nth-child(4) { animation-delay: calc(var(--sq-stagger) * 3); }
+.sq-ls-page[data-reveal] .sq-ls-flow > * > :nth-child(5) { animation-delay: calc(var(--sq-stagger) * 4); }
+.sq-ls-page[data-reveal] .sq-ls-flow > * > :nth-child(n+6) { animation-delay: calc(var(--sq-stagger) * 5); }
+
+}

@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { Lesson } from '../data/model';
 import { engine } from '../engine/engine';
 import { useEnter, useMilestones } from '../motion/hooks';
-import { FlowLink } from '../motion/primitives';
+import { CHAPTERS, chaptersOf } from './chapters';
 import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
 import { useTheme } from '../theme/ThemeProvider';
@@ -89,25 +89,26 @@ function LessonList({ guide }: { guide: Guide }) {
   );
 }
 
-/* ---------- the route: the lesson's sections as hops ---------- */
-/* The packet-flow diagram of spec section 14.5, drawn from the lesson's own list of sections. A link is mounted when
-   its hop is reached, so it draws itself and its dashes travel once; .sq-m-spot keeps the current stop in the light. */
-function Route({ pages, page }: { pages: PageKind[]; page: number }) {
-  const W = 26, GAP = 12, x = (n: number) => 4 + n * (W + GAP);
+/* ---------- the chapters: the lesson as a numbered walk ---------- */
+/* v5 combined layout. The lesson's sections are grouped into four short chapters (guide/chapters.ts): 01 Concept,
+   02 See it, 03 Do it, 04 Check. The one you are in lights up and fills section by section; the ones behind you show a
+   check. The rail's station for this lesson reads the same chapter (App.tsx), so both step forward together. */
+function Chapters({ pages, page }: { pages: PageKind[]; page: number }) {
+  const spans = chaptersOf(pages);
   return (
-    <svg className="sq-flow sq-ls-route" viewBox={`0 0 ${x(pages.length - 1) + W + 4} 30`} preserveAspectRatio="xMinYMid meet" style={{ '--n': pages.length }} role="img"
-      aria-label={`Section ${page + 1} of ${pages.length}: ${PAGE_TITLE[pages[page] ?? 'why']}`}>
-      {pages.slice(1).map((k, n) => n < page && <FlowLink key={k} d={`M${x(n) + W} 15h${GAP}`} />)}
-      <g className="sq-m-spot" data-spot>
-        {pages.map((k, n) => (
-          <g key={k} className="sq-flow-node" data-on={n === page || undefined}>
-            <title>{PAGE_TITLE[k]}</title>
-            <rect x={x(n)} y={4} width={W} height={22} rx={3} />
-            <text x={x(n) + W / 2} y={19}>{n + 1}</text>
-          </g>
-        ))}
-      </g>
-    </svg>
+    <ol className="sq-ls-chapters" aria-label={`Section ${page + 1} of ${pages.length}: ${PAGE_TITLE[pages[page] ?? 'why']}`}>
+      {spans.map(c => {
+        const state = page > c.last ? 'done' : page >= c.first ? 'now' : 'next';
+        const fill = state === 'done' ? 1 : state === 'now' ? (page - c.first + 1) / (c.last - c.first + 1) : 0;
+        return (
+          <li key={c.ch} className="sq-ls-chapter" data-state={state} aria-current={state === 'now' ? 'step' : undefined} style={{ '--fill': fill }}>
+            <span className="sq-ls-chnum" aria-hidden="true">{state === 'done' ? '✓' : pad(c.ch + 1)}</span>
+            <span className="sq-ls-chname">{CHAPTERS[c.ch]}</span>
+            <i className="sq-ls-chbar" aria-hidden="true" />
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -293,6 +294,12 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
   // (it holds the aria-live line), so the entrance is restarted on it (motion/hooks.ts).
   const pageBox = useRef<HTMLDivElement>(null);
   useEnter(pageBox, guide.key, guide.dir);
+  /* reveal once: a section's text rises in line by line the first time it is opened in this visit, never again */
+  /* (decided once per section and held, so a re-render while the text is rising, e.g. Paged counting its columns, keeps it) */
+  const seen = useRef(new Set<string>()), reveal = useRef({ at: '', fresh: false });
+  const at = `${lesson.id}:${page}`;
+  if (reveal.current.at !== at) { reveal.current = { at, fresh: !seen.current.has(at) }; seen.current.add(at); }
+  const fresh = reveal.current.fresh;
   return (
     <div className="sq-wb-lab sq-ls" data-kind={kind}>
       <div className="sq-wb-head">
@@ -304,7 +311,7 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
           {guide.locked ? <>⊘ <b>preview</b></> : read ? <>✓ <span className="sq-pillword">read</span> <b>{read}</b></> : <>○ <b>not read</b></>}
         </span>
       </div>
-      <Route pages={pages} page={page} />
+      <Chapters pages={pages} page={page} />
       <div className="sq-ls-cap">
         <span className="sq-label sq-kicker" aria-live="polite">{kind === 'say' && guide.locked ? 'Say it in an interview' : PAGE_TITLE[kind]}</span>
         <span className="sq-label">
@@ -314,7 +321,7 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
         </span>
       </div>
       <div className="sq-ls-stage">
-        <div ref={pageBox} className="sq-ls-page">
+        <div ref={pageBox} className="sq-ls-page" data-reveal={fresh || undefined}>
           {kind === 'watch' ? <Watch guide={guide} />
             : kind === 'recall' ? <Recall guide={guide} lesson={lesson} />
               : (

@@ -6,7 +6,7 @@
    steps' second lines. The loop itself
    never goes. The grid scrolls inside the card only if even that is not enough. Only the "Next up" step has an accent
    edge, and the dock's main button is Next up. */
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { lessons } from '../data/model';
 import { engine } from '../engine/engine';
 import type { CourseDayStatus } from '../legacy/loadLegacy';
@@ -76,24 +76,65 @@ function dockLabel(t: Today) {
     : n.label;
 }
 
-/* THE HERO (Codex review 01, approved directions A and D): the first thing on Today says what you will do next and lets
-   you start it. The course day is shown apart from the date (the date is in the header). A course day that is already
-   partly done says Continue. The headline, the reason and the button all come from one recommendation (today.next). */
-function Hero({ t, a }: { t: Today; a: TodayActions }) {
+/* THE SCENE (v5 combined layout). Today is one place with one action: the headline says what is next, one button
+   starts it, and everything else waits behind "More for today". The headline, the reason and the button all come from
+   one recommendation (today.next), as the hero's did (Codex review 04); data-task names it on both the headline and the
+   dock button, so a check can tell they agree.
+
+   The atmosphere is drawn, not loaded: an orbit of the loop's four steps that lights one station per step done, a
+   horizon glow and a faint survey grid, all in .sq-scene-sky (aria-hidden, clipped to the tile so it can never widen
+   it). The pointer leans the sky a few pixels (--px/--py), only with full motion on: calm and reduced motion keep it
+   still (styles/v5.css). */
+const STEP_NAMES = ['Learn', 'Practice', 'Apply', 'Review'];
+/** the one recommendation as a key: the scene's headline and the dock's button both carry it */
+const taskKey = (t: Today) => t.full ? 'done' : `${t.next.kind}:${t.next.kind === 'lesson' ? t.next.id : t.next.label}`;
+function Scene({ t, a, more, onMore }: { t: Today; a: TodayActions; more: boolean; onMore: () => void }) {
   const c = engine.courseInfo(), v = c?.days[c.view];
   const resuming = !!v && (v.status === 'partly learned' || v.status === 'partly done');
-  const dayNo = c && v ? `Course day ${pad(v.k + 1)} / ${c.total}` : '';
-  const n = t.next, head = n.kind === 'lesson' ? lessonTitle(n.id) : n.label;
+  const dayNo = c && v ? `Course day ${pad(v.k + 1)} of ${c.total}` : 'Today';
+  const n = t.next, head = t.full ? 'Done for today ✓' : n.kind === 'lesson' ? lessonTitle(n.id) : n.label;
   const also = t.lessons.filter(l => l.state === 'todo' && !(n.kind === 'lesson' && l.id === n.id)).map(l => l.name);
-  const review = t.due ? `${t.due} due` : t.doneReviews ? 'You’re caught up' : 'Nothing due';
+  const review = t.due ? `${t.due} due` : t.doneReviews ? 'caught up' : 'nothing due';
+  const words = head.split(' ');
+  const sky = useRef<HTMLDivElement>(null);
+  /* the lean is written straight to the sky's style, so a pointer move never costs a render */
+  const lean = (e: PointerEvent<HTMLDivElement>) => {
+    const el = sky.current; if (!el || e.pointerType !== 'mouse') return;
+    const r = e.currentTarget.getBoundingClientRect();
+    el.style.setProperty('--px', ((e.clientX - r.left) / r.width - .5).toFixed(3));
+    el.style.setProperty('--py', ((e.clientY - r.top) / r.height - .5).toFixed(3));
+  };
+  const rest = () => { sky.current?.style.setProperty('--px', '0'); sky.current?.style.setProperty('--py', '0'); };
+  const focusLeft = t.focus?.filter(x => !x.done) ?? [];
   return (
-    <div className="sq-dtile sq-dhero" data-span="full">
-      <span className="sq-label">{resuming ? `Continue · ${dayNo}` : dayNo || 'Today'}</span>
-      <h2 className="sq-dherohead">{t.full ? 'Done for today ✓' : head}</h2>
-      <p className="sq-dsmall sq-dheroreason">{t.reason}</p>
-      <div className="sq-dherorow">
-        <button className="sq-btn" data-kind="primary" onClick={() => goNext(t, a)}>{n.kind === 'lesson' ? (resuming ? 'Resume' : 'Start') : 'Go'} →</button>
-        <span className="sq-dsmall">{also.length ? <>Also today: <b>{also.join(' · ')}</b> · </> : null}Review: <b data-tone={t.due ? 'warn' : 'ok'}>{review}</b></span>
+    <div className="sq-dtile sq-scene" data-span="full" data-full={t.full || undefined} onPointerMove={lean} onPointerLeave={rest}>
+      <div ref={sky} className="sq-scene-sky" aria-hidden="true">
+        <i className="sq-scene-grid" />
+        <i className="sq-scene-horizon" />
+        <span className="sq-scene-orbit" style={{ '--done': t.doneCount }}>
+          <i className="sq-scene-path" />
+          {t.steps.map((s, i) => <i key={s.id} className="sq-scene-node" style={{ '--k': i }} data-state={s.state} data-next={s.id === t.nextStep || undefined}><b>{STEP_NAMES[i]}</b></i>)}
+          <span className="sq-scene-core"><b>{t.doneCount}</b><small>/4</small></span>
+        </span>
+      </div>
+      <div className="sq-scene-body">
+        <span className="sq-label sq-scene-eyebrow"><i aria-hidden="true" />{resuming ? `Continue · ${dayNo}` : dayNo}</span>
+        <h2 className="sq-dherohead sq-scene-head" data-task={taskKey(t)}>
+          {words.map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span style={{ '--w': i }}>{w}</span></Fragment>)}
+        </h2>
+        <p className="sq-scene-reason">{t.reason}</p>
+        <div className="sq-scene-go">
+          <button className="sq-btn sq-scene-start" data-kind="primary" onClick={() => goNext(t, a)}>
+            <span>{n.kind === 'lesson' && resuming ? 'Resume lesson' : dockLabel(t)}</span><i aria-hidden="true">→</i>
+          </button>
+          <button className="sq-btn sq-scene-more" data-kind="quiet" aria-expanded={more} aria-controls="sq-dmore" onClick={onMore}>More for today</button>
+        </div>
+        <p className="sq-scene-also">
+          {also.length > 0 && <span>Also today <b>{also.join(' · ')}</b></span>}
+          <span>Review <b data-tone={t.due ? 'warn' : 'ok'}>{review}</b></span>
+          <span>Streak <b>{t.streak} day{t.streak === 1 ? '' : 's'}</b></span>
+          {focusLeft.length > 0 && <button type="button" className="sq-scene-focus" onClick={() => focusLeft[0] && a.onFocus(focusLeft[0])}>Exam focus <b>{focusLeft.length} left →</b></button>}
+        </p>
       </div>
     </div>
   );
@@ -268,9 +309,20 @@ function Lab({ t, a }: { t: Today; a: TodayActions }) {
 
 export function TodayStage({ today: t, actions }: { today: Today; actions: TodayActions }) {
   const { prefs } = useTheme();
+  const [more, setMore] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!engine.courseInfo()) startCourse(); }, []);
-  /* measured again when what the tiles say changes, or the text size does (the grid's box may stay the same size) */
-  const dash = useDashFit(`${t.ready}:${t.focus?.map(x => +x.done).join('')}:${t.doneCount}:${t.due}:${t.examDate}:${t.lessons.length}:${t.lab?.id}:${t.weak.length}:${t.next.kind}:${t.next.label}:${t.full}:${prefs.textSize}`);
+  const close = () => { setMore(false); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.sq-scene-more')?.focus()); };
+  /* the sheet opens over the scene, takes focus, and closes on Esc or its ✕, giving focus back to "More for today" */
+  useEffect(() => {
+    if (!more) return;
+    sheet.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [more]);   // eslint-disable-line react-hooks/exhaustive-deps
+  /* measured again when what the scene says changes, or the text size does (the grid's box may stay the same size) */
+  const dash = useDashFit(`${t.ready}:${t.focus?.map(x => +x.done).join('')}:${t.doneCount}:${t.due}:${t.lessons.length}:${t.next.kind}:${t.next.label}:${t.full}:${prefs.textSize}`);
   return (
     <section className="sq-frame sq-panel" data-size="wide" data-enter="rise" aria-label="Today">
       <header className="sq-framehead">
@@ -279,22 +331,30 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
         <span className="sq-pill" data-tone={t.streak ? 'ok' : undefined} title="Full days in a row">▲<span className="sq-pillword">streak</span><b>{t.streak}</b></span>
         <span className="sq-pill" data-priority="2" title="Security+ SY0-801 exam countdown">SY0-801 <b>{countdown(t.examDays)}</b></span>
       </header>
-      {/* The grid and the loop tile stay mounted while today's plan is (re)made for one render, as after a Replace
-          import: the loop dial keeps its arc and glides to the new value instead of sweeping in again (V4 2.4). */}
-      <div ref={dash} className="sq-dash sq-m-stagger">
-        {t.ready && <Hero t={t} a={actions} />}
-        {t.ready && <Focus t={t} a={actions} />}
-        <Loop t={t} a={actions} />
-        {t.ready && <Path />}
-        {t.ready ? (
-          <>
-            <Streak t={t} />
-            <Reviews t={t} a={actions} />
-            <Weakest t={t} a={actions} />
-            <Exam t={t} />
-            <Lab t={t} a={actions} />
-          </>
-        ) : <p className="sq-dsmall">Making today’s plan…</p>}
+      <div className="sq-scenewrap">
+        <div ref={dash} className="sq-dash sq-dscene" inert={more || undefined}>
+          {t.ready ? <Scene t={t} a={actions} more={more} onMore={() => setMore(m => !m)} /> : <p className="sq-dsmall">Making today’s plan…</p>}
+        </div>
+        {/* MORE FOR TODAY: every tile the old dashboard had, one tap away. It stays mounted while closed, so the loop's
+            dial keeps its arc and glides to a new value instead of sweeping in again (V4 2.4). */}
+        <div id="sq-dmore" ref={sheet} className="sq-dmore" role="region" aria-label="More for today" tabIndex={-1} hidden={!more}>
+          <div className="sq-dmore-head">
+            <span className="sq-label">More for today</span>
+            <button type="button" className="sq-btn sq-popclose" data-kind="quiet" aria-label="Close More for today" title="Close (Esc)" onClick={close}>✕</button>
+          </div>
+          <div className="sq-dmore-grid sq-m-stagger">
+            {t.ready && <Focus t={t} a={actions} />}
+            <Loop t={t} a={actions} />
+            {t.ready && <Path />}
+            {t.ready && <>
+              <Streak t={t} />
+              <Reviews t={t} a={actions} />
+              <Weakest t={t} a={actions} />
+              <Exam t={t} />
+              <Lab t={t} a={actions} />
+            </>}
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -319,7 +379,7 @@ export function TodayDock({ today: t, actions }: { today: Today; actions: TodayA
           <button className="sq-btn" data-kind="quiet" onClick={() => actions.onStudy(t.weak[0]?.track.id ?? 'sec')} title="A study session on your weakest track">▸ Study</button>
           <button className="sq-btn" onClick={actions.onReview}>Review</button>
           <button className="sq-btn" data-kind="primary" data-key="enter" disabled={!t.ready} onClick={go} title={t.next.label}>
-            <span className="sq-docktask">{dockLabel(t)}</span> <kbd>Enter</kbd>
+            <span className="sq-docktask" data-task={taskKey(t)}>{dockLabel(t)}</span> <kbd>Enter</kbd>
           </button>
         </div>
       </div>

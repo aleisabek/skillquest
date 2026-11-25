@@ -19,6 +19,8 @@ import { useReview } from './review/journal';
 import { TodayDock, TodayStage, type TodayActions } from './today/Today';
 import { useToday } from './today/loop';
 import { AppShell, SCREENS, type ScreenId, type Stat } from './shell/AppShell';
+import { SkillTrack, type TrackItem } from './shell/SkillTrack';
+import { CHAPTER_OF, chaptersDone } from './guide/chapters';
 import { ToastHost } from './shell/Toast';
 import { useProgress } from './state/store';
 import { buildDueQueue } from './state/record';
@@ -117,6 +119,18 @@ export default function App() {
       else if (stop.k === 'exam') { if (drills.start.exam('secplus8', 20)) setScreen('jobprep'); }
     },
   };
+
+  /* v5 THE SKILL TRACK: today's lessons, each with its chapters lit. The lesson open in the Guide carries the chapter
+     it is on (it steps forward in the rail); one read today is all four. Pressing one opens it, as Today's list did. */
+  const openIn = onGuide && guide.view !== 'list' && guide.lesson ? guide.lesson.id : null;
+  const trackItems: TrackItem[] = today.track.map(l => {
+    const here = l.id === openIn;
+    const state = l.state === 'read' || l.state === 'skip' ? l.state : 'todo';
+    return { id: l.id, name: l.name, state, lit: state !== 'todo' ? 4 : here ? chaptersDone(guide.pages, guide.furthest) : 0,
+      now: here && guide.kind ? CHAPTER_OF[guide.kind] : undefined };
+  });
+  const track = (variant: 'rail' | 'row') => variant === 'row' && !(onToday || onGuide) ? null
+    : <SkillTrack items={trackItems} variant={variant} onOpen={actions.onLesson} />;
 
   // The sky and the scan line move for a few seconds after any of these change, then go still (motion/motion.ts).
   useAmbient(screen, s.i, s.revealed, navOpen, prefs.theme, layout, guide.key, guide.step);
@@ -229,7 +243,7 @@ export default function App() {
       screen={screen} onScreen={id => { setStudyFrom(null); setScreen(id); }} navOpen={navOpen} onNavOpen={setNavOpen}
       kitClosed={drills.run?.kind === 'exam' && !drills.run.report}
       keysHere={drill ? (drill.kind === 'exam' ? 'exam' : 'drill') : consoleKind ? 'console' : onLabs ? 'labs' : screen}
-      stats={stats}
+      stats={stats} track={track}
       telemetryEnd={studying && (
         <label className="flex items-center gap-2">
           <span className="sq-label @max-[30rem]:hidden">Track</span>

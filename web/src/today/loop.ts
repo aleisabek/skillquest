@@ -143,6 +143,9 @@ export function useToday(active: boolean) {
   return {
     ready: !!st, today, steps, doneCount, full, next, nextStep, reason, due, doneReviews, reviewCap: engine.REVIEW_CAP, reviewed: !!st?.reviewed,
     lessons: st?.lessons.map(l => ({ ...l, name: lessonName(l.id) })) ?? [],
+    /* v5: the same list for the skill track in the rail, on every screen (st is only made while Today is open). It only
+       reads today's plan once it exists; it never makes one. */
+    track: (st ?? (planned ? engine.todaySteps() : null))?.lessons.map(l => ({ ...l, name: lessonName(l.id) })) ?? [],
     weak, lab, strip, streak: liveStreak, best: S.best || 0,
     examDate: goal?.exam || '', examDays: engine.examDays(),
     /* the exam-focus card: only while a date is set and not past */

@@ -3,6 +3,7 @@
 @import "./themes.css";
 @import "./motifs.css";
 @import "./shell.css";
+@import "./v5.css";
 @import "./motion.css";
 
 /* Fonts come from the vanilla app's folder and are inlined by the build, so nothing is fetched at run time. */
