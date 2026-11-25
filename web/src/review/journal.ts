@@ -91,6 +91,8 @@ export function useReview() {
       fading: engine.fadingQuiz().map(fadingRow).filter((r): r is Row => r !== null),
       open: J.filter(engine.isOpen).map(e => journalRow(e, today)),
       cleared: J.filter(e => e.done).map(e => journalRow(e, today)),
+      /* missed questions already retried (or missed) today: each one is back for a retry from tomorrow */
+      waiting: J.filter(e => !e.done && e.kind === 'quiz' && !engine.isDue(e)).length,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [S, version, today]);
@@ -126,7 +128,9 @@ export function useReview() {
   const right = retry?.answered && retry.picked !== null ? retry.options[retry.picked]?.right === true : null;
   return {
     filter, setFilter, rows, counts: Object.fromEntries(FILTERS.map(f => [f.id, all[f.id].length])) as Record<Filter, number>,
-    row, view, setView, select, total,
+    row, view, setView, select, total, waiting: all.waiting,
+    /** nothing to retry now: no due mistake, no fading question */
+    clear: all.due.length + all.fading.length === 0,
     retry, start, pick, answer, next, cancel, right,
     /** another retry can follow this one in the same list */
     hasNext: rows.some(r => r.canRetry && r.key !== retry?.key),

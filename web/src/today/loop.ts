@@ -11,7 +11,9 @@ import { labs, type Lab } from '../handson/labs';
 import { useProgress } from '../state/store';
 
 export type StepId = 'learn' | 'practice' | 'apply' | 'reviews';
-export type StepState = 'done' | 'todo';
+/* clear: satisfied because there was nothing to do (an empty review queue). It counts toward the loop like done, but
+   is shown apart from work the learner actually finished. */
+export type StepState = 'done' | 'clear' | 'todo';
 export interface LoopStep { id: StepId; name: string; state: StepState; detail: string }
 /** what the one main button does: open a lesson, start the mixed set, start the Apply rep, open Review, or study a track */
 export type NextUp = { kind: 'lesson'; id: string; label: string } | { kind: 'practice' | 'apply' | 'review'; label: string } | { kind: 'study'; trackId: string; label: string };
@@ -94,13 +96,13 @@ export function useToday(active: boolean) {
     { id: 'learn', name: 'Learn', state: st.learn ? 'done' : 'todo',
       detail: st.learn ? 'Today’s lessons are read or healthy' : `${todo.length} lesson${todo.length === 1 ? '' : 's'} to read` },
     { id: 'practice', name: 'Practice', state: st.practiced ? 'done' : 'todo',
-      detail: st.practiced ? 'One right answer per skill: practiced' : `${pLeft} of ${st.practice.length} skills · one mixed set${todo.length ? ', after the lessons' : ''}` },
+      detail: st.practiced ? 'One right answer per skill: practiced' : todo.length ? `Opens after the lessons · ${pLeft} skills` : `${pLeft} of ${st.practice.length} skills · one mixed set` },
     { id: 'apply', name: 'Apply', state: st.applied ? 'done' : 'todo', detail: st.applied ? 'Rep done' : repName },
-    { id: 'reviews', name: 'Reviews', state: st.reviewed ? 'done' : 'todo',
+    { id: 'reviews', name: 'Reviews', state: !st.reviewed ? 'todo' : due === 0 && !doneReviews ? 'clear' : 'done',
       /* an empty queue satisfies the step by itself (engine reviewsOk): say so, instead of a bare "0 due" */
       detail: due === 0 && !doneReviews ? 'Nothing due' : due === 0 ? 'You’re caught up' : st.reviewed ? 'Handled for today' : `${due} due · ${doneReviews} of ${engine.REVIEW_CAP} done` },
   ] : [];
-  const doneCount = steps.filter(s => s.state === 'done').length;
+  const doneCount = steps.filter(s => s.state !== 'todo').length;
 
   /* the weakest open tracks, by the share of Level 1 that is retained right now */
   /* tried: anything on Level 1 answered or rated at least once; until some track has that, "weakest" has no basis */

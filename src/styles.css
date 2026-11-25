@@ -341,6 +341,11 @@ input.typed.no{border-color:var(--bad)}
 .scene .sc-link{stroke:var(--line);stroke-width:2}
 .scene .sc-link.ok{stroke:var(--good);stroke-width:3} .scene .sc-link.bad{stroke:var(--bad);stroke-dasharray:5 4}
 .scene .sc-pk{fill:var(--accent)} .scene .sc-pk.bad{fill:var(--bad)}
+.scene .sc-flight.two .sc-pk{fill:var(--accent2)} .scene .sc-flight.two .sc-pkring{stroke:var(--accent2)}
+.scene .sc-plate{fill:var(--panel);stroke:var(--line);stroke-width:1}
+.scene .sc-plate.hit{stroke:var(--accent);stroke-width:1.6} .scene .sc-plate.bad{stroke:var(--bad);stroke-width:1.6}
+.scene .sc-rl{fill:var(--text);font-size:19px;font-weight:600;font-family:ui-monospace,Consolas,monospace}
+.scene .sc-rl.ok{fill:var(--good)} .scene .sc-rl.bad{fill:var(--bad)}
 .scene .sc-pkring{fill:none;stroke:var(--accent);stroke-width:1.5;opacity:.5}
 .scene-try .try-in button{margin:0}
 /* Permissions pilot (Labs) */

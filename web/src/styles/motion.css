@@ -196,6 +196,9 @@
 }
 
 /* THE OPENING (motion/Opening.tsx): a canvas over everything that never takes the pointer */
+/* the look-change cue (Opening.tsx edgeCue): a thin frame in the new accent with a soft inner glow */
+.sq-lookedge { position: fixed; inset: 0; z-index: 8999; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--sq-accent), inset 0 0 40px color-mix(in srgb, var(--sq-accent) 22%, transparent); }
 .sq-opening { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; z-index: 9000; pointer-events: none; }
 
 /* Lesson scene predictions: the pick answers back. A right pick springs (sq-pop) in the ok colour; a wrong pick shakes

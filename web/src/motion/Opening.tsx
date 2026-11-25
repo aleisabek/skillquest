@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../theme/ThemeProvider';
 import type { ThemeId } from '../theme/themes';
 
-/* THE OPENING. Plays when SkillQuest opens and each time the look changes.
+/* THE OPENING. Plays when SkillQuest opens, and again only when asked (Look panel: Replay opening).
+   A change of look gets a short answer at the screen's edge instead (edgeCue below), so switching colours keeps the
+   rhythm of a study session.
    A line from the course is read by a scan beam, its characters fly into the SKILLQUEST wordmark, and the word docks into
    the header exactly where the header draws its own mark (measured live, so it lands right in either layout, at any size).
    In the Watchfloor layout the word first folds down to SQ, the monogram that layout shows.
@@ -14,13 +16,13 @@ import type { ThemeId } from '../theme/themes';
 interface Signal { cmd: string; out: string; dust: string; beam: 'line' | 'glow' }
 /* one real command per look, each from the course (Linux permissions, scanning, SQL, logs, DNS, hashing) */
 const SIGNALS: Record<ThemeId, Signal> = {
-  watchfloor: { cmd: '$ ls -l report.sh', out: '-rwxr-x---  analyst  soc', dust: 'rwx-', beam: 'line' },
-  warp: { cmd: '$ nmap -sS 10.0.4.0/24', out: '22/tcp  open  ssh', dust: '01', beam: 'glow' },
-  future: { cmd: 'SELECT host FROM alerts;', out: '3 rows  ·  severity high', dust: '{}*;', beam: 'glow' },
-  aurora: { cmd: '$ chmod 640 notes.md', out: '-rw-r-----  you  staff', dust: 'rw-', beam: 'glow' },
-  solar: { cmd: '$ grep "Failed" auth.log', out: '7 matches  ·  203.0.113.9', dust: '!#', beam: 'glow' },
+  watchfloor: { cmd: "$ stat -c '%A %U %G' report.sh", out: '-rwxr-x--- analyst soc', dust: 'rwx-', beam: 'line' },
+  warp: { cmd: '$ nmap -sS 10.0.4.0/24', out: '22/tcp open  ssh', dust: '01', beam: 'glow' },
+  future: { cmd: 'SELECT host FROM alerts LIMIT 1;', out: 'web-01', dust: '{}*;', beam: 'glow' },
+  aurora: { cmd: '$ chmod 640 a.md && stat -c %A a.md', out: '-rw-r-----', dust: 'rw-', beam: 'glow' },
+  solar: { cmd: '$ grep -c "Failed password" auth.log', out: '7', dust: '!#', beam: 'glow' },
   glacier: { cmd: '$ dig +short mx corp.lab', out: '10 mail.corp.lab.', dust: '.:', beam: 'glow' },
-  jade: { cmd: '$ sha256sum exam.iso', out: 'e3b0c442…  OK', dust: 'af09', beam: 'glow' },
+  jade: { cmd: '$ sha256sum -c exam.sha256', out: 'exam.iso: OK', dust: 'af09', beam: 'glow' },
 };
 
 const WORD = 'SKILLQUEST';
@@ -236,6 +238,22 @@ function play(canvas: HTMLCanvasElement, theme: ThemeId, calm: boolean, fromLaun
   return () => { stopped = true; cancelAnimationFrame(raf); if (dock) dock.el.style.opacity = ''; };
 }
 
+/* the look-change answer: a frame in the new accent traces in from the top-left corner and fades, about half a second.
+   It sits under any open panel and never takes the pointer. Calm skips it. */
+function edgeCue() {
+  const el = document.createElement('div');
+  el.className = 'sq-lookedge'; el.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(el);
+  const a = el.animate([
+    { clipPath: 'inset(0 100% 100% 0)', opacity: 1 },
+    { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: .45 },
+    { clipPath: 'inset(0 0 0 0)', opacity: 0 },
+  ], { duration: 560, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'forwards' });
+  a.onfinish = a.oncancel = () => el.remove();
+}
+
+export const REPLAY_OPENING = 'sq-replay-opening';
+
 export function Opening() {
   const { prefs, osCalm } = useTheme();
   const calm = osCalm || prefs.motion === 'calm';
@@ -244,13 +262,21 @@ export function Opening() {
   const seen = useRef<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
-  /* launch, then every change of look */
+  /* launch plays it; a change of look gets the edge cue */
   useEffect(() => {
     if (seen.current === prefs.theme) return;
     const launch = seen.current === null;
     seen.current = prefs.theme;
-    setLive(true); setRun(n => n + (launch ? 0 : 1));
-  }, [prefs.theme]);
+    if (launch) setLive(true);
+    else if (!calm) edgeCue();
+  }, [prefs.theme]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* an explicit replay from the Look panel */
+  useEffect(() => {
+    const go = () => { setLive(true); setRun(n => n + 1); };
+    window.addEventListener(REPLAY_OPENING, go);
+    return () => window.removeEventListener(REPLAY_OPENING, go);
+  }, []);
 
   useEffect(() => {
     if (!live || !canvas.current) return;

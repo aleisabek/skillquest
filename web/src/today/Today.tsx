@@ -18,8 +18,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import type { DayCell, FocusStop, LoopStep, StepState, Today } from './loop';
 
 const ICON = SCREENS.find(s => s.id === 'today')?.d ?? '';
-const STEP_MARK: Record<StepState, string> = { done: '✓', todo: '○' };
-const STEP_SAYS: Record<StepState, string> = { done: 'Done.', todo: 'To do.' };
+const STEP_MARK: Record<StepState, string> = { done: '✓', clear: '–', todo: '○' };
+const STEP_SAYS: Record<StepState, string> = { done: 'Done.', clear: 'Nothing due, so it counts as done.', todo: 'To do.' };
 
 /* THE DROP-OUT LADDER, the dashboard's version of the card's fit ladder (study/fit.ts). Its steps are in shell.css
    (.sq-dash[data-drop]); this measures, before paint, the first step at which every tile ends inside the grid's box.
@@ -72,7 +72,7 @@ function goNext(t: Today, a: TodayActions) {
 /** the dock button's words: short enough for a phone, but always naming the task */
 function dockLabel(t: Today) {
   const n = t.next;
-  return n.kind === 'lesson' ? `Start ${lessonTitle(n.id)}` : n.kind === 'review' ? `Reviews (${t.due})` : n.kind === 'practice' ? 'Mixed practice'
+  return n.kind === 'lesson' ? 'Start lesson' : n.kind === 'review' ? `Reviews (${t.due})` : n.kind === 'practice' ? 'Mixed practice'
     : n.label;
 }
 
@@ -106,7 +106,7 @@ function Loop({ t, a }: { t: Today; a: TodayActions }) {
   return (
     <div className="sq-dtile sq-dloop" data-span="full">
       <Dial value={t.doneCount / 4} tone={t.full ? 'ok' : undefined} burst={won.has('all')} label={`Today’s loop: ${t.doneCount} of 4 steps done`}>{t.doneCount}/4</Dial>
-      <p className="sq-dnext"><span className="sq-label">Today’s loop</span><b>{t.full ? 'All four steps done ✓' : 'Learn · Practice · Apply · Review'}</b></p>
+      <p className="sq-dnext"><span className="sq-label">Today’s loop</span><b>{t.full ? 'All four steps done ✓' : 'Learn · Practice · Apply · Review'}</b>{t.steps.some(s => s.state === 'clear') && <small className="sq-dclear">Reviews: nothing due, so that step counts</small>}</p>
       <div className="sq-dsteps" role="list" aria-label="Today’s loop">
         {t.steps.map(s => (
           <div key={s.id} role="listitem">
@@ -312,7 +312,7 @@ export function TodayDock({ today: t, actions }: { today: Today; actions: TodayA
           <span className="sq-count"><b>{pad(t.doneCount)}</b>/04</span>
           <div className="sq-segs" data-celebrate={stepped || undefined}>
             {(t.steps.length ? t.steps : [null, null, null, null]).map((s, i) =>
-              <i key={s?.id ?? i} data-state={s?.state === 'done' ? 'right' : s && s.id === nextStep ? 'now' : 'todo'} />)}
+              <i key={s?.id ?? i} data-state={s?.state === 'done' ? 'right' : s?.state === 'clear' ? 'clear' : s && s.id === nextStep ? 'now' : 'todo'} />)}
           </div>
         </div>
         <div className="sq-actions">

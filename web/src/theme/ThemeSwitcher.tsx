@@ -4,6 +4,7 @@ import { PopClose } from '../shell/PopClose';
 import { backupText, importBackup, showToast, useProgress } from '../state/store';
 import { LAYOUTS, TEXT_SIZES, THEMES } from './themes';
 import { useTheme } from './ThemeProvider';
+import { REPLAY_OPENING } from '../motion/Opening';
 
 const SIZE_NAMES = ['Normal', 'Large', 'Larger'];
 
@@ -57,6 +58,10 @@ export function ThemeSwitcher() {
                 <button aria-pressed={!osCalm && prefs.motion === 'full'} disabled={osCalm} onClick={() => set({ motion: 'full' })}>Full</button>
                 <button aria-pressed={osCalm || prefs.motion === 'calm'} onClick={() => set({ motion: 'calm' })}>Calm</button>
               </div>
+            </div>
+            <div className="grid gap-2">
+              <h2 className="sq-label">Opening</h2>
+              <button className="sq-btn" data-kind="quiet" onClick={() => { document.getElementById('sq-looks')?.hidePopover?.(); window.dispatchEvent(new Event(REPLAY_OPENING)); }}>▶ Replay</button>
             </div>
           </section>
 

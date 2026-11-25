@@ -48,7 +48,8 @@ function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDu
   const cardsDue = dueCardCount();   // re-read on every render: the store re-renders this screen on each save
   return (
     <div className="sq-wb-list">
-      <MasteryBar c={r.total} />
+      {/* the counts belong to a populated journal; at zero due the other pane leads with the next review instead */}
+      {!r.clear && <MasteryBar c={r.total} />}
       {/* R-08: due FLASHCARDS are not in the journal, so they get their own count and their own way in */}
       {cardsDue > 0 && (
         <div className="sq-note sq-rv-cards" data-cards-due={cardsDue}>
@@ -88,6 +89,22 @@ function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDu
           <button className="sq-btn" data-kind="quiet" onClick={onStudy}>Go to Study →</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/* NOTHING DUE: the pane leads with when the next review happens, and the way to make one. */
+/* the way on is the dock's main button (and the list pane's link on a phone), so this pane only says when */
+function NextReview({ r }: { r: Review }) {
+  const cards = dueCardCount();
+  return (
+    <div className="sq-rv-next sq-m-rise">
+      <span className="sq-label sq-kicker">Next review</span>
+      <p className="sq-rv-when">{r.waiting ? 'From tomorrow' : 'Nothing scheduled'}</p>
+      <p className="sq-dsmall m-0">{r.waiting
+        ? `${r.waiting} missed question${r.waiting === 1 ? ' comes' : 's come'} back for a retry. Clear each one with right answers on two different days.`
+        : 'A question you miss in Study comes back here the next day. Nothing is lost by studying first.'}</p>
+      {cards > 0 && <p className="sq-dsmall m-0">{cards} flashcard{cards === 1 ? ' is' : 's are'} due now, from every track.</p>}
     </div>
   );
 }
@@ -169,7 +186,8 @@ export function ReviewStage({ review: r, onStudy, onDueCards }: { review: Review
         <List r={r} onStudy={onStudy} onDueCards={onDueCards} />
         <div className="sq-wb-lab sq-rv-item" aria-live="polite">
           {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
-            : r.rows.length ? <p className="sq-dsmall">Choose an item in the list to see it or retry it.</p> : null}
+            : r.rows.length ? <p className="sq-dsmall">Choose an item in the list to see it or retry it.</p>
+              : r.clear ? <NextReview r={r} /> : null}
         </div>
       </div>
     </section>
@@ -177,7 +195,7 @@ export function ReviewStage({ review: r, onStudy, onDueCards }: { review: Review
 }
 
 /* THE DOCK: one segment per item in the list, then [Drill track] | [Back] [Retry / Answer / Next]. */
-export function ReviewDock({ review: r, onStudy }: { review: Review; onStudy: (trackId: string) => void }) {
+export function ReviewDock({ review: r, onStudy, onGoStudy }: { review: Review; onStudy: (trackId: string) => void; onGoStudy: () => void }) {
   const { row, retry } = r;
   const at = row ? r.rows.findIndex(x => x.key === row.key) : -1;
   let primary = <button className="sq-btn" data-kind="primary" data-key="enter" disabled={!row?.canRetry} onClick={r.start}
@@ -186,6 +204,8 @@ export function ReviewDock({ review: r, onStudy }: { review: Review; onStudy: (t
   else if (retry) primary = r.hasNext
     ? <button className="sq-btn" data-kind="primary" data-key="enter" onClick={r.next}>Next retry → <kbd>Enter</kbd></button>
     : <button className="sq-btn" data-kind="primary" data-key="enter" onClick={r.cancel}>Done <kbd>Enter</kbd></button>;
+  /* nothing to retry: the dock's main slot goes to the action that exists, not a disabled Retry */
+  else if (r.clear && !row?.canRetry) primary = <button className="sq-btn" data-kind="primary" data-key="enter" onClick={onGoStudy}>Go to Study → <kbd>Enter</kbd></button>;
   const track = row?.track;
   return (
     <footer className="sq-dock sq-panel">

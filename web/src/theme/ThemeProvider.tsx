@@ -2,6 +2,7 @@
    setting attributes on <html>: data-theme, data-layout, data-motion and --sq-ts. No component re-mounts and no
    component reads the look, so a switch is instant and never disturbs what is on screen. */
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { showToast } from '../state/store';
 import { DEFAULT_THEME, TEXT_SIZES, THEMES, themeById, type LayoutId, type LayoutPref, type TextSize, type ThemeDef, type ThemeId } from './themes';
 
 export interface Prefs { theme: ThemeId; layout: LayoutPref; motion: 'full' | 'calm'; textSize: TextSize }
@@ -71,11 +72,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => { anim.cancel(); fade.remove(); };
   }, [prefs, layout, motion]);
 
-  const set = useCallback((patch: Partial<Prefs>) => setPrefs(p => ({ ...p, ...patch })), []);
-  const nextTheme = useCallback(() => setPrefs(p => {
-    const i = THEMES.findIndex(t => t.id === p.theme);
-    return { ...p, theme: (THEMES[(i + 1) % THEMES.length] as ThemeDef).id };
-  }), []);
+  /* A colour change never moves the furniture. On Auto, a look whose own layout differs would move the rail and the dock
+     mid-study; instead the layout in use is pinned and a toast says how to get Auto back. Picking Auto still applies the
+     look's own layout, so Auto means: use this look's layout now. */
+  const cur = useRef(prefs); cur.current = prefs;
+  const toTheme = useCallback((id: ThemeId, patch: Partial<Prefs> = {}) => {
+    const p = cur.current;
+    const now = p.layout === 'auto' ? themeById(p.theme).defaultLayout : p.layout;
+    const pin = p.layout === 'auto' && patch.layout === undefined && themeById(id).defaultLayout !== now;
+    setPrefs({ ...p, ...patch, theme: id, ...(pin ? { layout: now } : {}) });
+    if (pin) showToast(`Kept the ${now === 'watchfloor' ? 'Watchfloor' : 'Classic'} layout. Choose Auto under Layout to use each look's own.`);
+  }, []);
+  const set = useCallback((patch: Partial<Prefs>) => {
+    if (patch.theme && patch.theme !== cur.current.theme) toTheme(patch.theme, patch);
+    else setPrefs(p => ({ ...p, ...patch }));
+  }, [toTheme]);
+  const nextTheme = useCallback(() => {
+    const i = THEMES.findIndex(t => t.id === cur.current.theme);
+    toTheme((THEMES[(i + 1) % THEMES.length] as ThemeDef).id);
+  }, [toTheme]);
 
   const api = useMemo<ThemeApi>(() => ({ prefs, theme, layout, osCalm, set, nextTheme }), [prefs, theme, layout, osCalm, set, nextTheme]);
   return <Ctx value={api}>{children}</Ctx>;
