@@ -333,6 +333,15 @@ input.typed.no{border-color:var(--bad)}
 .scene text.bad{fill:var(--bad);font-weight:700}
 .scene .skip{opacity:.4}
 .scene .strike{text-decoration:line-through}
+/* Network security scene: zones, rule notes, links and the packet that walks the spine */
+.scene .sc-zone{fill:none;stroke:var(--line);stroke-width:1}
+.scene .sc-zone.dmz{stroke:var(--accent);stroke-dasharray:5 4}
+.scene .sc-note{fill:var(--muted);font-size:15px;font-weight:600}
+.scene .sc-note.ok{fill:var(--good)} .scene .sc-note.bad{fill:var(--bad)} .scene .sc-note.hit{fill:var(--accent2)}
+.scene .sc-link{stroke:var(--line);stroke-width:2}
+.scene .sc-link.ok{stroke:var(--good);stroke-width:3} .scene .sc-link.bad{stroke:var(--bad);stroke-dasharray:5 4}
+.scene .sc-pk{fill:var(--accent)} .scene .sc-pk.bad{fill:var(--bad)}
+.scene .sc-pkring{fill:none;stroke:var(--accent);stroke-width:1.5;opacity:.5}
 .scene-try .try-in button{margin:0}
 /* Permissions pilot (Labs) */
 .pilot-steps li{margin:6px 0}

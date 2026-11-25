@@ -792,6 +792,60 @@ function pilotScene(){
     w:W, h:336, els, steps};
 }
 
+/* ---------- Network security: one request traced through a screened subnet, then a direct database attempt ---------- */
+/* A vertical spine carries the packet hop by hop (a <g> moved with scY, so the CSS glides it between steps). Both
+   firewalls straddle the boundary they guard. The rules beside them are the whole policy, so every verdict can be
+   checked against the text on screen; colour only repeats what the words already say (✓ / ✗, allowed / denied). */
+function netScene(){
+  const W = 340, X = 30, BX = 50, BW = 142, NX = 202;
+  const Y = {client:47, edge:94, web:157, ifw:228, db:299};
+  const node = (id, y, label)=>[scR(id, BX, y - 17, BW, 34, 'sc-box'), scT(id+'t', BX + 12, y + 5, label, '')];
+  const els = [
+    scR('zi', 4, 4, W - 8, 84, 'sc-zone'), scT('zil', W - 10, 22, 'INTERNET', 'sc-tick', 'end'),
+    scR('zs', 4, 100, W - 8, 122, 'sc-zone dmz'), scT('zsl', W - 10, 196, 'SCREENED SUBNET', 'sc-tick', 'end'),
+    scR('zn', 4, 234, W - 8, 120, 'sc-zone'), scT('znl', W - 10, 346, 'INTERNAL NETWORK', 'sc-tick', 'end')
+  ];
+  const segs = [['s1', 'client', 'edge'], ['s2', 'edge', 'web'], ['s3', 'web', 'ifw'], ['s4', 'ifw', 'db']];
+  for(const [id, a, b] of segs) els.push(['line', id, {x1:X, y1:Y[a], x2:X, y2:Y[b], 'data-base':'sc-link'}]);
+  for(const k of Object.keys(Y)) els.push(['line', 'st'+k, {x1:X, y1:Y[k], x2:BX, y2:Y[k], 'data-base':'sc-link'}]);
+  els.push(...node('client', Y.client, 'Internet client'), ...node('edge', Y.edge, 'Edge firewall'), ...node('web', Y.web, 'Web server'),
+    ...node('ifw', Y.ifw, 'Internal firewall'), ...node('db', Y.db, 'Database'));
+  els.push(scT('e1', NX, Y.edge - 3, 'allow 443 → web', 'sc-note'), scT('e2', NX, Y.edge + 13, 'deny all else', 'sc-note'),
+    scT('i1', NX, Y.ifw - 3, 'web → 5432 only', 'sc-note'), scT('i2', NX, Y.ifw + 13, 'deny all else', 'sc-note'));
+  els.push(['g', 'pg', {'data-base':'sc-g sc-flight'}], ['circle', 'pkr', {cx:X, cy:0, r:13, 'data-base':'sc-pkring'}, null, 'pg'],
+    ['circle', 'pk', {cx:X, cy:0, r:7.5, 'data-base':'sc-pk'}, null, 'pg']);
+  els.push(scT('xm', 14, Y.edge + 5, '✗', 'sc-val', 'middle'), scT('pkt', W/2, 376, '', 'sc-code', 'middle'), scT('vd', W/2, 398, '', 'sc-res', 'middle'));
+
+  const boxes = ['client', 'edge', 'web', 'ifw', 'db'], links = segs.map(s=>s[0]), notes = ['e1', 'e2', 'i1', 'i2'];
+  const clear = Object.assign(scC(boxes, ''), scC(links, ''), scC(notes, ''), {pk:{c:''}, xm:{c:'hide'}, vd:{c:'hide'}});
+  const at = (k, c)=>({pg:{c:c || '', s:scY(Y[k])}});
+  const steps = [
+    {say: 'A screened subnet sits between two firewalls. The public web server lives in it; the database stays on the internal network, behind the second firewall.',
+     set: Object.assign({}, clear, {pg:{c:'hide', s:scY(Y.client)}, pkt:{c:'hide', t:''}})},
+    {say: 'A browser on the internet sends an HTTPS request (TCP 443) to the web server. Every packet from outside meets the edge firewall first.',
+     set: Object.assign({}, clear, at('client'), {client:{c:'hit'}, pkt:{c:'', t:'HTTPS · TCP 443 → web server'}})},
+    {say: 'The edge firewall allows TCP 443 to the web server and denies everything else. What happens to this request?',
+     ask:{options:[['it reaches the web server', true], ['it is blocked at the edge', false], ['it goes on to the database', false]]},
+     set: Object.assign({}, at('edge'), {client:{c:''}, edge:{c:'hit'}, s1:{c:'ok'}})},
+    {say: 'Allowed. It matches the 443 rule and lands on the web server in the screened subnet. It never touches the internal network.',
+     set: Object.assign({}, at('web'), {edge:{c:'ok'}, e1:{c:'ok'}, web:{c:'ok'}, s2:{c:'ok'}, vd:{c:'ok', t:'allowed by the edge: 443 → web'}})},
+    {say: 'To build the page, the web server asks the database for data on TCP 5432. That query has to pass the internal firewall.',
+     set: Object.assign({}, at('ifw'), {ifw:{c:'hit'}, s3:{c:'ok'}, vd:{c:'hide'}, pkt:{t:'SQL · TCP 5432, from the web server'}})},
+    {say: 'The internal firewall allows only the web server, only on 5432. The query reaches the database, and the page goes back the way it came.',
+     set: Object.assign({}, at('db'), {ifw:{c:'ok'}, i1:{c:'ok'}, db:{c:'ok'}, s4:{c:'ok'}, vd:{c:'ok', t:'allowed inside: web → 5432'}})},
+    {say: 'Now someone on the internet tries the database directly, on TCP 5432. Where is that attempt stopped?',
+     ask:{options:[['at the edge firewall', true], ['at the internal firewall', false], ['it reaches the database', false]]},
+     set: Object.assign({}, clear, at('client'), {client:{c:'hit'}, pkt:{t:'TCP 5432 → database, from the internet'}})},
+    {say: 'At the edge. No edge rule allows 5432 from the internet, so the deny-all drops it. The packet never enters the screened subnet.',
+     set: Object.assign({}, at('edge', 'bad'), {client:{c:''}, pk:{c:'bad'}, edge:{c:'bad'}, e2:{c:'bad'}, s1:{c:'bad'}, xm:{c:'bad'}, vd:{c:'bad', t:'denied at the edge: no rule allows it'}})},
+    {say: 'Two layers: even if the web server were taken over, the internal firewall would still let it reach only the database, on one port.',
+     set: Object.assign({}, clear, {pg:{c:'hide'}, edge:{c:'hit'}, ifw:{c:'hit'}, i1:{c:'hit'}, e1:{c:'hit'}, pkt:{t:'public servers: screened subnet · data: internal'}})}
+  ];
+  return {id:'net', title:'Two firewalls, three zones', label:'Three network zones with a firewall on each boundary: an HTTPS request reaches the web server, the web server queries the database on 5432, and a direct database attempt from the internet is dropped at the edge',
+    w:W, h:408, els, steps};
+}
+
+SCENES['quiz:net:Network security'] = netScene();
 SCENES['quiz:linux:Permissions'] = permScene();
 SCENES['quiz:sec:Firewalls'] = fwScene();
 SCENES['quiz:sec:SSH hardening'] = sshdScene();

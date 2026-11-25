@@ -140,9 +140,9 @@ const lastState = id => T.sceneState(T.SCENES[id], T.SCENES[id].steps.length - 1
 const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
 const sceneCss = css.split('\n').filter(l => /scene|\.sc\b|sc-|scflash/.test(l)).join('\n');
 const kb = (fs.statSync(path.join(__dirname, '..', 'src', 'scenes.js')).size + sceneCss.length) / 1024;
-/* A fixed budget, raised on purpose when a scene is added: 75 KB for these six (60 KB was set with only the Subnetting
+/* A fixed budget, raised on purpose when a scene is added: 82 KB for these seven (75 KB held six; 60 KB was set with only the Subnetting
    pilot). No single scene may take more than 16 KB of src/scenes.js, Try it panel included. */
-if (kb > 75) fail('scenes add', kb.toFixed(1), 'KB; keep them under 75 KB (raise it on purpose when adding a scene)');
+if (kb > 82) fail('scenes add', kb.toFixed(1), 'KB; keep them under 82 KB (raise it on purpose when adding a scene)');
 { const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'scenes.js'), 'utf8'), marks = [...src.matchAll(/^\/\* -{10} (.+?) -{10} \*\/$/gm)];
   marks.forEach((m, i) => { const size = ((marks[i + 1] ? marks[i + 1].index : src.length) - m.index) / 1024; if (/:/.test(m[1]) && size > 16) fail('scene section', JSON.stringify(m[1].slice(0, 40)), size.toFixed(1), 'KB; keep each under 16 KB'); }); }
 if (!/prefers-reduced-motion[^}]*\.scene \.sc\{transition:none\}/.test(css)) fail('reduced motion must switch scene transitions off');

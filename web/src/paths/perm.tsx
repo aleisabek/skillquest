@@ -69,6 +69,59 @@ export function SecBridge() {
   );
 }
 
+/* THE ACCESS-BITS INSPECTOR: the lab's two files as `ls -l` shows them, from labs/labs/permissions/lab.sh (setup:
+   chmod 644 backup.sh, chmod 666 secrets.conf; check: backup.sh runs, secrets.conf is 600). Start and the fix are two
+   states of the same row: the bits that differ flip over (sq-flap, nothing in Calm), are outlined, and say in words
+   whether they were added or removed, so no state rests on colour. A passed lab opens on the fix. */
+const PERM_FILES = [
+  { name: 'backup.sh', from: 0o644, to: 0o744, fix: 'chmod u+x backup.sh', fault: 'The owner has no x, so ./backup.sh says Permission denied.', fixed: 'The owner can now run it. Group and others still only read.' },
+  { name: 'secrets.conf', from: 0o666, to: 0o600, fix: 'chmod 600 secrets.conf', fault: 'Group and others can read and change the passwords.', fixed: 'Only the owner can read and write. Nobody else can do anything.' },
+] as const;
+const WHO = ['owner', 'group', 'others'] as const;
+const bitsOf = (m: number) => Array.from({ length: 9 }, (_, i) => (m >> (8 - i)) & 1 ? 'rwx'[i % 3]! : '-');
+const octal = (m: number) => m.toString(8).padStart(3, '0');
+
+export function PermInspector({ passed }: { passed: boolean }) {
+  const [after, setAfter] = useState(passed);
+  return (
+    <section className="sq-perm" aria-label="The lab's two files, before and after the fix" data-view={after ? 'after' : 'before'}>
+      <div className="sq-perm-head">
+        <span className="sq-label">Inspect the access bits · <code>ls -l</code></span>
+        <div className="sq-seg" role="group" aria-label="Which state to show">
+          <button type="button" className="sq-btn" data-kind="quiet" aria-pressed={!after} onClick={() => setAfter(false)}>Start state</button>
+          <button type="button" className="sq-btn" data-kind="quiet" aria-pressed={after} onClick={() => setAfter(true)}>After the fix</button>
+        </div>
+      </div>
+      {PERM_FILES.map(f => {
+        const now = after ? f.to : f.from, was = bitsOf(f.from), is = bitsOf(now), goal = bitsOf(f.to);
+        return (
+          <div key={f.name} className="sq-perm-row">
+            <div className="sq-perm-line" role="img" aria-label={`${f.name}: -${is.join('')}, mode ${octal(now)}`}>
+              <span className="sq-perm-type" aria-hidden="true">-</span>
+              {WHO.map((who, g) => (
+                <span key={who} className="sq-perm-trio" aria-hidden="true">
+                  {[0, 1, 2].map(j => {
+                    const i = g * 3 + j, changes = was[i] !== goal[i];
+                    /* a cell that changes is keyed by what it shows, so it is re-made and flips when the state changes */
+                    return <i key={`${i}:${is[i]}`} data-on={is[i] !== '-' || undefined} data-change={changes ? (goal[i] === '-' ? 'remove' : 'add') : undefined}
+                      style={{ '--i': j + g * 3 }}>{is[i]}</i>;
+                  })}
+                  <small>{who}</small>
+                </span>
+              ))}
+              <span className="sq-perm-meta" aria-hidden="true"><b>{octal(now)}</b> study study <b className="sq-perm-name">{f.name}</b></span>
+            </div>
+            <p className="sq-perm-say" data-tone={after ? 'ok' : 'bad'}>
+              <span className="sq-mark" aria-hidden="true">{after ? '✓' : '✕'}</span>
+              <span>{after ? <><code>{f.fix}</code> · {f.fixed}</> : f.fault}</span>
+            </p>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 const fmt = (day: string) => new Date(day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** the lab's end of the path: what was practiced, the review date (only when recorded), the bridge, one next action */

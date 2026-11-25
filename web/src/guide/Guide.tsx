@@ -152,12 +152,15 @@ function Watch({ guide }: { guide: Guide }) {
         <SceneCaption say={now.say} />
         {ask && (
           <div className="sq-ls-asks" role="group" aria-label="Your prediction. It is not saved or scored.">
-            {ask.options.map(([label], i) => (
-              <button key={i} className="sq-btn" aria-pressed={picked === i} onClick={() => guide.pick(i)}>{picked === i ? '● ' : ''}{label}</button>
+            {/* once picked, the pick says right or wrong (it springs or shakes), and a wrong pick also shows which one was right */}
+            {ask.options.map(([label, right], i) => (
+              <button key={i} className="sq-btn" aria-pressed={picked === i} onClick={() => guide.pick(i)}
+                data-verdict={picked === undefined ? undefined : picked === i ? (right ? 'right' : 'wrong') : right ? 'answer' : undefined}>
+                {picked === undefined ? '' : picked === i ? (right ? '✓ ' : '✕ ') : right ? '✓ ' : ''}{label}</button>
             ))}
           </div>
         )}
-        {ask && picked !== undefined && <p className="sq-ls-reply sq-m-rise" aria-live="polite">{ask.options[picked]?.[1] ? '✓ ' + SCENE_REPLY.right : '✕ ' + SCENE_REPLY.wrong}</p>}
+        {ask && picked !== undefined && <p className="sq-ls-reply sq-m-rise" aria-live="polite" data-tone={ask.options[picked]?.[1] ? 'ok' : 'bad'}>{ask.options[picked]?.[1] ? '✓ ' + SCENE_REPLY.right : '✕ ' + SCENE_REPLY.wrong}</p>}
       </div>
     </div>
   );
@@ -357,6 +360,8 @@ const MAIN: Record<Guide['mainStep'], string> = {
 };
 export function GuideDock({ guide }: { guide: Guide }) {
   const { pages, page } = guide;
+  /* finishing the lesson (read today goes 0 → 1) lights the section boxes in a wave, left to right */
+  const wave = useMilestones(`lessondock:${guide.lesson?.id ?? ''}`, { read: guide.readToday ? 1 : 0 }).has('read');
   /* On a narrow card the list is the other pane, so this opens it. On a wide card it is already beside the lesson, so
      this moves the focus to it. The CSS knows which (the same question AppShell asks about the scrim). */
   const toList = () => {
@@ -370,8 +375,8 @@ export function GuideDock({ guide }: { guide: Guide }) {
         {/* one segment per section, in the dock's own shapes: opened = a full solid box, the one showing = a hollow box, to come = a low line */}
         <div className="sq-progress" role="img" aria-label={`Section ${page + 1} of ${pages.length}`}>
           <span className="sq-count"><b>{pad(page + 1)}</b>/{pad(pages.length)}</span>
-          <div className="sq-segs">
-            {pages.map((k, n) => <i key={k} data-state={n === page ? 'now' : n <= guide.furthest ? 'seen' : 'todo'} />)}
+          <div className="sq-segs" data-wave={wave || undefined}>
+            {pages.map((k, n) => <i key={k} style={{ '--i': n }} data-state={n === page ? 'now' : n <= guide.furthest ? 'seen' : 'todo'} />)}
           </div>
         </div>
         <div className="sq-actions">

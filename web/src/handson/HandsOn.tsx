@@ -10,7 +10,7 @@ import { useMilestones } from '../motion/hooks';
 import { TermLines, VerifyBadge } from '../motion/primitives';
 import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
 import { LAB_SETUP, type Lab, type Labs, type TermLine } from './labs';
-import { PERM, PermLabStep } from '../paths/perm';
+import { PERM, PermInspector, PermLabStep } from '../paths/perm';
 
 const ICON = SCREENS.find(s => s.id === 'handson')?.d ?? '';
 const CODE_ID = 'sq-labcode';
@@ -141,6 +141,7 @@ function Bench({ bench, lab, onPractice, onStudy }: { bench: Labs; lab: Lab; onP
       {/* the evidence, before the run: what the lab proves you can do, and the way in when there is no Ubuntu (a phone, a borrowed PC) */}
       {lab.goal && <p className="sq-wb-proof"><span className="sq-label">You'll show</span> <span>{lab.goal}</span></p>}
       {onPractice && <p className="sq-wb-proof"><span className="sq-label">On a phone or without WSL</span> <button type="button" className="sq-linkbtn" onClick={onPractice}>Practice the same commands in the browser terminal ›</button></p>}
+      {lab.id === PERM.lab && <PermInspector key={lab.id + (bench.passed ? ':done' : '')} passed={!!bench.passed} />}
       <TermLines key={lab.id} ref={term} lines={lines.map(termLine)} from={from} label={`Run sheet for ${lab.title}`} />
       <Hints bench={bench} lab={lab} />
       {lab.id === PERM.lab && <PermLabStep passed={bench.passed} onStudy={onStudy} />}

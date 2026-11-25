@@ -197,3 +197,23 @@
 
 /* THE OPENING (motion/Opening.tsx): a canvas over everything that never takes the pointer */
 .sq-opening { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; z-index: 9000; pointer-events: none; }
+
+/* Lesson scene predictions: the pick answers back. A right pick springs (sq-pop) in the ok colour; a wrong pick shakes
+   once (sq-nudge) in the bad colour, and the right option is outlined so the answer is never only in the reply line.
+   Each state also carries a ✓ or ✕ in its label, so nothing rests on colour. */
+.sq-ls-asks > .sq-btn[data-verdict="right"] { color: var(--sq-text); background: var(--sq-ok-soft); border-color: var(--sq-ok);
+  animation: sq-pop var(--sq-dur-4) var(--sq-ease-spring); }
+.sq-ls-asks > .sq-btn[data-verdict="wrong"] { color: var(--sq-text); background: var(--sq-bad-soft); border-color: var(--sq-bad);
+  animation: sq-nudge var(--sq-dur-4) var(--sq-ease-out); }
+.sq-ls-asks > .sq-btn[data-verdict="answer"] { border-color: var(--sq-ok); border-style: dashed;
+  animation: sq-fade var(--sq-dur-4) var(--sq-ease-out) var(--sq-dur-3) backwards; }
+.sq-ls-reply[data-tone="ok"] { color: var(--sq-ok); }
+.sq-ls-reply[data-tone="bad"] { color: var(--sq-bad); }
+
+/* Lesson finished: every section box springs up in turn (a wave keyed by --i), then the usual pulse travels the strip. */
+@keyframes sq-wave { 0% { transform: scaleY(.19); } 45% { transform: scaleY(1.25); background: var(--sq-ok); } 100% { transform: none; } }
+.sq-segs[data-wave] i { animation: sq-wave var(--sq-dur-4) var(--sq-ease-spring) calc(var(--i, 0) * var(--sq-dur-1)) backwards; }
+.sq-segs[data-wave]::after { animation: sq-travel var(--sq-dur-5) var(--sq-ease-in-out) var(--sq-dur-3); }
+
+/* Hands-on permissions inspector: a bit that changes between the start state and the fix flips over as it is re-made. */
+.sq-perm-line i[data-change] { animation: sq-flap var(--sq-dur-4) var(--sq-ease-spring) calc(var(--i, 0) * var(--sq-dur-1) * .5) backwards; transform-origin: 50% 50%; }
