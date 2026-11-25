@@ -86,7 +86,7 @@ function play(canvas: HTMLCanvasElement, theme: ThemeId, calm: boolean, fromLaun
   if (!ctx) { done(); return () => {}; }
   const css = getComputedStyle(document.documentElement);
   const v = (n: string, f: string) => css.getPropertyValue(n).trim() || f;
-  const bg = v('--sq-bg', '#0d0f12'), ink = v('--sq-accent', '#f07a28'), sig = v('--sq-accent-2', '#6ea8d6');
+  const bg = v('--sq-bg', '#0d0f12'), ink = v('--sq-accent', '#f49352'), sig = v('--sq-accent-2', '#6ea8d6');
   const text = v('--sq-text', '#e6e1d3'), faint = v('--sq-text-faint', '#77736a');
   const mono = v('--sq-font-mono', 'monospace'), display = v('--sq-font-display', mono);
   const s = SIGNALS[theme];
