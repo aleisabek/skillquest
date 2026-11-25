@@ -93,15 +93,25 @@ function LessonList({ guide }: { guide: Guide }) {
 /* v5 combined layout. The lesson's sections are grouped into four short chapters (guide/chapters.ts): 01 Concept,
    02 See it, 03 Do it, 04 Check. The one you are in lights up and fills section by section; the ones behind you show a
    check. The rail's station for this lesson reads the same chapter (App.tsx), so both step forward together. */
-function Chapters({ pages, page }: { pages: PageKind[]; page: number }) {
+/* Crossing a chapter boundary (Next or Back) sends a short light along the strip from the old chapter to the new one,
+   and the new chapter's number and name catch it. Paging inside a chapter, and opening a lesson, leave the strip still. */
+function Chapters({ lessonId, pages, page }: { lessonId: string; pages: PageKind[]; page: number }) {
   const spans = chaptersOf(pages);
+  const at = Math.max(0, spans.findIndex(c => page >= c.first && page <= c.last));
+  const cross = useRef({ id: '', at: 0, from: 0, n: 0 });
+  if (cross.current.id !== lessonId) cross.current = { id: lessonId, at, from: at, n: 0 };
+  else if (cross.current.at !== at) cross.current = { id: lessonId, at, from: cross.current.at, n: cross.current.n + 1 };
+  const { from, n } = cross.current;
   return (
-    <ol className="sq-ls-chapters" aria-label={`Section ${page + 1} of ${pages.length}: ${PAGE_TITLE[pages[page] ?? 'why']}`}>
-      {spans.map(c => {
+    <ol className="sq-ls-chapters" aria-label={`Section ${page + 1} of ${pages.length}: ${PAGE_TITLE[pages[page] ?? 'why']}`}
+      style={{ '--from': from / spans.length, '--to': at / spans.length }}>
+      {n > 0 && <li key={n} className="sq-ls-chsweep" data-dir={at < from ? 'back' : undefined} aria-hidden="true" />}
+      {spans.map((c, i) => {
         const state = page > c.last ? 'done' : page >= c.first ? 'now' : 'next';
         const fill = state === 'done' ? 1 : state === 'now' ? (page - c.first + 1) / (c.last - c.first + 1) : 0;
         return (
-          <li key={c.ch} className="sq-ls-chapter" data-state={state} aria-current={state === 'now' ? 'step' : undefined} style={{ '--fill': fill }}>
+          <li key={c.ch} className="sq-ls-chapter" data-state={state} data-caught={n > 0 && i === at ? (n % 2 ? 'a' : 'b') : undefined}
+            aria-current={state === 'now' ? 'step' : undefined} style={{ '--fill': fill }}>
             <span className="sq-ls-chnum" aria-hidden="true">{state === 'done' ? '✓' : pad(c.ch + 1)}</span>
             <span className="sq-ls-chname">{CHAPTERS[c.ch]}</span>
             <i className="sq-ls-chbar" aria-hidden="true" />
@@ -314,7 +324,7 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
           {guide.locked ? <>⊘ <b>preview</b></> : read ? <>✓ <span className="sq-pillword">read</span> <b>{read}</b></> : <>○ <b>not read</b></>}
         </span>
       </div>
-      <Chapters pages={pages} page={page} />
+      <Chapters lessonId={lesson.id} pages={pages} page={page} />
       <div className="sq-ls-cap">
         <span className="sq-label sq-kicker" aria-live="polite">{kind === 'say' && guide.locked ? 'Say it in an interview' : PAGE_TITLE[kind]}</span>
         <span className="sq-label">

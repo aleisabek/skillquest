@@ -449,3 +449,32 @@
 .sq-ls-asks > .sq-btn:is([data-verdict="right"], [data-verdict="answer"]) {
   text-decoration: underline solid var(--sq-ok) 2px; text-underline-offset: .28em;
 }
+
+/* ================= 8. CHAPTER CROSSING LIGHT (guide/Guide.tsx, Chapters) =================
+   Codex trial (04-CLAUDE-PAGE-POLISH, Guide row). Inside a chapter the lit marker holds still while you page. Crossing
+   into another chapter, forward or back, sends one short light along the strip's track from the old chapter to the
+   new one (240 ms); the new chapter's number and name catch it (180 ms), then keep their usual lit state. Calm and
+   reduced motion skip both: the light is invisible unless animated, and the destination is already lit. */
+@layer components {
+.sq-ls-chapters { position: relative; }
+.sq-ls-chsweep {
+  /* a short comet riding the bars' track, its head on the leading end; it lands on the new chapter's number */
+  position: absolute; bottom: -1px; left: 0; width: 5rem; height: 5px; margin-left: -4.6rem; border-radius: 3px;
+  pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--sq-accent) 70%, transparent) 70%, color-mix(in oklch, white 45%, var(--sq-accent)));
+  box-shadow: 0 0 .9rem color-mix(in oklch, var(--sq-accent) 70%, transparent);
+  animation: sq-ch-sweep 240ms cubic-bezier(.45, 0, .25, 1) forwards;
+}
+.sq-ls-chsweep[data-dir="back"] { margin-left: -.4rem; background: linear-gradient(270deg, transparent, color-mix(in oklch, var(--sq-accent) 70%, transparent) 70%, color-mix(in oklch, white 45%, var(--sq-accent))); }
+@keyframes sq-ch-sweep {
+  0%   { left: calc(var(--from) * 100% + .6rem); opacity: 0; }
+  15%  { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { left: calc(var(--to) * 100% + .6rem); opacity: 0; }
+}
+.sq-ls-chapter[data-caught] :is(.sq-ls-chnum, .sq-ls-chname) { animation: sq-ch-catch-a 200ms var(--sq-ease-out) 200ms; }
+.sq-ls-chapter[data-caught="b"] :is(.sq-ls-chnum, .sq-ls-chname) { animation-name: sq-ch-catch-b; }
+@keyframes sq-ch-catch-a { from { color: color-mix(in oklch, white 40%, var(--sq-accent)); text-shadow: 0 0 .4rem var(--sq-accent), 0 0 1.2rem var(--sq-accent); } }
+@keyframes sq-ch-catch-b { from { color: color-mix(in oklch, white 40%, var(--sq-accent)); text-shadow: 0 0 .4rem var(--sq-accent), 0 0 1.2rem var(--sq-accent); } }
+:root:not([data-motion="full"]) :is(.sq-ls-chsweep, .sq-ls-chapter[data-caught] :is(.sq-ls-chnum, .sq-ls-chname)) { animation: none; }
+}
