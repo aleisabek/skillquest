@@ -24,7 +24,7 @@ const SIGNALS: Record<ThemeId, Signal> = {
 };
 
 const WORD = 'SKILLQUEST';
-const FULL = 3000, CALM = 650;   // ms
+const FULL = 8100, CALM = 650;   // ms
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
@@ -106,7 +106,10 @@ function play(canvas: HTMLCanvasElement, theme: ThemeId, calm: boolean, fromLaun
   const cw = ctx.measureText('M').width;
   const cmdX = W / 2 - (s.cmd.length * cw) / 2, cmdY = H / 2 - small * 0.9;
   /* which character of the command becomes which letter of the word */
-  const from = [...WORD].map((_, i) => Math.round((i * (s.cmd.length - 1)) / (WORD.length - 1)));
+  const visibleChars = [...s.cmd].flatMap((char, i) => char.trim() ? [i] : []);
+  const from = [...WORD].map((_, i) => visibleChars[Math.round(i * (visibleChars.length - 1) / (WORD.length - 1))] as number);
+  const takeoff = (i: number) => 0.314 + i * 0.008;
+  const preload = (t: number, i: number) => small * 0.42 * inOut(span(t, takeoff(i) - 0.032, takeoff(i)));
   const seeds = [...WORD].map((_, i) => Math.sin(i * 12.9898 + s.cmd.length) * 0.5);
 
   const dock = target();
@@ -125,7 +128,7 @@ function play(canvas: HTMLCanvasElement, theme: ThemeId, calm: boolean, fromLaun
     /* the backdrop: opaque from the first frame on launch (no flash of the app), a quick rise on a look change,
        and it clears as the mark docks */
     const rise = fromLaunch ? 1 : ease(span(t, 0, 0.06));
-    const clear = calm ? span(ms, CALM * 0.35, CALM) : ease(span(t, 0.8, 1));
+    const clear = calm ? span(ms, CALM * 0.35, CALM) : ease(span(t, 0.88, 1));
     ctx.globalAlpha = rise * (1 - clear);
     ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     /* a faint grid, the workshop floor */
@@ -136,19 +139,20 @@ function play(canvas: HTMLCanvasElement, theme: ThemeId, calm: boolean, fromLaun
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
 
     if (!calm) {
-      /* 1. THE SCAN (0–0.38): the command types out, a beam reads it, the output answers */
-      const typed = span(t, 0.02, 0.2), read = span(t, 0.12, 0.34), gone = span(t, 0.3, 0.42);
+      /* Type, scan and hold the command and result together before the first lift. */
+      const typed = span(t, 0.01, 0.12), read = span(t, 0.10, 0.19), gone = span(t, 0.30, 0.41);
       if (gone < 1) {
         ctx.font = `500 ${small}px ${mono}`;
         const n = Math.floor(typed * s.cmd.length);
         for (let i = 0; i < n; i++) {
-          if (t > 0.28 && from.includes(i)) continue;   // this one has taken off
-          ctx.globalAlpha = (1 - gone) * (cmdX + i * cw < cmdX + read * s.cmd.length * cw ? 1 : 0.55);
+          const flyer = from.indexOf(i);
+          if (flyer >= 0 && t > takeoff(flyer)) continue;
+          ctx.globalAlpha = (flyer >= 0 ? 1 : 1 - gone) * (cmdX + i * cw < cmdX + read * s.cmd.length * cw ? 1 : 0.55);
           ctx.fillStyle = i < 2 && s.cmd.startsWith('$') ? faint : text;
-          ctx.fillText(s.cmd[i] as string, cmdX + i * cw + cw / 2, cmdY);
+          ctx.fillText(s.cmd[i] as string, cmdX + i * cw + cw / 2, cmdY + (flyer >= 0 ? preload(t, flyer) : 0));
         }
         if (typed < 1 && Math.floor(ms / 120) % 2 === 0) { ctx.globalAlpha = 1; ctx.fillStyle = ink; ctx.fillRect(cmdX + n * cw, cmdY - small * 0.55, cw * 0.6, small * 1.1); }
-        const ox = W / 2 - (s.out.length * cw) / 2, shown = Math.floor(span(t, 0.2, 0.3) * s.out.length);
+        const ox = W / 2 - (s.out.length * cw) / 2, shown = Math.floor(span(t, 0.12, 0.19) * s.out.length);
         ctx.globalAlpha = 1 - gone; ctx.fillStyle = sig;
         for (let i = 0; i < shown; i++) ctx.fillText(s.out[i] as string, ox + i * cw + cw / 2, cmdY + small * 1.8);
         if (read > 0 && read < 1) {
@@ -160,15 +164,18 @@ function play(canvas: HTMLCanvasElement, theme: ThemeId, calm: boolean, fromLaun
         }
       }
 
-      /* 2. THE FLIGHT (0.28–0.55): ten characters curve up into the wordmark, growing as they go */
-      const fold = inOut(span(t, 0.62, 0.74));       // the Watchfloor fold to SQ
-      const fly = inOut(span(t, 0.74, 0.92));        // the dock
+      /* 2. THE FLIGHT: nine visible command characters lift and resolve into the wordmark. */
+      const fold = inOut(span(t, 0.847, 0.907));     // the Watchfloor fold to SQ
+      const fly = inOut(span(t, 0.907, 0.994));      // the dock
       if (fly > 0 && land === undefined) land = dock ? landing(ctx, dock.el, dock.mono) : null;
       for (let i = 0; i < WORD.length; i++) {
-        const k = ease(span(t, 0.28 + i * 0.012, 0.52 + i * 0.012));
+        const flight = span(t, takeoff(i), takeoff(i) + 0.137);
+        const k = inOut(flight);
         if (k <= 0) continue;
-        const sx = cmdX + (from[i] as number) * cw + cw / 2, sy = cmdY;
+        const sx = cmdX + (from[i] as number) * cw + cw / 2, sy = cmdY + small * 0.42;
         let x = mix(sx, wordX[i] as number, k), y = mix(sy, wordY, k) - Math.sin(k * Math.PI) * H * (0.12 + (seeds[i] as number) * 0.06);
+        const settle = span(t, takeoff(i) + 0.137, takeoff(i) + 0.167);
+        y += big * 0.085 * Math.sin(settle * Math.PI * 2) * (1 - settle) ** 2;
         let fs = mix(small, big, k), a = 1;
         const keep = i === 0 || i === 5;              // S and Q
         if (dock?.mono) {
@@ -186,7 +193,14 @@ function play(canvas: HTMLCanvasElement, theme: ThemeId, calm: boolean, fromLaun
         if (s.beam === 'glow') { ctx.shadowColor = ink; ctx.shadowBlur = 18 * (1 - fly); }
         /* the colour shades into the header's own as it lands */
         const own = land && to ? fly : 0;
-        if (own < 1) { ctx.globalAlpha = a * (1 - own); ctx.fillStyle = k > 0.5 ? ink : text; ctx.fillText(WORD[i] as string, lx, by); }
+        if (k < 0.45) {
+          ctx.globalAlpha = a * (1 - span(k, 0.12, 0.45));
+          ctx.fillStyle = text;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(s.cmd[from[i] as number] as string, x, y);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        }
+        if (own < 1) { ctx.globalAlpha = a * (1 - own) * span(k, 0.12, 0.45); ctx.fillStyle = k > 0.5 ? ink : text; ctx.fillText(WORD[i] as string, lx, by); }
         if (own > 0 && land) { ctx.globalAlpha = a * own; ctx.fillStyle = land.color; ctx.fillText(WORD[i] as string, lx, by); }
         ctx.shadowBlur = 0;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -200,10 +214,15 @@ function play(canvas: HTMLCanvasElement, theme: ThemeId, calm: boolean, fromLaun
         }
       }
       /* the line under the word: what this look is for */
-      const sub = span(t, 0.5, 0.58) * (1 - span(t, 0.66, 0.74));
-      if (sub > 0) { ctx.globalAlpha = sub; ctx.font = `500 ${small * 0.8}px ${mono}`; ctx.fillStyle = faint;
-        ctx.fillText('LEARN · PRACTICE · APPLY · REVIEW', W / 2, wordY + big * 0.85);
-        ctx.fillStyle = ink; ctx.fillRect(W / 2 - wordW / 2, wordY + big * 0.58, wordW * span(t, 0.5, 0.62), 2); }
+      const sub = span(t, 0.515, 0.54) * (1 - span(t, 0.843, 0.876));
+      if (sub > 0) {
+        ctx.globalAlpha = sub;
+        ctx.font = `500 ${Math.max(14, small)}px ${mono}`;
+        ctx.fillStyle = text;
+        ctx.fillText('LEARN · PRACTICE · APPLY · REVIEW', W / 2, wordY + big * 0.65 + small, W - 24);
+        ctx.fillStyle = ink;
+        ctx.fillRect(W / 2 - wordW / 2, wordY + big * 0.55, wordW * ease(span(t, 0.515, 0.55)), 2);
+      }
     } else {
       /* CALM: the finished mark, still, fading away */
       ctx.globalAlpha = 1 - span(ms, CALM * 0.35, CALM);
@@ -243,10 +262,10 @@ export function Opening() {
     const stop = play(canvas.current, prefs.theme, calm, run === 0, end);
     /* any key, click, touch or wheel ends it; the event is not stopped, so it still does its job in the app */
     const opts = { capture: true, passive: true } as const;
-    const evs = ['keydown', 'pointerdown', 'wheel'] as const;
+    const evs = ['keydown', 'pointerdown', 'wheel', 'resize'] as const;
     evs.forEach(e => window.addEventListener(e, end, opts));
     return () => { stop(); evs.forEach(e => window.removeEventListener(e, end, opts)); };
-  }, [live, run]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live, run, calm]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!live) return null;
   return <canvas ref={canvas} key={run} className="sq-opening" aria-hidden="true" popover="manual" />;
