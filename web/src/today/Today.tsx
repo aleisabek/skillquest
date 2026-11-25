@@ -142,7 +142,7 @@ const LESSON_MARK = { learned: '✓', 'partly learned': '◐', 'partly done': '�
 function Path() {
   const c = engine.courseInfo();
   if (!c) return null;
-  const from = Math.max(0, Math.min(c.view, c.current) - 5), shown = c.days.slice(from, Math.min(c.total, c.current + 4));
+  const from = Math.max(0, Math.min(c.view, c.current) - 5), shown = c.days.slice(from, Math.min(c.total, Math.max(c.view, c.current) + 4));
   const v = c.days[c.view];
   const recentMissed = c.missed.slice(-4).map(m => m.day.slice(5)).join(', ');
   return (
@@ -151,9 +151,9 @@ function Path() {
       <div className="sq-dchips" role="list" aria-label="Path days">
         {shown.map(d => (
           <span role="listitem" key={d.k}>
-            <button className="sq-btn" data-kind={d.k === c.view ? undefined : 'quiet'} aria-pressed={d.k === c.view} disabled={d.status === 'locked'}
+            <button className="sq-btn" data-kind={d.k === c.view ? undefined : 'quiet'} aria-pressed={d.k === c.view}
               onClick={() => selectCourseDay(d.k)}
-              title={`Day ${d.k + 1}: ${d.status}${d.late ? ' (late)' : ''}${d.opened ? ` · opened ${d.opened}` : ''}${d.done ? ` · done ${d.done}` : ''}\n${d.ids.map(lessonTitle).join(' · ')}`}>
+              title={`Day ${d.k + 1}: ${d.status === "locked" ? "ahead (you can work on it early)" : d.status}${d.late ? ' (late)' : ''}${d.opened ? ` · opened ${d.opened}` : ''}${d.done ? ` · done ${d.done}` : ''}\n${d.ids.map(lessonTitle).join(' · ')}`}>
               {DAY_MARK[d.status]} Day {d.k + 1}{d.late ? ' · late' : ''}
             </button>
           </span>

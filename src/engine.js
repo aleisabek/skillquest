@@ -455,9 +455,9 @@ function courseStart(){
   for(let k=0; k<courseDays().length; k++){ const ids = courseDays()[k]; if(!ids.every(id=>courseLesson(k, id) === 'learned')) break; Object.assign(courseRec(k), {opened:d, done:d, late:false}); }
   courseTick(); save();
 }
-function courseView(){ const cur = courseCurrent(), v = S.course.view; return v != null && v < cur ? v : cur; }
-/* pick a day to work on: today's (current) or any earlier one (to redo parts); future days stay locked */
-function courseSelect(k){ if(!S.course) return false; if(k > courseCurrent()) return false; S.course.view = k === courseCurrent() ? null : k; save(); return true; }
+function courseView(){ const cur = courseCurrent(), v = S.course.view; return v != null && v < courseDays().length ? v : cur; }
+/* pick any day to work on: an earlier one (to catch up or redo) or a later one (to work ahead); the current day is still the first one not done */
+function courseSelect(k){ if(!S.course) return false; if(k < 0 || k >= courseDays().length) return false; S.course.view = k === courseCurrent() ? null : k; save(); return true; }
 function courseLesson(k, id){
   const r = (S.course.days[k] || {p:{}}), read = !!(S.lessons||{})[id] || !lessonFor(id), pr = !!r.p[id];
   if(pr && read) return skillScore(id) >= COURSE_LEARNED || isStrong(id) ? 'learned' : 'partly learned';
@@ -466,7 +466,7 @@ function courseLesson(k, id){
 function courseLate(k){ const r = S.course.days[k]; return !!r && !!r.opened && (r.done ? r.done > r.opened : dayStr() > r.opened); }
 function courseStatus(k){
   const cur = courseCurrent(), r = S.course.days[k];
-  if(k > cur) return 'locked';
+  if(k > cur && !(r && r.done) && !Object.keys((r||{}).p||{}).length) return 'locked';
   const ids = courseDays()[k] || [], st = ids.map(id=>courseLesson(k, id));
   if(r && r.done) return st.includes('partly learned') ? 'partly learned' : 'done';
   return st.some(x=>x !== 'todo') ? 'partly done' : k === cur && !courseLate(k) ? 'today' : 'todo';

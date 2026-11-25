@@ -38,7 +38,8 @@ if (JSON.stringify(T.courseDays()) !== JSON.stringify(days)) fail('the path shou
 let info = T.courseInfo();
 if (info.current !== 0 || info.days[0].status !== 'today' || info.days[1].status !== 'locked') fail('day 1 is today, day 2 locked', info.days[0].status, info.days[1].status);
 if (JSON.stringify(T.dailyPlan().ids) !== JSON.stringify(days[0])) fail("Today's plan should be day 1's lessons");
-if (T.courseSelect(1)) fail('a future day should not open');
+if (!T.courseSelect(1) || T.courseInfo().view !== 1 || T.courseInfo().current !== 0) fail('a future day opens to work ahead, and the current day stays day 1');
+T.courseSelect(0);
 
 // 2. Partly done: read but not practiced. The path waits.
 const day0 = days[0];

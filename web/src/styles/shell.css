@@ -1313,3 +1313,6 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-haspopclose > :nth-child(2) { padding-right: 2.5rem; }
 .sq-kit-searchrow { display: flex; align-items: center; gap: .5rem; }
 .sq-kit-searchrow > input { flex: 1 1 auto; min-width: 0; }
+/* an OPEN day plan keeps its days and details at every drop step (the ladder used to hide them, so it opened empty) */
+.sq-dash .sq-dpath[open] :is(.sq-dsmall, .sq-dchips) { display: flex; }
+.sq-dash .sq-dpath[open] .sq-dsmall { display: block; }
