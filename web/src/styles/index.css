@@ -47,7 +47,7 @@
 @layer base {
   html { font-size: calc(100% * var(--sq-ts)); background: var(--sq-bg); }
   body {
-    margin: 0; height: 100dvh; overflow: hidden;   /* the page itself never scrolls */
+    margin: 0; height: 100vh; height: 100dvh; overflow: hidden;   /* the page itself never scrolls */
     background: var(--sq-backdrop), var(--sq-bg);
     color: var(--sq-text);
     font: 400 .9375rem/1.55 var(--sq-font-body);

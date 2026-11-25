@@ -27,6 +27,8 @@
   --sq-surface-1: color-mix(in srgb, var(--sq-panel) var(--sq-glass), transparent);
   --sq-surface-2: color-mix(in srgb, var(--sq-raised) var(--sq-glass), transparent);
   --sq-well: var(--sq-inset);                 /* always solid: code, terminal, inputs */
+  /* an alpha hairline: it takes its tone from whatever surface it sits on, so nested panels never show a hard grey ring */
+  --sq-line: color-mix(in srgb, var(--sq-text) 11%, transparent);
   --sq-edge: color-mix(in srgb, var(--sq-text) var(--sq-edge-mix), var(--sq-border));
   --sq-focus: var(--sq-accent);
 
