@@ -2,7 +2,7 @@
 // file:// in headless Edge (or Chrome) with networking switched off, in BRAND-NEW browser profiles under web/.tmp, and
 // checks what the layout walk does not:
 //   - offline: no http(s) request is made, and the page works with the network emulated offline
-//   - favicon (an inline SVG that renders) and the tab title, per screen, with the due count on Today
+//   - favicon (an inline SVG or PNG that renders; the Circuit Folio icon is a PNG since Nov 24) and the tab title, per screen, with the due count on Today
 //   - backup: Export Progress (.json) downloads the save; Import Backup restores it in a SECOND fresh profile, and the
 //     streak, review history and the rest survive a reload; an invalid file leaves the progress as it was; Replace
 //     asks first, and a declined confirm changes nothing
@@ -136,8 +136,8 @@ async function main() {
       for (const n of [16, 32]) { const c = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').drawImage(img, 0, 0, n, n); shots[n] = c.toDataURL('image/png'); }
       return { href: l.href.slice(0, 30), w: img.naturalWidth, shots };
     });
-    if (icon.none || !icon.href.startsWith('data:image/svg+xml') || !icon.w) fail(`favicon missing or not an inline SVG that renders (${JSON.stringify(icon.href)})`);
-    else { for (const n of [16, 32]) fs.writeFileSync(path.join(out, `favicon-${n}.png`), Buffer.from(icon.shots[n].split(',')[1], 'base64')); ok(`favicon is an inline SVG and renders offline (PNGs at 16 and 32px in ${path.relative(process.cwd(), out)})`); }
+    if (icon.none || !/^data:image\/(svg\+xml|png)/.test(icon.href) || !icon.w) fail(`favicon missing or not an inline SVG or PNG that renders (${JSON.stringify(icon.href)})`);
+    else { for (const n of [16, 32]) fs.writeFileSync(path.join(out, `favicon-${n}.png`), Buffer.from(icon.shots[n].split(',')[1], 'base64')); ok(`favicon is an inline ${icon.href.startsWith('data:image/png') ? 'PNG' : 'SVG'} and renders offline (PNGs at 16 and 32px in ${path.relative(process.cwd(), out)})`); }
     const titles = await A.evaluate(async () => {
       const t = {}; const due = [...document.querySelectorAll('.sq-telemetry .sq-stat')].find(s => s.textContent.includes('Due'))?.textContent.replace(/\D/g, '');
       t.Today = [document.title, due];
