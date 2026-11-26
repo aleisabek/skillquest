@@ -37,13 +37,15 @@ export const PAGES: { id: Page; label: string; d: string }[] = [
    for the one next action. Saved on this device and set on <html> in a layout effect, before the first paint, so the
    page never flashes the wrong one. An old saved choice (emerald, cobalt…) is not in the list, so it falls back to Forest. */
 const ACCENTS = [
-  { id: 'forest', name: 'Forest · brass' }, { id: 'midnight', name: 'Midnight · amethyst' }, { id: 'wine', name: 'Wine · teal' }, { id: 'graphite', name: 'Graphite · cobalt' },
+  // Forest left the picker on 2026-11-26 (Alei: Abyss and Night are the brass looks); a saved 'forest' falls back to Abyss
+  { id: 'abyss', name: 'Abyss · brass' }, { id: 'night', name: 'Night · brass' },
+  { id: 'midnight', name: 'Midnight · amethyst' }, { id: 'wine', name: 'Wine · teal' }, { id: 'graphite', name: 'Graphite · cobalt' },
 ] as const;
 type Accent = (typeof ACCENTS)[number]['id'];
 const ACCENT_KEY = 'skillquest-web:beta-accent';
 function readAccent(): Accent {
   try { const v = localStorage.getItem(ACCENT_KEY); if (ACCENTS.some(x => x.id === v)) return v as Accent; } catch { /* blocked: the default */ }
-  return 'forest';
+  return 'abyss';
 }
 function useAccent() {
   const [accent, setRaw] = useState<Accent>(readAccent);
@@ -136,9 +138,11 @@ export function BetaApp() {
   const openLesson = (id: string) => { guide.select(id); setPage('guide'); };
   const label = PAGES.find(p => p.id === page)!.label;
   /* THE SIDEBAR: wide (Stable's open rail: names, today's lessons, Kit and Look) when the window has room, narrow
-     (icons) on a smaller window and while More for today is open, so the sheet gets the width */
+     (icons) on a smaller window. It stays put while More for today is open (motion pass, 2026-11-26): its slide
+     re-laid out the whole page on every frame, which made the sheet and the doors stutter at about 30 fps, and the
+     tiles fit just as well beside the wide rail (77-100% at every checked size, against 78-99% before). */
   const roomy = useMedia('(min-width: 1100px)');
-  const rail = roomy && !(page === 'today' && more) ? 'wide' : 'narrow';
+  const rail = roomy ? 'wide' : 'narrow';
   /* today's lessons as Stable's skill track builds them: the lesson open in the Guide is the one you are on, otherwise
      the first one still to read */
   const openIn = page === 'guide' && guide.view !== 'list' && guide.lesson ? guide.lesson.id : null;
@@ -154,6 +158,17 @@ export function BetaApp() {
   /* the rail's one current-page marker glides from the page you were on to the one you chose (Stable's useGlide) */
   const navlist = useRef<HTMLDivElement>(null), railEl = useRef<HTMLElement>(null);
   const pill = useGlide<HTMLSpanElement>(navlist, '[aria-current="page"]', `${page}:${rail}`);
+  /* while the rail slides wider or narrower (.6s), every frame re-lays out the app; the page holds still meanwhile
+     (data-railmoving: Today's fit-to-window waits instead of refitting on every frame, which made More for today
+     stutter) and refits once when the rail has settled ('b-refit') */
+  const railFirst = useRef(true);
+  useEffect(() => {
+    const el = app.current; if (!el) return;
+    if (railFirst.current) { railFirst.current = false; return; }
+    el.dataset.railmoving = '';
+    const t = setTimeout(() => { delete el.dataset.railmoving; dispatchEvent(new Event('b-refit')); }, calm ? 0 : 640);
+    return () => { clearTimeout(t); delete el.dataset.railmoving; };
+  }, [rail]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (calm) { app.current?.style.setProperty('--mx', '0'); app.current?.style.setProperty('--my', '0'); return; }
     const fine = matchMedia('(hover: hover) and (pointer: fine)');
@@ -202,6 +217,7 @@ export function BetaApp() {
         else if (k === 'arrowleft') guide.back();
         return;
       }
+      if (k === 'e') { document.querySelector<HTMLButtonElement>('.b-hinges')?.click(); return; }   // E opens or folds Evidence
       if (done || !item) return;
       if (k === 'h') { dispatch({ type: 'hint' }); return; }
       if ((k === 'enter' || k === ' ') && el?.closest('button')) return;

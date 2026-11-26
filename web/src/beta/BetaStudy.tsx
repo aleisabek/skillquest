@@ -1,8 +1,10 @@
-/* BETA STUDY: the question card (left, leaning toward you from the left) and the evidence card (right, its mirror).
-   The same session, the same recording and the same words as Stable's study screen (study/StudyStage.tsx,
-   study/Evidence.tsx, study/Dock.tsx); only the layout and the glass are Beta's own. The evidence is always on the
-   page here, so there is no drawer to open: on a phone it sits under the question. */
-import { useEffect, useState } from 'react';
+/* BETA STUDY (approved take 2, 2026-11-26: Alei's note merged with Codex's round-140 feedback): the question is the
+   one big deep-glass slab on the glass floor. Evidence waits as a slim glass tab behind the question's right edge and
+   swings out on its hinge, as a smaller card, once it has something to say (after Answer or Flip, or when you open
+   the tab yourself). The verdict sits under the answers; the explanation catches a short sweep of light and stays
+   underlined. The same session, recording and words as Stable's study screen; only the layout and glass are Beta's. */
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Floor } from './BetaToday';
 import type { DomainTag, StudyItem } from '../data/model';
 import { plain } from '../data/model';
 import { cardFacts, quizFacts } from '../engine/engine';
@@ -82,6 +84,8 @@ function Body({ item, session, shown }: { item: StudyItem; session: Session; sho
       </div>
     );
   }
+  const verdict = s.revealed ? VERDICT[s.results[s.i] ?? 'right'] : null;
+  const answer = item.options.filter(o => o.right).map(o => plain(o.html)).join(' / ');
   return (
     <div className="b-col">
       <span className="b-kicker" data-tone="signal">Question</span>
@@ -99,6 +103,11 @@ function Body({ item, session, shown }: { item: StudyItem; session: Session; sho
           );
         })}
       </div>
+      {verdict && (
+        <p className="b-verdict b-verdictline" data-tone={verdict.tone}>
+          <span aria-hidden="true">{verdict.mark}</span>{verdict.tone === 'bad' ? `${verdict.text}. Right answer: ${answer}` : `${verdict.text}: ${answer}`}
+        </p>
+      )}
     </div>
   );
 }
@@ -120,15 +129,30 @@ function Summary({ session }: { session: Session }) {
 
 /* THE EVIDENCE CARD: the verdict, the right answer in words, why the pick was wrong, the explanation, then the saved
    facts. The facts are read from the saved progress, so they change the moment an answer is recorded. */
-function Evidence({ session }: { session: Session }) {
+function Evidence({ session, open, onOpen, onClose }: { session: Session; open: boolean; onOpen: () => void; onClose: () => void }) {
   const { state: s, item } = session;
   useProgress();
   const f = item ? facts(item) : null;
   const outcome = session.outcome(s.i);
   const picked = item?.kind === 'quiz' && s.picked !== null ? item.options[s.picked] : undefined;
-  const verdict = VERDICT[s.results[s.i] ?? 'right'];
   return (
-    <aside className="b-glass b-col" data-z="near" data-lean="right" aria-label="Evidence" aria-live="polite">
+    /* THE DOOR: the frame (b-evhinge) stays still and holds the pins; the card inside turns on the hinge line, from
+       edge-on (closed: the slim sliver beside the question) to facing you. Only transforms move, so it runs smooth. */
+    <div className="b-evhinge" data-open={open || undefined}>
+      {/* the hinge: two brass-capped pins across the gap that hold Evidence to the question; press them (or E) to swing it */}
+      <button className="b-hinges" aria-expanded={open} aria-controls="b-evbody" onClick={open ? onClose : onOpen}
+        title={open ? 'Fold the evidence away (E)' : 'Open the evidence (E)'}>
+        <i /><i /><span className="b-sr">{open ? 'Fold the evidence away' : 'Open the evidence'}</span>
+      </button>
+      {/* closed: the word on the sliver; it does not turn with the door, so it stays readable */}
+      <button className="b-evtab" aria-expanded={open} aria-controls="b-evbody" onClick={onOpen} tabIndex={open ? -1 : 0} aria-hidden={open || undefined}
+        title="Open the evidence (E)">
+        <span>Evidence</span>
+      </button>
+    <div className="b-evdoor">
+    <aside className="b-glass b-col b-evidence" data-z="near" data-lean="right" data-open={open || undefined} aria-label="Evidence" aria-live="polite" inert={!open}>
+      <div className="b-evbody b-col" id="b-evbody">
+      <i className="b-glint" aria-hidden="true" />
       <span className="b-kicker">Evidence · Why</span>
       {!item && <p className="b-p">The session is finished.</p>}
       {item && !s.revealed && (
@@ -136,15 +160,11 @@ function Evidence({ session }: { session: Session }) {
       )}
       {item?.kind === 'quiz' && s.revealed && (
         <>
-          <p className="b-verdict" data-tone={verdict.tone}><span aria-hidden="true">{verdict.mark}</span>{verdict.text}</p>
           {outcome === 'practice' && <p className="b-small">Practice only: a right answer after a hint is not recorded, so this question comes back for an unaided try.</p>}
-          {verdict.tone === 'bad' && (
-            <div className="b-note" data-tone="ok"><span className="b-kicker">Right answer</span>{item.options.filter(o => o.right).map((o, n) => <Rich key={n} html={o.html} />)}</div>
-          )}
           {picked && !picked.right && picked.why && (
             <div className="b-note" data-tone="bad"><span className="b-kicker">Why your pick was wrong</span><Rich html={picked.why} /></div>
           )}
-          <div className="b-note"><span className="b-kicker">Explanation</span><Rich html={item.explain} /></div>
+          <div className="b-note b-decide"><span className="b-kicker">Explanation</span><Rich html={item.explain} className="b-decide-text" /></div>
         </>
       )}
       {item?.kind === 'card' && s.revealed && (
@@ -162,7 +182,10 @@ function Evidence({ session }: { session: Session }) {
           <dt>Decay</dt><dd>{f.decay}</dd>
         </dl>
       )}
+      </div>
     </aside>
+    </div>
+    </div>
   );
 }
 
@@ -195,12 +218,36 @@ function StudyCard({ session }: { session: Session }) {
   );
 }
 
+const SLIVER = 48;      // px of the closed door you see beside the question (matches the -78° turn in beta.css)
 export function BetaStudyStage({ session }: { session: Session }) {
-  const { item, state: s } = session;
+  const { item, state: s, done } = session;
+  // peek: you opened the tab yourself before answering. A new item folds it away again.
+  const [peek, setPeek] = useState<boolean | null>(null);
+  useEffect(() => setPeek(null), [s.i, s.revealed]);   // a new item, or Answer/Flip, hands it back to the default
+  const open = peek ?? (done || s.revealed);
+  // the floor starts a little above the question's foot (so the slab stands on it) and runs to the foot of the page
+  const stage = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = stage.current, card = el?.querySelector<HTMLElement>('.b-studycard'); if (!el || !card) return;
+    const page = el.closest<HTMLElement>('.b-page');
+    // (the floor is a picture, so it gets a set height: from its top to the foot of the page, never below it)
+    const door = el.querySelector<HTMLElement>('.b-evhinge');
+    const place = () => {
+      // closed, the question and the door slide right together by half the door's width less the sliver, so the pair
+      // (question, gap, sliver) sits in the middle of the stage; opening slides them back as the door turns
+      if (door) el.style.setProperty('--shift', `${Math.max(0, (door.offsetWidth - SLIVER) / 2)}px`);
+      const top = Math.max(0, card.offsetTop + card.offsetHeight - 70);
+      const foot = page ? page.getBoundingClientRect().bottom - el.getBoundingClientRect().top - 2 : top + 150;
+      el.style.setProperty('--floor-top', `${top}px`);
+      el.style.setProperty('--floor-h', `${Math.max(90, foot - top)}px`);
+    };
+    place(); const ro = new ResizeObserver(place); ro.observe(card); ro.observe(el); if (page) ro.observe(page); if (door) ro.observe(door); return () => ro.disconnect();
+  }, [s.i, done]);
   return (
-    <div className="b-study">
+    <div ref={stage} className="b-study b-pair" data-evidence={open ? 'open' : 'closed'}>
+      <Floor />
       <StudyCard key={`${item?.id ?? 'done'}:${s.i}`} session={session} />
-      <Evidence session={session} />
+      <Evidence session={session} open={open} onOpen={() => setPeek(true)} onClose={() => setPeek(false)} />
     </div>
   );
 }
@@ -210,7 +257,7 @@ export function BetaStudyDock({ session, onRestart, back }: DockProps) {
   const { state: s, item, done, dispatch } = session;
   const card = item?.kind === 'card';
   const at = Math.min(s.i + 1, s.items.length);
-  let secondary = <button className="b-btn" disabled={done || s.revealed || s.hinted} onClick={() => dispatch({ type: 'hint' })}>Hint <kbd>H</kbd></button>;
+  let secondary: ReactNode = s.revealed && !card ? null : <button className="b-btn" disabled={done || s.revealed || s.hinted} onClick={() => dispatch({ type: 'hint' })}>Hint <kbd>H</kbd></button>;
   let primary = <button className="b-btn" data-kind="main" onClick={onRestart}>New session</button>;
   if (done && back) secondary = <button className="b-btn" onClick={back.on} title={`Back to ${back.label}`}>‹ {back.label}</button>;
   if (!done && card && !s.revealed) primary = <button className="b-btn" data-kind="main" onClick={() => dispatch({ type: 'flip' })}>Flip <kbd>Space</kbd></button>;

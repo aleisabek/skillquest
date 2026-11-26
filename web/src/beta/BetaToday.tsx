@@ -34,10 +34,12 @@ export const ICON = {
   look: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8',
 } as const;
 
-/* FREE RESOURCES (new in Beta): public pages, opened in your browser. Alei: please check these three before release. */
+/* FREE RESOURCES (new in Beta): public pages, opened in your browser. Checked 2026-11-26: CompTIA's SY0-801 (V8) page,
+   which links the objectives PDF (the PDF's own address is a download link that can change); Professor Messer's
+   SY0-801 course page (his /security-plus/ address now lands on the old SY0-401 course); OverTheWire Bandit. */
 const RESOURCES = [
-  { name: 'Exam objectives (PDF)', note: 'Official Security+ exam objectives, from CompTIA.', href: 'https://www.comptia.org/certifications/security', d: ICON.doc },
-  { name: 'Free video course', note: 'Full course for Security+, by Professor Messer.', href: 'https://www.professormesser.com/security-plus/', d: ICON.play },
+  { name: 'Exam objectives', note: 'Official SY0-801 exam page and objectives, from CompTIA.', href: 'https://www.comptia.org/en-us/certifications/security/v8/', d: ICON.doc },
+  { name: 'Free video course', note: 'Full SY0-801 course, by Professor Messer.', href: 'https://www.professormesser.com/sy0-801-certification-course/', d: ICON.play },
   { name: 'Practice labs', note: 'Hands-on Linux you can practise: OverTheWire Bandit.', href: 'https://overthewire.org/wargames/bandit/', d: ICON.term },
 ] as const;
 
@@ -308,7 +310,7 @@ function Path() {
   const v = c.days[c.view];
   const recentMissed = c.missed.slice(-4).map(m => m.day.slice(5)).join(', ');
   return (
-    <details className="b-glass b-tile" data-z="far" data-area="wide" style={tile(8)}>
+    <details className="b-glass b-tile" data-z="far" data-area="path" style={tile(8)}>
       <summary className="b-kicker">Day plan · Day {Math.min(c.current, c.total - 1) + 1} of {c.total}{c.behind ? ' · catching up: half XP until it’s done' : ''}</summary>
       <div className="b-row" role="list" aria-label="Path days">
         {shown.map(d => (
@@ -333,7 +335,7 @@ function Path() {
    runs to a vanishing point behind the pair, the horizon is a lit line, and each card throws a pool of light on it. */
 const FLOOR_V = Array.from({ length: 31 }, (_, i) => i - 15);
 const FLOOR_H = Array.from({ length: 10 }, (_, k) => 300 * Math.pow((k + 1) / 10, 1.8));
-function Floor() {
+export function Floor() {
   return (
     <svg className="b-floor" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
       <defs>
@@ -368,28 +370,56 @@ function Floor() {
 
 const dayLabel = () => new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-/* THE FIT: Today is one view, never a scroll. On a short window, if the stage is still taller than the page, the
-   whole scene is zoomed down just enough to fit (never below 62%). A phone scrolls like any page. */
-function useFitToPage(scene: RefObject<HTMLDivElement | null>, ready: boolean) {
+/* THE FIT: Today is one view, never a scroll (Alei, 2026-11-26: every tab fits the window, phones included). If the
+   stage is taller than the page, the whole scene is zoomed down just enough to fit: never below 62% on a desktop, 76%
+   on a phone (where the two cards stack). More for today on a phone is a long column of tiles and scrolls instead. */
+const PHONE = '(max-width: 760px)';
+/* the rail is sliding (BetaApp sets data-railmoving for its .6s): refitting on each of its frames re-laid out the whole
+   page up to 8 times a frame, so the fits wait for the 'b-refit' it sends when it settles */
+const railMoving = (el: Element) => !!el.closest('.b-app[data-railmoving]');
+function useFitToPage(scene: RefObject<HTMLDivElement | null>, ready: boolean, more: boolean) {
   useLayoutEffect(() => {
     const el = scene.current, page = el?.closest<HTMLElement>('.b-page');
     if (!el || !page) return;
     const fit = () => {
       el.style.zoom = '';
-      if (matchMedia('(max-width: 760px)').matches) return;
-      // a few passes: the floor and the page's padding don't shrink with the scene, so one guess can fall short
-      for (let pass = 0; pass < 4; pass++) {
+      const phone = matchMedia(PHONE).matches;
+      if (phone && more) return;
+      // a few passes: the floor, the page's padding and a tilted card's depth don't shrink with the scene, so one guess can fall short
+      for (let pass = 0; pass < 8; pass++) {
         const over = page.scrollHeight - page.clientHeight;
         if (over <= 0) return;
         const z = parseFloat(el.style.zoom || '1'), h = el.getBoundingClientRect().height;
-        el.style.zoom = String(Math.max(.62, z * (h - over - 1) / h));
+        el.style.zoom = String(Math.max(phone ? .76 : .62, z * (h - over - 1) / h));
       }
     };
     fit();
-    const ro = new ResizeObserver(fit);
-    ro.observe(page);
-    return () => { ro.disconnect(); el.style.zoom = ''; };
-  }, [scene, ready]);
+    const ro = new ResizeObserver(() => { if (!railMoving(el)) fit(); });   // the rail's slide: refit once, after it
+    ro.observe(page); addEventListener('b-refit', fit);
+    return () => { ro.disconnect(); removeEventListener('b-refit', fit); el.style.zoom = ''; };
+  }, [scene, ready, more]);
+}
+
+/* THE SHEET'S FIT: on a desktop the More tiles are zoomed down to fit the sheet (never below 70%), so the sheet is one
+   view like Today. Only a window too short even for that lets the tiles scroll. */
+function useFitTiles(tiles: RefObject<HTMLDivElement | null>, on: boolean) {
+  useLayoutEffect(() => {
+    const el = tiles.current;
+    if (!el || !on) return;
+    const fit = () => {
+      el.style.zoom = '';
+      if (matchMedia(PHONE).matches) return;
+      for (let pass = 0; pass < 4; pass++) {
+        if (el.scrollHeight <= el.clientHeight + 1) return;
+        const z = parseFloat(el.style.zoom || '1');
+        el.style.zoom = String(Math.max(.7, z * (el.clientHeight - 1) / el.scrollHeight));
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(() => { if (!railMoving(el)) fit(); });
+    ro.observe(el.parentElement ?? el); addEventListener('b-refit', fit);
+    return () => { ro.disconnect(); removeEventListener('b-refit', fit); el.style.zoom = ''; };
+  }, [tiles, on]);
 }
 
 export function BetaTodayStage({ today: t, actions, more, setMore }: { today: Today; actions: BetaTodayActions; more: boolean; setMore: (on: boolean) => void }) {
@@ -397,12 +427,18 @@ export function BetaTodayStage({ today: t, actions, more, setMore }: { today: To
   /* THE SWITCH: the two cards and the sheet stay in the page; data-view says which is in front and beta.css moves
      them. Focus follows: into the sheet as it opens, back to "More for today" as it closes. */
   const moreBtn = useRef<HTMLButtonElement>(null), close = useRef<HTMLButtonElement>(null), first = useRef(true);
+  const scene = useRef<HTMLDivElement>(null), tiles = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     (more ? close.current : moreBtn.current)?.focus({ preventScroll: true });
+    // while the doors swing and the sheet travels, the glass drops its live blur (re-blurring the room under moving
+    // panes every frame is what made this stutter); it comes back once the last tile has landed
+    const el = scene.current; if (!el) return;
+    el.dataset.moving = ''; const t = setTimeout(() => { delete el.dataset.moving; }, 1450);
+    return () => clearTimeout(t);
   }, [more]);
-  const scene = useRef<HTMLDivElement>(null);
-  useFitToPage(scene, t.ready);
+  useFitToPage(scene, t.ready, more);
+  useFitTiles(tiles, t.ready && more);
   if (!t.ready) return <p className="b-p">Making today’s plan…</p>;
   return (
     <div ref={scene} className="b-scene" data-view={more ? 'more' : 'today'}>
@@ -426,7 +462,7 @@ export function BetaTodayStage({ today: t, actions, more, setMore }: { today: To
           <h2 id="b-more-title" className="b-sheettitle">More for today</h2>
           <button ref={close} className="b-btn b-close" data-kind="quiet" onClick={() => setMore(false)} aria-label="Close More for today" title="Close (Esc)">✕</button>
         </header>
-        <div className="b-tiles">
+        <div ref={tiles} className="b-tiles">
           <LoopTile t={t} a={actions} />
           <StreakTile t={t} />
           <ReviewsTile t={t} a={actions} />

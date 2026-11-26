@@ -794,8 +794,9 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
   .b-app[data-rail="wide"] :is(.b-hands .b-term, .b-guide[data-card] .b-filecard) { grid-column: 2; position: static; }
   .b-app[data-rail="wide"] :is(.b-hands .b-task, .b-guide[data-card] .b-reader) { max-height: none; }
 }
-/* a shorter laptop window: the More tiles stack in two columns and scroll inside the sheet */
-@media (max-width: 1180px) and (min-width: 761px) {
+/* a narrow window: the More tiles stack in two columns (with More open the sidebar is narrow, so from 1000px wide the
+   three columns of the approved sheet fit) */
+@media (max-width: 999px) and (min-width: 761px) {
   .b-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "loop loop" "streak reviews" "lab res" "tracks tracks" "count count"; }
 }
 
@@ -1187,3 +1188,199 @@ html[data-motion="calm"] .b-studycard { animation: none !important; }
    ran far below the page (that was the scrolling): it gets a fixed height that ends at the frame's foot */
 .b-floor { top: calc(100% - 128px); bottom: auto; height: 152px; }
 @media (max-width: 760px) { .b-floor { top: calc(100% - 40px); height: 48px; } }
+
+/* =====================================================================================================================
+   THE FIT (Alei, 2026-11-26): no sideways scroll on any tab at any size, phones included, and every tab fits the
+   window. Only long content (a lesson, a lab, the lesson and lab lists, the Kit) scrolls, and only up and down.
+   ===================================================================================================================== */
+
+/* THE LISTS: the Guide's search and area picker and a lab's long name could make the list wider than its column (the
+   picker's widest option and a grid item's min-content width), so the list scrolled sideways. One column that never
+   grows past the list, the picker as wide as the list, and long names wrap. */
+.b-lessons { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
+.b-lessons > *, .b-group > * { min-width: 0; }
+.b-lessons :is(.b-search, .b-select) { width: 100%; min-width: 0; max-width: 100%; }
+.b-lesson { min-width: 0; }
+.b-lesson :is(span, small) { min-width: 0; overflow-wrap: anywhere; }
+
+/* THE PHONE: the page switcher's five fit in one row with no scroll (tighter letters and padding, each shrinks), and
+   the top bar's end (track picker, Beta tag, settings) gives way from the picker, so settings never leaves the screen */
+@media (max-width: 760px) {
+  .b-phonenav { overflow: hidden; gap: 4px; padding-bottom: 0; min-height: 32px; }
+  .b-phonenav button { flex: 1 1 auto; min-width: 0; padding: 0 6px; letter-spacing: .04em; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .b-top-end { flex: 0 1 auto; gap: 6px; }
+  .b-top-end > * { flex: none; }
+  .b-top-end .b-select { flex: 0 1 auto; min-width: 0; max-width: 34vw; text-overflow: ellipsis; }
+  .b-stats { flex: 0 1 auto; }
+}
+
+/* THE SHEET, tighter: the day plan sits under the countdown, beside the tracks, instead of a row of its own, so the
+   tiles need less zoom to fit (the approved sheet's seven tiles keep their places) */
+.b-tiles { grid-template-areas: "loop streak reviews" "loop lab res" "tracks count count" "tracks path path"; }
+.b-tile[data-area="path"] { grid-area: path; align-self: start; }
+.b-tile[data-area="count"] { align-self: stretch; }
+@media (max-width: 999px) and (min-width: 761px) {
+  .b-tiles { grid-template-areas: "loop loop" "streak reviews" "lab res" "tracks tracks" "count count" "path path"; }
+}
+@media (max-width: 760px) { .b-tiles { grid-template-areas: none; } .b-tile[data-area="path"] { grid-area: auto; } }
+
+/* A SHORT WINDOW (a 650-720px-tall laptop): the pages other than Today give back some padding to their cards, and a
+   question and its answers sit a little closer, so a question with four answers fits without scrolling */
+@media (max-height: 720px) and (min-width: 761px) {
+  .b-app:not([data-page="today"]) { --room: calc(100dvh - 212px); }
+  .b-app:not([data-page="today"]) .b-page { padding-top: 14px; padding-bottom: 16px; }
+  .b-q { font-size: 16.5px; line-height: 1.5; }
+  .b-opts { gap: 6px; }
+  .b-opt { padding: 8px 12px; }
+}
+/* the phone's Today: the stacked cards sit closer, so the zoom that makes it fit stays gentle */
+@media (max-width: 760px) {
+  .b-todaylayer { gap: 14px; }
+  .b-pair { gap: 14px; padding-bottom: 0; }
+  .b-app[data-page="today"] .b-page { padding-top: 10px; padding-bottom: 10px; }
+}
+
+/* =====================================================================================================================
+   TWO MORE LOOKS (Alei, 2026-11-26: "experiment with the brass and the dark Codex colours, and show me yours").
+   Abyss: the dark teal-black room from the ChatGPT Study takes (sampled from study-take2-C), with polished brass.
+   Night: Claude's proposal. An ink-navy room, nearly black, with icy steel rims and the same brass, so the brass reads
+   as warm metal under cold light. Both keep Steel Mist as the 30%.
+   ===================================================================================================================== */
+html[data-accent="abyss"] {
+  --deep: #000a09; --bg: #010f0e; --bg2: #021311; --panel: #031614; --panel2: #041a18; --hover: #072422;
+  --line: #14292a; --line2: #1b3536; --lineHi: #2b5a5a; --lineStrong: #3b7473; --rim: #c8fbf6;
+  --act: #b8862b; --actHi: #e3b85a; --actLo: #6e4a14; --onAct: #1d1306; --actInk: #d6b062; }
+html[data-accent="night"] {
+  --deep: #04070d; --bg: #070b14; --bg2: #080d18; --panel: #0a1020; --panel2: #0c1326; --hover: #111a33;
+  --line: #1a2234; --line2: #212b42; --lineHi: #33405f; --lineStrong: #45557a; --rim: #e4ecff;
+  --act: #b8862b; --actHi: #e0b85c; --actLo: #7a4f18; --onAct: #1d1306; --actInk: #d8b468; }
+.b-swatch[data-swatch="abyss"] { --sw: linear-gradient(180deg, #e3b85a, #6e4a14); --room-dot: #0b3a37; }
+.b-swatch[data-swatch="night"] { --sw: linear-gradient(180deg, #e0b85c, #7a4f18); --room-dot: #1a2a52; }
+
+/* =====================================================================================================================
+   STUDY (approved from Alei's ChatGPT takes A/B/C and two rounds of notes, 2026-11-26)
+   The question is the one big slab on the glass floor. Evidence is a door on two brass-capped hinge pins: closed, you
+   see it edge-on as a slim glass sliver beside the question with EVIDENCE written on it; on Answer or Flip (or the
+   pins, the sliver, or E) it turns on the hinge to face you, and the question slides over to make room.
+   SMOOTHNESS: only transforms move (translate on the question and the door frame, rotate on the door), so the
+   compositor runs the swing without laying out the page on any frame; the columns never change size; the glass keeps
+   its blur throughout (switching it off for the swing cost a dropped frame of its own).
+   ===================================================================================================================== */
+.b-study.b-pair { --hgap: clamp(20px, 2.4vw, 34px); --swing: 760ms; --door-ease: cubic-bezier(.22, .8, .24, 1);
+  grid-template-columns: minmax(0, 1fr) minmax(230px, .4fr); gap: var(--hgap); align-items: start; min-height: 0;
+  padding: 0 clamp(6px, 2vw, 30px) 44px; }
+.b-study.b-pair::before { left: 0; right: 0; }   /* the room glow stays inside the page (it made the page scroll sideways) */
+.b-study.b-pair .b-glass[data-lean="left"] { --lean: 4; }
+/* calmer: the pointer moves the cards a third as much as on Today */
+.b-study .b-glass { --ty: calc(clamp(-6, var(--lean) - var(--mx) * 1.6, 6) * var(--k)); --tx: calc(clamp(-2, var(--rx) + var(--my) * 1.4, 2) * var(--k)); }
+
+/* the question: before Answer it carries the brighter rim; once the reason shows, Evidence takes the light */
+.b-studycard { z-index: 1; transition: transform .25s var(--ease), box-shadow .25s var(--ease), translate var(--swing) var(--door-ease); }
+.b-study .b-studycard::before { top: 0; transition: opacity .5s var(--ease); }
+.b-study[data-evidence="closed"] .b-studycard::before { left: 4%; right: 4%; height: 2px; box-shadow: 0 0 16px color-mix(in srgb, var(--rim) 70%, transparent); }
+.b-study[data-evidence="open"] .b-studycard::before { opacity: .5; }
+/* closed, the question and the door frame slide right together (by --shift, set in BetaStudy) so the pair is centred */
+.b-study[data-evidence="closed"] :is(.b-studycard, .b-hinges, .b-evtab) { translate: var(--shift, 0px) 0; }
+
+/* THE DOOR */
+/* the frame never moves (a moved frame pushed the page wider than the window); its parts slide instead */
+.b-evhinge { position: relative; z-index: 0; align-self: center; min-width: 0; }
+/* the door is a plain layer that turns on its left edge (the hinge line); the glass card lies flat inside it, so the
+   card's own tilt and depth never add to the turn */
+.b-evdoor { position: relative; transform-origin: left center; will-change: transform;
+  transform: translateX(0px) perspective(900px) rotateY(0deg); transition: transform var(--swing) var(--door-ease); }
+.b-evhinge:not([data-open]) .b-evdoor { transform: translateX(var(--shift, 0px)) perspective(900px) rotateY(78deg); }
+.b-hinges, .b-evtab { transition: translate var(--swing) var(--door-ease), opacity .25s var(--ease) .5s, color .15s; }
+.b-evidence { padding: 20px 28px 20px 22px; }
+/* the words: they fade in once the door is mostly open, and fade out first when it closes */
+.b-evbody { position: relative; min-height: 0; max-height: calc(var(--room) - 40px); overflow: auto; scrollbar-width: thin; padding-right: 4px;
+  opacity: 1; transition: opacity .3s var(--ease) .3s; }
+.b-evhinge:not([data-open]) .b-evbody { opacity: 0; transition: opacity .14s var(--ease); }
+/* the word on the sliver: it does not turn with the door, so it stays upright and readable */
+.b-evtab { position: absolute; z-index: 2; left: 0; top: 0; bottom: 0; width: 48px; display: grid; place-items: center; padding: 0; border: 0;
+  background: transparent; color: var(--mute); cursor: pointer; opacity: 1; }
+.b-evtab:hover { color: var(--signal); }
+.b-evhinge[data-open] .b-evtab { opacity: 0; pointer-events: none; transition: translate var(--swing) var(--door-ease), opacity .12s var(--ease); }
+.b-evtab span { writing-mode: vertical-rl; font: 600 10.5px var(--mono); letter-spacing: .34em; text-transform: uppercase; }
+
+/* THE HINGE: two pins across the gap, a thin steel rod each with a brass knuckle on the door's edge (the turning line).
+   They live on the door's still frame, so they hold their place while the door turns. */
+.b-hinges { position: absolute; z-index: 3; left: calc(-1 * var(--hgap) - 64px); width: calc(var(--hgap) + 70px); top: 14%; bottom: 14%; padding: 0;
+  display: flex; flex-direction: column; justify-content: space-between; border: 0; background: transparent; cursor: pointer; }
+.b-hinges i { position: relative; display: block; height: 22px; }
+.b-hinges i::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rim) 80%, #fff), color-mix(in srgb, var(--signal) 55%, var(--deep))); box-shadow: 0 0 6px color-mix(in srgb, var(--rim) 35%, transparent); }
+.b-hinges i::after { content: ""; position: absolute; right: 8px; top: 0; width: 8px; height: 22px; border-radius: 4px;
+  background: linear-gradient(90deg, var(--actLo), color-mix(in srgb, var(--actHi) 85%, #fff) 45%, var(--act) 60%, var(--actLo));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 10px -2px color-mix(in srgb, var(--actHi) 60%, transparent); transition: box-shadow .2s, filter .2s; }
+.b-hinges:hover i::after, .b-hinges:focus-visible i::after { filter: brightness(1.2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 16px 0 color-mix(in srgb, var(--actHi) 75%, transparent); }
+
+/* the stronger corner reflection moves to Evidence when it has a reason to show */
+.b-glint { position: absolute; z-index: 0; top: 0; right: 0; width: 55%; height: 45%; pointer-events: none; border-radius: 0 12px 0 0;
+  background: radial-gradient(75% 85% at 100% 0%, color-mix(in srgb, var(--rim) 26%, transparent), transparent 62%);
+  box-shadow: inset -1px 1px 0 color-mix(in srgb, var(--rim) 85%, #fff); -webkit-mask-image: radial-gradient(90% 100% at 100% 0%, #000 40%, transparent 75%); mask-image: radial-gradient(90% 100% at 100% 0%, #000 40%, transparent 75%); }
+/* the reason catches a short sweep of light as the door settles, then stays underlined */
+.b-decide-text { text-decoration: underline 1px color-mix(in srgb, var(--signal) 55%, transparent); text-underline-offset: 4px;
+  background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--signal) 24%, transparent) 50%, transparent 65%) no-repeat;
+  background-size: 260% 100%; background-position: 160% 0; border-radius: 3px; }
+.b-evidence[data-open] .b-decide-text { animation: b-decide 1.1s var(--ease) .65s both; }
+@keyframes b-decide { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+
+/* the answers: a picked row lifts toward you and lights in Steel Mist (the button lights with it, below) */
+.b-study .b-opt { transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .2s, background .2s; }
+.b-study .b-opt[aria-pressed="true"] { transform: translateY(-2px);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--signal) 55%, transparent), 0 10px 22px -12px color-mix(in srgb, var(--signal) 70%, transparent), inset 0 1px 0 color-mix(in srgb, var(--rim) 30%, transparent); }
+.b-verdictline { margin: 4px 0 0; font-size: 14px; }
+
+/* the main button before it can be pressed: the brass is there, matte and unlit */
+.b-btn[data-kind="main"]:disabled { opacity: 1; color: var(--actInk); text-shadow: none; border-color: color-mix(in srgb, var(--act) 42%, var(--line2));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--act) 26%, var(--panel2)), color-mix(in srgb, var(--actLo) 24%, var(--deep)));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--actHi) 22%, transparent), inset 0 -1px 0 rgba(0, 0, 0, .35); }
+.b-btn[data-kind="main"]:disabled kbd { border-color: color-mix(in srgb, var(--actInk) 40%, transparent); }
+
+/* THE FLOOR: from the foot of the question down to the foot of the page (BetaStudy sets --floor-top and --floor-h),
+   kept inside the stage, fading out evenly at both sides */
+.b-study .b-floor { top: var(--floor-top, 55%); bottom: auto; height: var(--floor-h, 150px); left: -2%; right: -2%; width: 104%; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+
+/* calm: everything is in its settled place at once */
+html[data-motion="calm"] :is(.b-studycard, .b-evhinge, .b-evdoor, .b-evbody, .b-evtab) { transition: none; }
+html[data-motion="calm"] .b-evidence[data-open] .b-decide-text { animation: none; }
+
+/* phone: Evidence sits under the question; closed, it is a bar you press */
+@media (max-width: 760px) {
+  .b-study.b-pair { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 12px; padding: 0 0 8px; }
+  .b-study[data-evidence="closed"] :is(.b-studycard, .b-hinges, .b-evtab) { translate: none; }
+  .b-evhinge { align-self: stretch; }
+  .b-evdoor, .b-evhinge:not([data-open]) .b-evdoor { transform: none; }
+  .b-evhinge:not([data-open]) .b-evidence { display: none; }
+  .b-evtab { position: relative; width: 100%; height: 40px; border-radius: 10px; border: 1px solid var(--line2); background: color-mix(in srgb, var(--panel2) 80%, transparent); transition: none; }
+  .b-evhinge[data-open] .b-evtab { display: none; }
+  .b-evtab span { writing-mode: horizontal-tb; }
+  .b-hinges, .b-study .b-floor { display: none; }
+  .b-evbody { max-height: none; opacity: 1; }
+}
+
+/* SMOOTH MORE FOR TODAY (2026-11-26 motion pass): while the sheet travels and the doors swing, nothing re-blurs the
+   room under it; the tiles never blur at all (behind them is only the sheet's own dark glass, so it showed nothing) */
+.b-scene[data-moving] :is(.b-sheet, .b-glass) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.b-sheet .b-tile { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* the sheet stays painted while shut (see-through, not hidden), so opening it only fades and moves a finished layer
+   instead of drawing every tile on the first frame; it still takes no clicks, and inert keeps it out of reach */
+.b-sheet { visibility: visible; pointer-events: none; will-change: transform, opacity; transition: transform .55s var(--ease), opacity .4s var(--ease); }
+.b-scene[data-view="more"] .b-sheet { pointer-events: auto; transition: transform .75s var(--ease) .28s, opacity .45s var(--ease) .28s; }
+/* the doors and the tiles move as ready-made layers */
+.b-swing { will-change: transform, opacity; }
+.b-scene[data-view="more"] .b-sheet .b-tile { will-change: translate, opacity; }
+/* Today's room glow is painted one level up, outside the doors' 3D stage: inside it, the browser had to re-composite
+   the page-sized glow (and its blur) with the doors on every frame of their swing, which was most of the stutter */
+.b-app[data-page="today"] .b-pair::before { display: none; }
+.b-todaylayer { position: relative; isolation: isolate; }
+.b-todaylayer::before { content: ""; position: absolute; z-index: -1; inset: -4% 0 -2%; pointer-events: none;
+  background:
+    radial-gradient(42% 55% at 50% 52%, color-mix(in srgb, var(--signal) 16%, transparent), transparent 72%),
+    radial-gradient(32% 40% at 27% 64%, color-mix(in srgb, var(--act) 12%, transparent), transparent 70%); }
+@media (max-width: 760px) { .b-todaylayer::before { display: none; } }
+/* while the rail slides, the page and the sheet's tiles hold still (no scrollbar flashing in and out); they refit once
+   it has settled */
+.b-app[data-railmoving] :is(.b-page, .b-tiles) { overflow: hidden; }
