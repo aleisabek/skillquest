@@ -28,6 +28,22 @@ export const PAGES: { id: Page; label: string; icon: string }[] = [
   { id: 'handson', label: 'Hands-on', icon: '⌨' },
   { id: 'review', label: 'Review', icon: '↻' },
 ];
+/* THE SCAN LIGHT, still on trial: two candidates over the haze, to compare side by side before one is kept.
+   ?light=glow (the default: a centred radial glow that slowly breathes) or ?light=band (a soft band that drifts down the
+   page). ?light=none turns it off. A link is remembered on this device, like ?edition. Calm holds either one still. */
+export type Light = 'glow' | 'band' | 'none';
+const LIGHT_KEY = 'skillquest-web:beta-light';
+const isLight = (v: string | null): v is Light => v === 'glow' || v === 'band' || v === 'none';
+function readLight(): Light {
+  try {
+    const q = new URLSearchParams(location.search).get('light');
+    if (isLight(q)) { localStorage.setItem(LIGHT_KEY, q); return q; }
+    const s = localStorage.getItem(LIGHT_KEY); if (isLight(s)) return s;
+  } catch { /* storage blocked: the default */ }
+  return 'glow';
+}
+const LIGHT = readLight();
+
 export interface BStat { label: string; value: string; tone?: 'ok' | 'bad' | 'due'; wide?: boolean }
 
 /* CALM. Beta has no look picker, so it reads Stable's own motion setting (the same prefs on this device) and the
@@ -186,6 +202,7 @@ export function BetaApp() {
   return (
     <>
       <div className="b-haze" aria-hidden="true" />
+      {LIGHT !== 'none' && <div className="b-light" data-light={LIGHT} aria-hidden="true" />}
       <div ref={app} className="b-app" data-page={page}>
         <nav className="b-rail" aria-label="Pages">
           <span className="b-logo" aria-hidden="true">SQ</span>

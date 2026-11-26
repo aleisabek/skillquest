@@ -50,6 +50,20 @@ code, kbd, pre { font-family: var(--mono); }
   linear-gradient(90deg, rgba(255, 255, 255, .025) 1px, transparent 1px) 0 0 / 40px 40px,
   #0d0f11; }
 
+/* ---------- the scan light, on trial (BetaApp ?light=glow|band|none): soft, diffuse, blended into the haze ---------- */
+.b-light { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; mix-blend-mode: screen; }
+/* glow: a wide copper-to-teal radial light behind the frame that slowly breathes (brighter and a little larger, then back) */
+.b-light[data-light="glow"]::before { content: ""; position: absolute; left: 50%; top: 46%; width: min(1300px, 110vw); aspect-ratio: 1.5;
+  translate: -50% -50%; border-radius: 50%; filter: blur(30px);
+  background: radial-gradient(closest-side, rgba(244, 147, 82, .24), rgba(244, 147, 82, .1) 45%, rgba(127, 208, 214, .04) 70%, transparent);
+  animation: b-breathe 9s ease-in-out infinite alternate; }
+@keyframes b-breathe { from { opacity: .55; scale: .94; } to { opacity: 1; scale: 1.05; } }
+/* band: a tall, feathered band of light that drifts from above the page to below it, then starts again */
+.b-light[data-light="band"]::before { content: ""; position: absolute; left: -10%; right: -10%; top: 0; height: 42vh; filter: blur(18px);
+  background: linear-gradient(180deg, transparent, rgba(244, 147, 82, .11) 30%, rgba(255, 186, 140, .2) 50%, rgba(244, 147, 82, .11) 70%, transparent);
+  animation: b-drift 16s linear infinite; }
+@keyframes b-drift { from { translate: 0 -45vh; } to { translate: 0 105vh; } }
+
 /* ---------- the shell ---------- */
 .b-app { position: relative; z-index: 1; display: grid; grid-template-columns: 72px 1fr; grid-template-rows: 48px 1fr 64px; gap: 8px; padding: 8px; height: 100vh; height: 100dvh; }
 .b-top { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: rgba(21, 24, 27, .86); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
@@ -463,6 +477,10 @@ code, kbd, pre { font-family: var(--mono); }
 
 /* ---------- calm: the depth stays, nothing moves ---------- */
 html[data-motion="calm"] .b-app { --mx: 0 !important; --my: 0 !important; }
+/* the scan light holds still: the glow at its middle, the band parked a third of the way down */
+html[data-motion="calm"] .b-light::before { animation: none; }
+html[data-motion="calm"] .b-light[data-light="glow"]::before { opacity: .8; }
+html[data-motion="calm"] .b-light[data-light="band"]::before { translate: 0 18vh; }
 html[data-motion="calm"] .b-glass, html[data-motion="calm"] .b-btn, html[data-motion="calm"] .b-ring-arc, html[data-motion="calm"] .sq-scene .sc { transition: none; }
 html[data-motion="calm"] .sq-scene .sc-pkring, html[data-motion="calm"] .sq-m-lines > * { animation: none; }
 

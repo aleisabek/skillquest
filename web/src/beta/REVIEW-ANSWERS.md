@@ -47,3 +47,16 @@ This item was already approved in 139-prototype-review, and it is now built.
 
 - No content or wording changed. Beta's pages reuse Stable's words.
 - Practice, apply, exam focus, drills and paths are only in Stable. Their buttons in Beta switch to Stable.
+
+## Added after the reply: the scan light, on trial
+
+Both candidates are now built over the still haze, so Alei can compare them before one is kept.
+
+- **Radial glow (the default):** a wide copper light behind the centre of the page. It slowly breathes, a little brighter and larger and then back, over 9 seconds.
+- **Blended band:** a tall, feathered band of light that drifts down the page every 16 seconds.
+
+How to choose:
+- Add `?light=glow`, `?light=band` or `?light=none` to the link.
+- The choice is remembered on this device, like `?edition`.
+
+Both blend into the haze (`screen`). In calm they hold still: the glow at its middle, and the band parked a third of the way down. Once one is chosen, the other and the link switch can be removed.
