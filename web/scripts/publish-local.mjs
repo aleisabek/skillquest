@@ -22,3 +22,5 @@ for (const f of ['SkillQuest.ico', 'SkillQuest-icon.png']) {
   fs.copyFileSync(icon, path.join(dest, f));
 }
 console.log(`published ${(fs.statSync(app).size / 1024).toFixed(0)} KB to ${app}`);
+// every publish is also kept as a dated version on the shelf (OneDrive\SkillQuest Versions) and tagged in git
+if (!process.argv[2]) await import('./snapshot.mjs');
