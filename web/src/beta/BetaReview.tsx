@@ -1,0 +1,187 @@
+/* BETA REVIEW: the item (glass, leaning in from the left: what was saved, or a retry with Study's option cards) and its
+   mirror on the right: the mastery bar, the due flashcards, the Due / Fading / Open / Cleared filter and the list.
+   Same state (review/journal.ts useReview) and the same words as Stable's Review (review/Review.tsx).
+   One change from Stable, from the review: the mastery bar is always on the page, also when it is empty or all zero. */
+import { pad } from '../shell/AppShell';
+import { dueCardCount } from '../state/record';
+import { Rich } from '../study/StudyStage';
+import { FILTERS, type Counts, type Review, type Row } from '../review/journal';
+
+const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
+const TONE: Record<Row['progress'], string> = { open: 'bad', due: 'due', done: 'ok' };
+const SAYS: Record<Row['progress'], string> = { open: 'Open mistake.', due: 'Due now.', done: 'Cleared.' };
+const EMPTY: Record<Review['filter'], string> = {
+  due: 'No mistake retries due. A missed question comes back the day after the miss.',
+  fading: 'Nothing is fading. A question fades 30 days after your last right answer.',
+  open: 'No open mistakes. A wrong answer in Study lands here.',
+  cleared: 'Nothing cleared yet. A mistake clears after right answers on two different days.',
+};
+const PARTS: { id: keyof Omit<Counts, 'total'>; label: string }[] = [
+  { id: 'retained', label: 'Retained' }, { id: 'fading', label: 'Fading' },
+  { id: 'learning', label: 'Learning' }, { id: 'new', label: 'New' },
+];
+
+function MasteryBar({ c }: { c: Counts }) {
+  return (
+    <div className="b-mastery">
+      <span className="b-kicker">Every open track, Levels 1 and 2 · {c.total} cards and questions</span>
+      {/* always drawn: an empty or all-zero bar is still the track the parts will fill */}
+      <div className="b-bar" role="img" aria-label={PARTS.map(p => `${c[p.id]} ${p.label.toLowerCase()}`).join(', ')}>
+        {PARTS.map(p => c[p.id] > 0 && <i key={p.id} data-k={p.id} style={{ flexGrow: c[p.id] }} />)}
+      </div>
+      <div className="b-legend">
+        {PARTS.map(p => <span key={p.id} data-k={p.id}>{p.label} <b>{c[p.id]}</b></span>)}
+      </div>
+    </div>
+  );
+}
+
+function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDueCards: () => void }) {
+  const cardsDue = dueCardCount();
+  return (
+    <aside className="b-glass b-col b-rvlist" data-z="near" data-lean="right" aria-label="Mistake journal">
+      <MasteryBar c={r.total} />
+      {cardsDue > 0 && (
+        <div className="b-note" data-cards-due={cardsDue}>
+          <span><b>{cardsDue}</b> flashcard{cardsDue === 1 ? '' : 's'} due, from every track. Mistake retries and fading questions are listed below.</span>
+          <button type="button" className="b-btn" data-size="s" data-kind="quiet" onClick={onDueCards}>Review due cards →</button>
+        </div>
+      )}
+      <div className="b-seg" role="group" aria-label="Show">
+        {FILTERS.map(f => (
+          <button key={f.id} className="b-btn" data-size="s" aria-pressed={r.filter === f.id} onClick={() => r.setFilter(f.id)}>
+            {f.label} <b>{r.counts[f.id]}</b>
+          </button>
+        ))}
+      </div>
+      {r.rows.length ? (
+        <div className="b-rowlist" role="list" aria-label={`${FILTERS.find(f => f.id === r.filter)?.label} items`}>
+          {r.rows.map(row => {
+            const on = row.key === r.row?.key;
+            return (
+              <div key={row.key} role="listitem">
+                <button className="b-rvrow" data-row={row.key} data-progress={row.progress} aria-current={on ? 'true' : undefined} onClick={() => r.select(row.key)}>
+                  <span className="b-rowtitle"><i aria-hidden="true" data-tone={TONE[row.progress]}>{MARK[row.progress]}</i> {row.title}</span>
+                  <span className="b-chip" data-tone={row.badge.tone === 'warn' ? 'due' : row.badge.tone}>{row.badge.text}</span>
+                  <small>{row.sub}</small>
+                  <span className="b-sr">{SAYS[row.progress]}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="b-col" data-gap="s">
+          <p className="b-small">{EMPTY[r.filter]}</p>
+          <button className="b-btn" data-size="s" data-kind="quiet" onClick={onStudy}>Go to Study →</button>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function NextReview({ r }: { r: Review }) {
+  const cards = dueCardCount();
+  return (
+    <>
+      <span className="b-kicker" data-tone="copper">Next review</span>
+      <p className="b-h1">{r.waiting ? 'From tomorrow' : 'Nothing scheduled'}</p>
+      <p className="b-p">{r.waiting
+        ? `${r.waiting} missed question${r.waiting === 1 ? ' comes' : 's come'} back for a retry. Clear each one with right answers on two different days.`
+        : 'A question you miss in Study comes back here the next day. Nothing is lost by studying first.'}</p>
+      {cards > 0 && <p className="b-small">{cards} flashcard{cards === 1 ? ' is' : 's are'} due now, from every track.</p>}
+    </>
+  );
+}
+
+function Detail({ row }: { row: Row }) {
+  const e = row.entry, q = row.question;
+  const right = q?.options.find(o => o.right);
+  return (
+    <>
+      <span className="b-kicker" data-tone="copper">{row.kind === 'fading' ? 'Fading question' : e?.kind === 'quiz' ? 'Mistake' : 'Note'}</span>
+      {q ? <Rich html={q.prompt} className="b-q" /> : <p className="b-q">{row.title}</p>}
+      {e?.your && <div className="b-note" data-tone="bad"><span className="b-kicker">✕ Your answer</span><span>{e.your}</span></div>}
+      {right && <div className="b-note" data-tone="ok"><span className="b-kicker">✓ Right answer</span><Rich html={right.html} /></div>}
+      {!q && e?.model && <div className="b-note" data-tone="ok"><span className="b-kicker">Model answer</span><code>{e.model}</code></div>}
+      {q && <div className="b-note"><span className="b-kicker">Why</span><Rich html={q.explain} /></div>}
+      <p className="b-small">
+        {row.kind === 'fading' ? 'Answer it again to keep it counted as retained. It counts as one review, right or wrong.'
+          : e?.done ? `Cleared on ${e.doneAt ?? 'an earlier day'}: right on two different days.`
+            : e?.kind === 'quiz' ? `Clears after right answers on two different days (${e.hits.length} so far). ${row.canRetry ? 'A retry is due now.' : 'The next retry is due from tomorrow.'}`
+              : 'Clears when the skill’s practice score reaches 70%.'}
+      </p>
+    </>
+  );
+}
+
+function RetryCard({ r }: { r: Review }) {
+  const { retry, row } = r;
+  if (!retry || !row?.question) return null;
+  return (
+    <>
+      <span className="b-kicker" data-tone="copper">{row.kind === 'fading' ? 'Fading · answer again' : 'Retry'}</span>
+      <Rich html={row.question.prompt} className="b-q" />
+      <div className="b-opts" role="radiogroup" aria-label="Answer options">
+        {retry.options.map((o, n) => {
+          const st = !retry.answered ? (n === retry.picked ? 'picked' : 'idle') : o.right ? 'right' : n === retry.picked ? 'wrong' : 'rest';
+          return (
+            <button key={n} className="b-opt" role="radio" aria-checked={retry.picked === n} aria-pressed={st === 'picked'} data-state={st}
+              disabled={retry.answered} onClick={() => r.pick(n)}>
+              <i aria-hidden="true">{n + 1}</i>
+              <span className="b-opt-text"><Rich html={o.html} /><span className="b-mark" aria-hidden="true">{st === 'picked' ? '●' : st === 'right' ? '✓' : st === 'wrong' ? '✕' : ''}</span></span>
+              {st === 'right' && <span className="b-sr">Right answer.</span>}
+              {st === 'wrong' && <span className="b-sr">Your pick. Wrong.</span>}
+            </button>
+          );
+        })}
+      </div>
+      {retry.answered && (
+        <p className="b-verdict" data-tone={r.right ? 'ok' : 'bad'} aria-live="polite">
+          <span aria-hidden="true">{r.right ? '✓' : '✕'}</span>
+          {r.right ? (row.kind === 'fading' ? 'Right. It counts as retained again.' : 'Right. Recorded: one more day toward clearing it.') : 'Not this time. Recorded: it comes back tomorrow.'}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Review; onStudy: () => void; onDueCards: () => void }) {
+  const { row } = r;
+  return (
+    <div className="b-review" data-view={r.view}>
+      <section className="b-glass b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite">
+        {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
+          : r.rows.length ? <p className="b-small">Choose an item in the list to see it or retry it.</p>
+            : r.clear ? <NextReview r={r} /> : <p className="b-small">{EMPTY[r.filter]}</p>}
+      </section>
+      <List r={r} onStudy={onStudy} onDueCards={onDueCards} />
+    </div>
+  );
+}
+
+export function BetaReviewDock({ review: r, onStudy, onGoStudy }: { review: Review; onStudy: (trackId: string) => void; onGoStudy: () => void }) {
+  const { row, retry } = r;
+  const at = row ? r.rows.findIndex(x => x.key === row.key) : -1;
+  let primary = <button className="b-btn" data-kind="main" disabled={!row?.canRetry} onClick={r.start}
+    title={row && !row.canRetry ? 'Not due for a retry yet' : undefined}>Retry <kbd>Enter</kbd></button>;
+  if (retry && !retry.answered) primary = <button className="b-btn" data-kind="main" disabled={retry.picked === null} onClick={r.answer}>Answer <kbd>Enter</kbd></button>;
+  else if (retry) primary = r.hasNext
+    ? <button className="b-btn" data-kind="main" onClick={r.next}>Next retry → <kbd>Enter</kbd></button>
+    : <button className="b-btn" data-kind="main" onClick={r.cancel}>Done <kbd>Enter</kbd></button>;
+  else if (r.clear && !row?.canRetry) primary = <button className="b-btn" data-kind="main" onClick={onGoStudy}>Go to Study → <kbd>Enter</kbd></button>;
+  const track = row?.track;
+  return (
+    <>
+      <span className="b-count" role="img" aria-label={`${r.rows.length} items in this list`}><b>{pad(at + 1)}</b>/{pad(r.rows.length)}</span>
+      <div className="b-progress b-grow" aria-hidden="true">
+        {r.rows.length ? r.rows.slice(0, 60).map(x => <i key={x.key} data-now={x.key === row?.key || undefined} data-r={x.progress === 'done' ? 'right' : x.progress === 'due' ? 'assisted' : undefined} />) : <i />}
+      </div>
+      <button className="b-btn" data-kind="quiet" disabled={!track} onClick={() => track && onStudy(track.id)} title={track ? `A Study session on ${track.name}` : undefined}>
+        ▸ Drill{track ? ` ${track.name}` : ''}
+      </button>
+      <button className="b-btn" disabled={!retry} onClick={r.cancel}>‹ Back</button>
+      {primary}
+    </>
+  );
+}
