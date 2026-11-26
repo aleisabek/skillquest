@@ -28,6 +28,9 @@
   --ease: cubic-bezier(.2, .7, .2, 1);
   --k: 1;          /* depth scale: 1 on desktop, .6 on phone */
   --mx: 0; --my: 0;
+  /* THE ROOM a tall card may use: the window minus the top bar, the dock, the gaps, the frame and the safe margin the
+     page keeps around its cards so a tilted card and its glass edge are never cut by the page edge (see .b-page) */
+  --room: calc(100dvh - 240px);
   /* the names Scene.tsx's pictures and motion.ts read (glow, durations), mapped to this look */
   --sq-text: var(--ink); --sq-text-muted: var(--mute); --sq-surface: var(--panel); --sq-surface-2: var(--panel2);
   --sq-border: var(--line); --sq-border-strong: #56637a; --sq-accent: var(--signal); --sq-accent-soft: rgba(142, 207, 230, .14);
@@ -86,14 +89,14 @@ code, kbd, pre { font-family: var(--mono); }
 .b-rail-foot { margin-top: auto; display: grid; gap: 6px; justify-items: center; }
 
 .b-stage { grid-column: 2; grid-row: 2; position: relative; min-height: 0; overflow: hidden; display: grid; }
-.b-frame { position: relative; width: 100%; max-width: 1180px; margin: 0 auto; min-height: 0; padding: 18px 22px; display: grid; perspective: 1300px; }
+.b-frame { position: relative; width: 100%; max-width: 1180px; margin: 0 auto; min-height: 0; padding: 12px 14px; display: grid; perspective: 1300px; }
 /* the frame is an open window: four copper corner brackets, no box */
 .b-frame::before, .b-frame::after, .b-frame > .b-br::before, .b-frame > .b-br::after { content: ""; position: absolute; width: 22px; height: 22px; border-color: var(--copperDim); border-style: solid; pointer-events: none; }
 .b-frame::before { top: 0; left: 0; border-width: 1.5px 0 0 1.5px; }
 .b-frame::after { top: 0; right: 0; border-width: 1.5px 1.5px 0 0; }
 .b-frame > .b-br::before { bottom: 0; left: 0; border-width: 0 0 1.5px 1.5px; }
 .b-frame > .b-br::after { bottom: 0; right: 0; border-width: 0 1.5px 1.5px 0; }
-.b-page { min-height: 0; overflow: auto; overflow-x: hidden; display: grid; align-content: start; gap: 16px; padding: 6px 12px 12px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.b-page { min-height: 0; overflow: auto; overflow-x: hidden; display: grid; align-content: start; gap: 16px; padding: 26px 30px 30px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 
 .b-dock { grid-column: 2; grid-row: 3; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: rgba(15, 20, 30, .86); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
 .b-dock .b-grow { flex: 1; }
@@ -105,7 +108,7 @@ code, kbd, pre { font-family: var(--mono); }
 .b-glass {
   --z: 20px; --lean: 0; --rx: 0;
   --ty: calc(clamp(-10, var(--lean) - var(--mx) * 5, 10) * var(--k));
-  --tx: calc(clamp(-5, var(--rx) + var(--my) * 4, 5) * var(--k));
+  --tx: calc(clamp(-4, var(--rx) + var(--my) * 4, 4) * var(--k));
   /* THE GLASS EDGE: the slab's side, seen only on the side that tilts toward you, as wide as the tilt is steep
      (about half a pixel per degree; 0 when the card lies flat). Two bands: a lit rim, then the darker body of the pane. */
   --ex: calc(var(--ty) * -.55px); --ey: calc(var(--tx) * .55px);
@@ -175,6 +178,7 @@ code, kbd, pre { font-family: var(--mono); }
 
 /* ---------- Study ---------- */
 .b-study { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.b-study > .b-glass { max-height: var(--room); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .b-q { font-size: 18px; line-height: 1.55; }
 .b-opts { display: grid; gap: 8px; }
 .b-opt { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; width: 100%; text-align: left; padding: 11px 13px; cursor: pointer;
@@ -362,11 +366,11 @@ code, kbd, pre { font-family: var(--mono); }
 .b-guide { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 20px; min-height: 0; align-items: start; }
 .b-guide[data-card] { grid-template-columns: 230px minmax(0, 1.25fr) minmax(0, .8fr); }
 .b-guide-tabs { display: none; }
-.b-lessons { display: grid; gap: 10px; align-content: start; max-height: calc(100dvh - 196px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.b-lessons { display: grid; gap: 10px; align-content: start; max-height: var(--room); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .b-group { display: grid; gap: 2px; }
 .b-group .b-kicker { padding: 6px 2px 4px; }
 .b-lesson b { font-weight: 600; }
-.b-reader { max-height: calc(100dvh - 196px); grid-template-rows: auto auto auto auto minmax(0, 1fr); }
+.b-reader { max-height: var(--room); grid-template-rows: auto auto auto auto minmax(0, 1fr); }
 .b-read { min-height: 0; overflow: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .b-read:focus-visible { outline-offset: 4px; }
 .b-read > * + * { margin-top: 12px; }
@@ -408,7 +412,7 @@ code, kbd, pre { font-family: var(--mono); }
 .sq-verify { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 5px; font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--due); border: 1px solid rgba(232, 198, 106, .45); }
 .sq-verify[data-state="verifying"] { color: var(--learn); border-color: rgba(169, 200, 226, .45); }
 .sq-verify[data-state="verified"] { color: var(--ok); border-color: rgba(116, 211, 162, .45); }
-.sq-term { margin: 0; padding: 6px 14px 12px; max-height: 46vh; overflow: auto; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink2); scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.sq-term { margin: 0; padding: 6px 14px 12px; max-height: calc(var(--room) - 130px); overflow: auto; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink2); scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .sq-term .p { color: var(--copper); } .sq-term .c { color: var(--ink); } .sq-term .m { color: var(--mute); }
 .sq-term .k { color: var(--ok); } .sq-term .e { color: var(--bad); }
 .sq-m-lines > * { display: block; animation: b-line var(--sq-dur-3) var(--ease) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
@@ -420,7 +424,7 @@ code, kbd, pre { font-family: var(--mono); }
 .b-hands { display: grid; grid-template-columns: 230px minmax(0, 1fr) minmax(0, 1.05fr); gap: 20px; align-items: start; }
 .b-hands-tabs { display: none; }
 .b-labs .b-lesson[data-state="started"] .b-half { color: var(--due); font-style: normal; }
-.b-task { max-height: calc(100dvh - 196px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.b-task { max-height: var(--room); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .b-labsteps { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 13.5px; color: var(--ink2); }
 .b-labsteps b { color: var(--ink); }
 .b-hintlist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
@@ -441,7 +445,7 @@ code, kbd, pre { font-family: var(--mono); }
 
 /* ---------- Review: the item glass and its mirror (mastery bar, filter, list) ---------- */
 .b-review { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 22px; align-items: start; }
-.b-rvitem, .b-rvlist { max-height: calc(100dvh - 196px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.b-rvitem, .b-rvlist { max-height: var(--room); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .b-mastery { display: grid; gap: 8px; }
 /* always drawn, even empty: the track shows as a hollow bar (review item 5) */
 .b-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(10, 14, 22, .6); border: 1px solid var(--line2); min-width: 0; }
@@ -500,6 +504,8 @@ html[data-motion="calm"] .sq-scene .sc-pkring, html[data-motion="calm"] .sq-m-li
   .b-stats .b-stat[data-wide] { display: none; }
   .b-stage { grid-column: 1; }
   .b-frame { padding: 10px 8px; }
+  .b-page { padding: 14px 14px 18px; }
+  .b-study > .b-glass { max-height: none; }
   .b-dock { grid-column: 1; flex-wrap: wrap; padding: 8px; gap: 6px; overflow: visible; }
   .b-dock .b-grow { display: none; }
   .b-dock .b-btn { flex: 1 1 auto; }
