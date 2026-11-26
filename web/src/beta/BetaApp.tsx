@@ -62,13 +62,17 @@ const PREFS = 'skillquest-web:prefs';
 function readPrefs(): Record<string, unknown> {
   try { const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}'); return p && typeof p === 'object' ? p : {}; } catch { return {}; }
 }
-const osCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Two sources, kept apart: the OS setting (followed live, so switching it while the app is open takes effect at
+   once) and the choice saved in the app. Either one makes the app calm. */
+const osCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;   // for the Look panel's "Full" (off while the OS asks for calm)
 function useCalm() {
-  const [calm, setCalmRaw] = useState(() => osCalm() || readPrefs().motion === 'calm');
+  const os = useMedia('(prefers-reduced-motion: reduce)');
+  const [saved, setSaved] = useState(() => readPrefs().motion === 'calm');
+  const calm = os || saved;
   useEffect(() => { document.documentElement.dataset.motion = calm ? 'calm' : 'full'; }, [calm]);
   const setCalm = (on: boolean) => {
     try { localStorage.setItem(PREFS, JSON.stringify({ ...readPrefs(), motion: on ? 'calm' : 'full' })); } catch { /* saved for this visit only */ }
-    setCalmRaw(on || osCalm());
+    setSaved(on);
   };
   return [calm, setCalm] as const;
 }

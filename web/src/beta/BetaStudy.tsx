@@ -129,29 +129,53 @@ function Summary({ session }: { session: Session }) {
 
 /* THE EVIDENCE CARD: the verdict, the right answer in words, why the pick was wrong, the explanation, then the saved
    facts. The facts are read from the saved progress, so they change the moment an answer is recorded. */
+/* where the light lands on submit (beta.css, "the reason catches a short sweep"): a marked deciding phrase, else the
+   whole explanation if it is short, else the note's edge */
+const SHORT_EXPLAIN = 140;   // characters of plain text
+function lightFor(html: string): 'phrase' | 'whole' | 'margin' {
+  if (/<(b|strong)\b/i.test(html)) return 'phrase';
+  return html.replace(/<[^>]*>/g, '').trim().length <= SHORT_EXPLAIN ? 'whole' : 'margin';
+}
+const visible = (el: HTMLElement) => el.getClientRects().length > 0;   // false under display: none (the phone hides the pins)
 function Evidence({ session, open, onOpen, onClose }: { session: Session; open: boolean; onOpen: () => void; onClose: () => void }) {
   const { state: s, item } = session;
   useProgress();
   const f = item ? facts(item) : null;
   const outcome = session.outcome(s.i);
   const picked = item?.kind === 'quiz' && s.picked !== null ? item.options[s.picked] : undefined;
+  /* FOCUS: the sliver hides once the door opens, so opening from it hands focus to the pins (on a phone, where there are
+     no pins, to the evidence itself). Closing from inside on a phone hands it back to the Evidence bar. Answer and Flip
+     open the door without touching focus, so it stays in the dock. */
+  const root = useRef<HTMLDivElement>(null);
+  const openFromTab = () => {
+    onOpen();
+    requestAnimationFrame(() => {
+      const r = root.current, pins = r?.querySelector<HTMLElement>('.b-hinges');
+      (pins && visible(pins) ? pins : r?.querySelector<HTMLElement>('.b-evbody'))?.focus({ preventScroll: true });
+    });
+  };
+  const close = () => {
+    const r = root.current, inside = !!r?.contains(document.activeElement), pins = r?.querySelector<HTMLElement>('.b-hinges');
+    onClose();
+    if (inside && !(pins && visible(pins))) requestAnimationFrame(() => r?.querySelector<HTMLElement>('.b-evtab')?.focus({ preventScroll: true }));
+  };
   return (
     /* THE DOOR: the frame (b-evhinge) stays still and holds the pins; the card inside turns on the hinge line, from
        edge-on (closed: the slim sliver beside the question) to facing you. Only transforms move, so it runs smooth. */
-    <div className="b-evhinge" data-open={open || undefined}>
+    <div ref={root} className="b-evhinge" data-open={open || undefined}>
       {/* the hinge: two brass-capped pins across the gap that hold Evidence to the question; press them (or E) to swing it */}
-      <button className="b-hinges" aria-expanded={open} aria-controls="b-evbody" onClick={open ? onClose : onOpen}
+      <button className="b-hinges" aria-expanded={open} aria-controls="b-evbody" onClick={open ? close : onOpen}
         title={open ? 'Fold the evidence away (E)' : 'Open the evidence (E)'}>
         <i /><i /><span className="b-sr">{open ? 'Fold the evidence away' : 'Open the evidence'}</span>
       </button>
       {/* closed: the word on the sliver; it does not turn with the door, so it stays readable */}
-      <button className="b-evtab" aria-expanded={open} aria-controls="b-evbody" onClick={onOpen} tabIndex={open ? -1 : 0} aria-hidden={open || undefined}
+      <button className="b-evtab" aria-expanded={open} aria-controls="b-evbody" onClick={openFromTab} tabIndex={open ? -1 : 0} aria-hidden={open || undefined}
         title="Open the evidence (E)">
         <span>Evidence</span>
       </button>
     <div className="b-evdoor">
     <aside className="b-glass b-col b-evidence" data-z="near" data-lean="right" data-open={open || undefined} aria-label="Evidence" aria-live="polite" inert={!open}>
-      <div className="b-evbody b-col" id="b-evbody">
+      <div className="b-evbody b-col" id="b-evbody" tabIndex={-1}>
       <i className="b-glint" aria-hidden="true" />
       <span className="b-kicker">Evidence · Why</span>
       {!item && <p className="b-p">The session is finished.</p>}
@@ -164,7 +188,7 @@ function Evidence({ session, open, onOpen, onClose }: { session: Session; open: 
           {picked && !picked.right && picked.why && (
             <div className="b-note" data-tone="bad"><span className="b-kicker">Why your pick was wrong</span><Rich html={picked.why} /></div>
           )}
-          <div className="b-note b-decide"><span className="b-kicker">Explanation</span><Rich html={item.explain} className="b-decide-text" /></div>
+          <div className="b-note b-decide" data-light={lightFor(item.explain)}><span className="b-kicker">Explanation</span><Rich html={item.explain} className="b-decide-text" /></div>
         </>
       )}
       {item?.kind === 'card' && s.revealed && (
@@ -218,7 +242,6 @@ function StudyCard({ session }: { session: Session }) {
   );
 }
 
-const SLIVER = 48;      // px of the closed door you see beside the question (matches the -78° turn in beta.css)
 export function BetaStudyStage({ session }: { session: Session }) {
   const { item, state: s, done } = session;
   // peek: you opened the tab yourself before answering. A new item folds it away again.
@@ -235,11 +258,14 @@ export function BetaStudyStage({ session }: { session: Session }) {
     const place = () => {
       // closed, the question and the door slide right together by half the door's width less the sliver, so the pair
       // (question, gap, sliver) sits in the middle of the stage; opening slides them back as the door turns
-      if (door) el.style.setProperty('--shift', `${Math.max(0, (door.offsetWidth - SLIVER) / 2)}px`);
+      // (the sliver's width is one token, --sliver in beta.css, read here so the two can never drift apart)
+      const sliver = parseFloat(getComputedStyle(el).getPropertyValue('--sliver')) || 48;
+      if (door) el.style.setProperty('--shift', `${Math.max(0, (door.offsetWidth - sliver) / 2)}px`);
       const top = Math.max(0, card.offsetTop + card.offsetHeight - 70);
       const foot = page ? page.getBoundingClientRect().bottom - el.getBoundingClientRect().top - 2 : top + 150;
       el.style.setProperty('--floor-top', `${top}px`);
-      el.style.setProperty('--floor-h', `${Math.max(90, foot - top)}px`);
+      // never taller than the room left under the card, so a long card can't push the floor past the page's foot
+      el.style.setProperty('--floor-h', `${Math.max(0, foot - top)}px`);
     };
     place(); const ro = new ResizeObserver(place); ro.observe(card); ro.observe(el); if (page) ro.observe(page); if (door) ro.observe(door); return () => ro.disconnect();
   }, [s.i, done]);
