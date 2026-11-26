@@ -108,3 +108,12 @@ This item was already approved in 139-prototype-review, and it is now built.
   - It uses Stable's line icons over small mono labels, in Stable's order.
   - One marker glides to the current page. It uses Stable's `useGlide`.
 - **The header:** Stable's telemetry strip. The numbers come first as small mono labels with their values. The track picker, the Beta tag and ⚙ sit at the end.
+
+**Each colour brings a matching room**
+- Alei found the blue instruments clashed with some of the button colours. Choosing a colour now changes the whole room to fit it, not just the button.
+- The room, panels, lines, glass rim, the scan glow and the instrument colour (headings, progress, the current page) all follow the choice:
+  - **Emerald:** a deep green-black room with sea-glass teal instruments (#5fb8c0).
+  - **Cobalt:** the navy night-watch room with cobalt-blue instruments (#6a9fe0).
+  - **Crimson:** a wine-black room with dusty-rose silver instruments (#c7a3ad). These are kept clear of the red that marks a missed answer.
+  - **Gunmetal:** a graphite room with steel instruments (#9fb3c8).
+- These stay the same in every room: the role colours (Learn, Practice, Apply, Review), right / missed / due, and gold for XP and the streak. They carry meaning, so they never change with the theme.
