@@ -166,6 +166,7 @@ function LoopTile({ t, a }: { t: Today; a: BetaTodayActions }) {
                 <span className="b-stepicon"><Icon d={stepIcon(s.id)} /></span>
                 <span className="b-grow" title={s.detail}><b>{s.name}</b><small>{s.detail}</small></span>
                 {s.state !== 'todo' && <span className="b-stepmark" aria-hidden="true">✓</span>}
+                {!t.full && s.id === t.nextStep && <span className="b-stepnext" aria-hidden="true">Next →</span>}
                 <span className="b-sr">{STEP_SAYS[s.state]}</span>
               </button>
             </li>
@@ -280,7 +281,10 @@ function ExamTile({ t }: { t: Today }) {
       <span className="b-kicker">7. Security+ SY0-801 · countdown</span>
       <div className="b-countrow">
         <span className="b-bigicon"><Icon d={ICON.cal} /></span>
-        <span className="b-countnum">{countdown(t.examDays)}{t.examDate && <small>{t.examDate}</small>}</span>
+        {/* unset, the countdown is a quiet prompt rather than big "no date" type: the loop row carries the emphasis */}
+        {t.examDate
+          ? <span className="b-countnum">{countdown(t.examDays)}<small>{t.examDate}</small></span>
+          : <span className="b-countnum" data-unset><small>No exam date yet</small>Set one to count down</span>}
         <span className="b-grow" />
         <label className="b-sr" htmlFor={id}>Exam date</label>
         <input id={id} className="b-input" type="date" value={t.examDate} min={t.today} onChange={e => setExamDate(e.target.value)} title="Set target date" />
@@ -491,7 +495,9 @@ export function BetaTodayDock({ today: t, actions, more }: { today: Today; actio
         <button className="b-btn" data-kind="quiet" onClick={() => actions.onStudy(t.weak[0]?.track.id ?? 'sec')} title="A study session on your weakest track">Study</button>
         <button className="b-btn" onClick={actions.onReview}>Review</button>
       </>}
-      <button className="b-btn" data-kind="main" disabled={!t.ready} onClick={() => goNext(t, actions)} title={t.next.label}>
+      {/* while the lit Start lesson button shows in the card, this one is a smoked duplicate (brass outline, fills on
+          keyboard focus) so the screen has one lit action; with More open the card is covered and it stays filled */}
+      <button className="b-btn" data-kind="main" data-tone={more ? undefined : 'smoked'} disabled={!t.ready} onClick={() => goNext(t, actions)} title={t.next.label}>
         <span data-task={taskKey(t)}>{dockLabel(t)}</span> <kbd>Enter</kbd>
       </button>
     </>
