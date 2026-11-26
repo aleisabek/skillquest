@@ -2,6 +2,7 @@
    The same session, the same recording and the same words as Stable's study screen (study/StudyStage.tsx,
    study/Evidence.tsx, study/Dock.tsx); only the layout and the glass are Beta's own. The evidence is always on the
    page here, so there is no drawer to open: on a phone it sits under the question. */
+import { useEffect, useState } from 'react';
 import type { DomainTag, StudyItem } from '../data/model';
 import { plain } from '../data/model';
 import { cardFacts, quizFacts } from '../engine/engine';
@@ -49,10 +50,10 @@ function Head({ session }: { session: Session }) {
   );
 }
 
-function Body({ item, session }: { item: StudyItem; session: Session }) {
+function Body({ item, session, shown }: { item: StudyItem; session: Session; shown: boolean }) {
   const { state: s, dispatch } = session;
   if (item.kind === 'card') {
-    if (s.revealed) return (
+    if (shown) return (
       <div className="b-col">
         <div className="b-anchor"><span className="b-kicker">Prompt</span><Rich html={item.front} title={plain(item.front)} /></div>
         <div className="b-face">
@@ -165,14 +166,40 @@ function Evidence({ session }: { session: Session }) {
   );
 }
 
-export function BetaStudyStage({ session }: { session: Session }) {
+/* THE FLIP: a recall card turns over. The front stays up while the card turns edge-on (a quarter turn), the back
+   is put on at the edge, and the card finishes the turn showing it. Calm, and every choice question, just swap. */
+const FLIP_OUT = 220, FLIP_IN = 380;
+function useFlip(revealed: boolean, flips: boolean) {
+  const [shown, setShown] = useState(revealed);
+  const [phase, setPhase] = useState<'out' | 'in' | null>(null);
+  useEffect(() => {
+    if (revealed === shown) return;
+    if (!flips || document.documentElement.dataset.motion === 'calm') { setShown(revealed); return; }
+    setPhase('out');
+    const a = setTimeout(() => { setShown(revealed); setPhase('in'); }, FLIP_OUT);
+    const b = setTimeout(() => setPhase(null), FLIP_OUT + FLIP_IN);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [revealed]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return [shown, phase] as const;
+}
+
+/* one card per item (the key), so a new card always starts face up without turning */
+function StudyCard({ session }: { session: Session }) {
   const { item, done, state: s } = session;
+  const [shown, phase] = useFlip(s.revealed, item?.kind === 'card' && !done);
+  return (
+    <section className="b-glass b-col b-studycard" data-z="near" data-lean="left" data-flip={phase ?? undefined} aria-label="Study card">
+      <Head session={session} />
+      {done || !item ? <Summary session={session} /> : <Body item={item} session={session} shown={item.kind === 'card' ? shown : s.revealed} />}
+    </section>
+  );
+}
+
+export function BetaStudyStage({ session }: { session: Session }) {
+  const { item, state: s } = session;
   return (
     <div className="b-study">
-      <section className="b-glass b-col" data-z="near" data-lean="left" aria-label="Study card" key={`${item?.id ?? 'done'}:${s.i}`}>
-        <Head session={session} />
-        {done || !item ? <Summary session={session} /> : <Body item={item} session={session} />}
-      </section>
+      <StudyCard key={`${item?.id ?? 'done'}:${s.i}`} session={session} />
       <Evidence session={session} />
     </div>
   );

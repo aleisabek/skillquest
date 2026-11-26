@@ -31,8 +31,9 @@
   --signalDim: color-mix(in srgb, var(--signal) 35%, transparent); --signalSoft: color-mix(in srgb, var(--signal) 10%, transparent);
   --learn: #a9c8e2; --practice: #7fd0d6; --apply: #e8c66a; --review: #74d3a2; --miss: #ef8577;
   --ok: var(--review); --bad: var(--miss); --due: var(--apply);
-  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
-  --body: "Inter", system-ui, sans-serif;
+  /* THE TYPE (approved previews, 2026-11-26): JetBrains Mono everywhere, as on a console */
+  --display: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --body: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --ease: cubic-bezier(.2, .7, .2, 1);
   --k: 1;          /* depth scale: 1 on desktop, .6 on phone */
@@ -51,7 +52,7 @@ html[data-motion="calm"] { --sq-dur-2: 0ms; --sq-dur-3: 0ms; --sq-dur-4: 0ms; --
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.55 var(--body); -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; color: inherit; }
 code, kbd, pre { font-family: var(--mono); }
 /* midnight: a navy room, amethyst loud */
@@ -91,11 +92,11 @@ html[data-accent="graphite"] {
 @keyframes b-breathe { from { opacity: .55; scale: .94; } to { opacity: 1; scale: 1.05; } }
 
 /* ---------- the shell ---------- */
-.b-app { position: relative; z-index: 1; display: grid; grid-template-columns: 72px 1fr; grid-template-rows: 48px 1fr 64px; gap: 8px; padding: 8px; height: 100vh; height: 100dvh; }
+.b-app { --railw: 72px; position: relative; z-index: 1; display: grid; grid-template-columns: var(--railw) minmax(0, 1fr); transition: grid-template-columns .6s var(--ease); grid-template-rows: 48px 1fr 64px; gap: 8px; padding: 8px; height: 100vh; height: 100dvh; }
 /* THE HEADER: Stable's telemetry strip. The numbers come first as small mono labels with their values; the track
    picker, the Beta tag and settings sit at the far end. Solid, flat and quiet. */
 .b-top { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 14px; padding: 0 8px 0 16px; min-width: 0; white-space: nowrap; overflow: hidden;
-  background: linear-gradient(180deg, var(--bg2), var(--bg)); border: 1px solid var(--line); border-radius: 4px; }
+  background: none; border: 0; }
 .b-tag { font: 600 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--signal); border: 1px solid var(--actDim); border-radius: 3px; padding: 1px 5px; }
 .b-stats { display: flex; gap: 6px 18px; align-items: baseline; min-width: 0; overflow: hidden; }
 .b-stat { display: inline-flex; align-items: baseline; gap: 6px; flex: none; }
@@ -110,11 +111,11 @@ html[data-accent="graphite"] {
    corners on the stage side only, lit along that edge in the button colour. */
 .b-rail { grid-column: 1; grid-row: 1 / 4; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px; overflow: hidden;
   background:
-    radial-gradient(120% 40% at 100% 50%, color-mix(in srgb, var(--signal) 10%, transparent), transparent 70%),
+    radial-gradient(120% 40% at 100% 50%, color-mix(in srgb, var(--actInk) 7%, transparent), transparent 70%),
     linear-gradient(180deg, var(--panel), var(--bg));
-  border: 1px solid var(--line); border-right-color: color-mix(in srgb, var(--signal) 40%, var(--line));
-  border-radius: 4px 22px 22px 4px / 4px 14% 14% 4px;
-  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--signal) 28%, transparent), 8px 0 26px -16px color-mix(in srgb, var(--signal) 55%, transparent), 0 10px 30px rgba(0, 0, 0, .35); }
+  border: 1px solid var(--line); border-right-color: color-mix(in srgb, var(--actInk) 55%, var(--line));
+  border-radius: 4px 22px 22px 4px / 4px 14% 14% 4px; overflow-y: auto; scrollbar-width: none;
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--actInk) 26%, transparent), 10px 0 30px -18px color-mix(in srgb, var(--actInk) 65%, transparent), 0 10px 30px rgba(0, 0, 0, .35); }
 /* the monogram is polished metal type: lit from above in the button colour */
 .b-logo { font: 800 16px/1 var(--mono); letter-spacing: .02em; padding: 4px 0 14px; color: var(--signal);
   background: linear-gradient(180deg, color-mix(in srgb, var(--signal) 55%, #fff), var(--signal) 55%, color-mix(in srgb, var(--signal) 60%, var(--act)));
@@ -122,13 +123,13 @@ html[data-accent="graphite"] {
 .b-navlist { position: relative; display: flex; flex-direction: column; width: 100%; }
 /* one marker for the whole rail: a lit bar on the inner edge and a soft wash, gliding to the current page */
 .b-navpill { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; transform-origin: 0 0;
-  background: linear-gradient(90deg, var(--signalSoft), transparent); box-shadow: inset 2px 0 0 var(--signal); }
+  background: linear-gradient(90deg, color-mix(in srgb, var(--actInk) 15%, transparent), transparent); box-shadow: inset 2px 0 0 var(--actInk); }
 .b-nav { position: relative; display: grid; justify-items: center; gap: 5px; width: 100%; padding: 10px 0 9px; border: 0; background: none; cursor: pointer; color: var(--mute); transition: color .15s; }
 .b-nav svg { width: 19px; height: 19px; }
 .b-nav span { font: 600 9px/1.1 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .b-nav:hover { color: var(--ink); }
 .b-nav[aria-current="page"] { color: var(--ink); }
-.b-nav[aria-current="page"] svg { color: var(--signal); }
+.b-nav[aria-current="page"] svg { color: var(--actInk); }
 .b-rail-foot { margin-top: auto; display: grid; gap: 6px; justify-items: center; }
 
 .b-stage { grid-column: 2; grid-row: 2; position: relative; min-height: 0; overflow: hidden; display: grid; }
@@ -141,7 +142,7 @@ html[data-accent="graphite"] {
 .b-frame > .b-br::after { bottom: 0; right: 0; border-width: 0 1.5px 1.5px 0; }
 .b-page { min-height: 0; overflow: auto; overflow-x: hidden; display: grid; align-content: start; gap: 16px; padding: 26px 30px 30px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 
-.b-dock { grid-column: 2; grid-row: 3; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: color-mix(in srgb, var(--bg) 86%, transparent); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.b-dock { grid-column: 2; grid-row: 3; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 82%, transparent), color-mix(in srgb, var(--bg) 92%, transparent)); border: 1px solid var(--line2); border-radius: 8px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); overflow-x: auto; }
 .b-dock .b-grow { flex: 1; }
 .b-dock-note { font-size: 12.5px; color: var(--mute); }
 
@@ -186,7 +187,7 @@ html[data-accent="graphite"] {
 
 /* ---------- buttons ---------- */
 .b-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 14px; white-space: nowrap; cursor: pointer;
-  border-radius: 7px; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); font-weight: 550; font-size: 14px; transition: border-color .15s, background .15s; }
+  border-radius: 7px; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); font-weight: 550; font-size: 13px; transition: border-color .15s, background .15s; }
 .b-btn:hover:not(:disabled) { border-color: var(--lineHi); background: var(--hover); }
 .b-btn:disabled { opacity: .45; cursor: default; }
 /* the main button is polished metal: lit from above (Hi > act > Lo), a hairline highlight on the top edge, a soft
@@ -264,23 +265,8 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-select { min-height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line2); background: var(--panel2); }
 
 /* ---------- Today ---------- */
-.b-today { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; align-items: stretch; }
-.b-hero { display: grid; gap: 12px; align-content: start; }
 .b-summary { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13.5px; color: var(--ink2); }
 .b-summary b { color: var(--ink); }
-.b-orbit { display: grid; place-items: center; gap: 12px; }
-.b-ring { position: relative; width: 190px; height: 190px; }
-.b-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.b-ring .b-ring-c { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
-.b-ring .b-ring-c b { font: 600 34px var(--display); }
-.b-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.b-step { display: grid; gap: 4px; padding: 12px 14px; }
-.b-step[data-state="done"] .b-kicker { color: var(--ink2); }
-.b-step[data-state="clear"] .b-kicker { color: var(--ink2); }
-/* the four step cards are the quiet 30%: a mist tint and a mist top line, whatever their role. Only the current step is loud. */
-.b-step { background: color-mix(in srgb, var(--signal) 11%, var(--panel)); border-top: 2px solid color-mix(in srgb, var(--signal) 45%, transparent); }
-.b-step .b-kicker { color: var(--signal); }
-.b-rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .b-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .b-list li { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; font-size: 13.5px; }
 .b-strip { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -391,10 +377,6 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-tile summary { cursor: pointer; }
 .b-rowbtn { display: flex; gap: 8px; align-items: center; width: 100%; padding: 6px 8px; border-radius: 7px; border: 1px solid transparent; background: none; text-align: left; cursor: pointer; }
 .b-rowbtn:hover { border-color: var(--line2); background: rgba(255, 255, 255, .03); }
-.b-step { text-align: left; cursor: pointer; color: var(--ink); }
-.b-step[data-next] { outline: 1.5px solid var(--actInk); outline-offset: 2px; border-top-color: var(--actInk); }
-.b-step[data-next] .b-kicker { color: var(--actInk); }
-.b-ring-arc { transition: stroke-dasharray .8s var(--ease); }
 .b-strip i[data-s="miss"] { background: transparent; }
 .b-strip i[data-s="today"] { border-color: var(--signal); }
 .b-mark { margin-left: auto; padding-left: 8px; font-weight: 700; }
@@ -539,6 +521,309 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .sq-recovery .sq-btn { min-height: 38px; padding: 0 14px; border-radius: 7px; border: 1px solid var(--line2); background: var(--panel2); cursor: pointer; }
 .sq-recovery .sq-btn[data-kind="primary"] { background: linear-gradient(180deg, var(--actHi), var(--act) 50%, var(--actLo)); color: var(--onAct); border-color: var(--actHi); }
 
+/* =====================================================================================================================
+   THE APPROVED MERGE (preview-1-today-merged and preview-2-more-for-today, 2026-11-26): Stable's open sidebar with
+   today's lessons, a framed Today with two mirrored glass cards, and More for today as a glass sheet of numbered tiles.
+   ===================================================================================================================== */
+
+/* ---------- the sidebar: wide (names, lessons, Kit, Look) or narrow (icons) ---------- */
+.b-app[data-rail="wide"] { --railw: 250px; }
+.b-logo-full { display: none; }
+.b-app[data-rail="wide"] .b-logo { align-self: stretch; padding: 8px 20px 20px; font: 600 15px/1 var(--mono); letter-spacing: .34em; text-transform: uppercase; }
+.b-app[data-rail="wide"] .b-logo-full { display: inline; }
+.b-app[data-rail="wide"] .b-logo-short { display: none; }
+.b-app[data-rail="wide"] .b-rail { align-items: stretch; padding: 16px 0 12px; }
+.b-app[data-rail="wide"] .b-nav { grid-auto-flow: column; justify-content: start; align-items: center; gap: 14px; padding: 11px 20px; }
+.b-app[data-rail="wide"] .b-nav span { font: 500 12px/1 var(--mono); letter-spacing: .14em; }
+.b-app[data-rail="wide"] .b-nav svg { width: 18px; height: 18px; }
+
+/* TODAY'S LESSONS: numbered stations on one dotted line, the one you are on ringed in the loud colour */
+.b-railtrack { width: 100%; display: grid; gap: 10px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.b-raillabel { display: none; font: 500 11.5px var(--mono); color: var(--mute); padding: 0 20px; }
+.b-railtrack ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.b-railtrack ol::before { content: ""; position: absolute; left: 50%; top: 20px; bottom: 20px; border-left: 1px dotted color-mix(in srgb, var(--signal) 45%, transparent); }
+.b-station2 { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; padding: 4px 0; border: 0; border-radius: 6px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.b-station2 i { position: relative; z-index: 1; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font: 600 11px var(--mono); font-style: normal; color: var(--ink2);
+  border: 1px solid color-mix(in srgb, var(--signal) 45%, transparent); background: var(--bg); transition: border-color .15s, box-shadow .15s; }
+.b-station2 > span { display: none; min-width: 0; }
+.b-station2 b { display: block; font: 500 12.5px/1.3 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-station2 small { display: block; margin-top: 2px; font: 600 9.5px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+.b-station2:hover i { border-color: var(--signal); }
+.b-station2[data-state="read"] i { color: var(--bg); background: var(--signal); border-color: var(--signal); }
+.b-station2[data-state="skip"] i { color: var(--mute); border-style: dashed; }
+.b-station2[data-now] i { color: var(--actInk); border-color: var(--actInk); box-shadow: 0 0 0 3px color-mix(in srgb, var(--actInk) 12%, transparent), 0 0 16px -3px color-mix(in srgb, var(--actHi) 75%, transparent); }
+.b-station2[aria-current="true"] b { color: var(--actInk); }
+.b-app[data-rail="wide"] .b-raillabel { display: block; }
+.b-app[data-rail="wide"] .b-railtrack ol::before { left: 37px; }
+.b-app[data-rail="wide"] .b-station2 { justify-content: start; padding: 5px 20px; }
+.b-app[data-rail="wide"] .b-station2 > span { display: block; }
+.b-app[data-rail="wide"] .b-station2:hover { background: rgba(255, 255, 255, .025); }
+
+/* Kit and Look at the foot */
+.b-railfoot { margin-top: auto; width: 100%; display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
+.b-railbtn, .b-rail .sq-kitbtn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 38px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: var(--mute); font: 500 12px var(--mono); cursor: pointer; transition: color .15s; }
+.b-rail .sq-kitbtn { font-size: 18px; line-height: 1; }
+.b-rail .sq-kitbtn span { font: 500 12px var(--mono); }
+.b-railbtn svg { width: 18px; height: 18px; }
+.b-railbtn span, .b-rail .sq-kitbtn span { display: none; }
+.b-railbtn:hover, .b-rail .sq-kitbtn:hover { color: var(--ink); }
+.b-app[data-rail="wide"] :is(.b-railbtn, .b-rail .sq-kitbtn) { justify-content: start; padding: 0 20px; }
+.b-app[data-rail="wide"] :is(.b-railbtn, .b-rail .sq-kitbtn) span { display: inline; }
+/* with the sidebar open, settings live under Look; the top bar's gear is only for the narrow rail */
+.b-app[data-rail="wide"] .b-gear { display: none; }
+
+/* ---------- the Field Kit (Stable's FieldKit, drawn in Beta's materials) ---------- */
+.sq-popover { position: fixed; inset: 0; margin: auto; width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: 16px;
+  color: var(--ink); background: color-mix(in srgb, var(--panel) 97%, transparent); border: 1px solid var(--line2); border-radius: 12px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 12%, transparent), 0 30px 70px -20px #000; }
+.sq-popover::backdrop { background: color-mix(in srgb, var(--deep) 72%, transparent); }
+.sq-kit { container: sq-kit / inline-size; width: min(48rem, calc(100vw - 1.5rem)); height: min(40rem, calc(100dvh - 1.5rem)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; overflow: hidden; }
+.sq-kit:not(:popover-open) { display: none; }
+.sq-kit-head { display: grid; gap: 9px; }
+.sq-kit-searchrow { display: flex; align-items: center; gap: 8px; }
+.sq-kit-searchrow > input { flex: 1 1 auto; min-width: 0; min-height: 38px; padding: 0 11px; color: var(--ink); background: var(--bg2); border: 1px solid var(--line2); border-radius: 6px; }
+.sq-kit-searchrow > input:focus { outline: 0; border-color: var(--signal); box-shadow: 0 0 0 1px var(--signal); }
+.sq-btn.sq-popclose { flex: none; min-width: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 15px; }
+.sq-seg button { padding: 6px 11px; border: 0; border-radius: 4px; background: none; color: var(--mute); font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.sq-seg button:is([aria-pressed="true"], [role="tab"][aria-selected="true"]) { background: var(--signalSoft); color: var(--ink); box-shadow: inset 0 -2px 0 var(--signal); }
+.sq-kit-n { color: var(--signal); font-variant-numeric: tabular-nums; }
+.sq-kit-body { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; font-size: 13px; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.sq-kit-table { width: 100%; border-collapse: collapse; }
+.sq-kit-table th { position: sticky; top: 0; z-index: 1; text-align: left; padding: 6px 8px; background: var(--panel); font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); border-bottom: 1px solid var(--line2); }
+.sq-kit-table td { padding: 6px 8px; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.sq-kit-table td:first-child { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sq-kit-table td:first-child small { display: block; font-weight: 500; }
+.sq-kit-table td small { color: var(--mute); }
+.sq-kit-tls { margin-left: 6px; padding: 1px 6px; font: 600 10px var(--mono); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent); border-radius: 999px; }
+.sq-kit-group { display: grid; gap: 6px; margin-bottom: 14px; }
+.sq-kit-group dl { display: grid; gap: 5px; margin: 0; }
+.sq-kit-group dl > div { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 3px 12px; padding: 6px 8px; background: color-mix(in srgb, var(--signal) 5%, var(--bg)); border: 1px solid var(--line); border-radius: 6px; }
+.sq-kit-group dt { min-width: 0; }
+.sq-kit-group dt code { color: var(--signal); overflow-wrap: anywhere; }
+.sq-kit-group dt small { color: var(--mute); }
+.sq-kit-group dd { margin: 0; color: var(--ink2); }
+.sq-kit-keys > div { grid-template-columns: 7.5rem minmax(0, 1fr) !important; }
+.sq-kit-foot { display: flex; justify-content: flex-end; }
+.sq-kit-print { display: none; }
+@container sq-kit (max-width: 34rem) {
+  .sq-kit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sq-kit-table, .sq-kit-table tbody { display: block; }
+  .sq-kit-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 11px; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  .sq-kit-table td { padding: 0; border: 0; }
+  .sq-kit-group dl > div { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+  body > :not(.sq-kit-print) { display: none !important; }
+  .sq-kit-print { display: block; color: #000; background: #fff; font: 11pt/1.4 var(--mono); }
+  .sq-kit-print * { color: #000 !important; background: none !important; }
+}
+
+/* ---------- Today: the framed stage ---------- */
+.b-app[data-page="today"] .b-page { padding: 18px 26px 24px; }
+.b-scene { position: relative; display: grid; min-height: max(480px, calc(var(--room) - 4px)); }
+.b-todaylayer { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 26px; min-width: 0; }
+.b-framehead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; transition: opacity .6s var(--ease); }
+.b-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 11px; border: 1px solid var(--line2); border-radius: 4px; font: 600 10.5px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); background: color-mix(in srgb, var(--bg) 70%, transparent); white-space: nowrap; }
+.b-badge svg { width: 14px; height: 14px; color: var(--signal); }
+.b-crumb { font: 500 11.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink2); white-space: nowrap; }
+.b-crumb i { font-style: normal; color: var(--mute); margin: 0 6px; }
+
+/* the pair: two cards at the same depth, mirrored, standing on a lit floor that holds their reflection */
+.b-pair { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(22px, 3.2vw, 52px); align-items: stretch;
+  padding: 0 clamp(6px, 2.2vw, 34px) 28px; min-height: clamp(300px, calc(var(--room) - 120px), 470px); perspective: 1400px; }
+.b-pair::after { content: ""; position: absolute; z-index: -1; left: 2%; right: 2%; bottom: 8px; height: 60px; pointer-events: none;
+  border-top: 1px solid color-mix(in srgb, var(--signal) 12%, transparent);
+  background: radial-gradient(50% 100% at 50% 0%, color-mix(in srgb, var(--signal) 11%, transparent), transparent 72%); }
+.b-slab { height: 100%; -webkit-box-reflect: below 14px linear-gradient(transparent 80%, rgba(255, 255, 255, .09)); }
+.b-pair .b-glass { border-color: color-mix(in srgb, var(--rim) 16%, transparent);
+  box-shadow:
+    calc(var(--ex) * .45) calc(var(--ey) * .45) 0 0 color-mix(in srgb, var(--rim) 24%, transparent),
+    var(--ex) var(--ey) 0 0 color-mix(in srgb, var(--lineHi) 60%, transparent),
+    calc(var(--ex) + var(--ex) * .2) calc(var(--ey) + var(--ey) * .2) 1px 0 color-mix(in srgb, var(--signal) 12%, transparent),
+    0 30px 60px -24px rgba(0, 0, 0, .8), inset 0 1px 0 color-mix(in srgb, var(--rim) 22%, transparent), inset 0 0 40px -20px color-mix(in srgb, var(--signal) 25%, transparent); }
+
+/* the hinge: each card opens outward like a door (left on its left edge, right on its right) when the sheet comes */
+.b-swing { display: grid; min-width: 0; transition: transform .8s var(--ease) .16s, opacity .6s var(--ease) .2s; }
+.b-swing[data-side="left"] { transform-origin: 0% 50%; } .b-swing[data-side="right"] { transform-origin: 100% 50%; }
+.b-scene[data-view="more"] .b-swing { opacity: 0; transition: transform .7s cubic-bezier(.45, 0, .2, 1), opacity .6s cubic-bezier(.6, 0, .9, .5) .15s; }
+.b-scene[data-view="more"] .b-swing[data-side="left"] { transform: translateX(-8%) translateZ(-260px) rotateY(48deg); }
+.b-scene[data-view="more"] .b-swing[data-side="right"] { transform: translateX(8%) translateZ(-260px) rotateY(-48deg); }
+.b-scene[data-view="more"] .b-framehead { opacity: .14; }
+
+/* the next step: a big lit headline, the reason, the one button and a quiet link, then the day's summary */
+.b-hero { container-type: inline-size; display: grid; align-content: center; gap: 18px; padding: clamp(22px, 3vw, 44px); }
+.b-kicker[data-tone="act"] { color: var(--actInk); letter-spacing: .16em; }
+.b-headline { margin: 0; font: 500 clamp(28px, 10.5cqi, 62px)/1.04 var(--mono); letter-spacing: -.015em; text-wrap: balance; overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--actInk) 62%, #fff);
+  text-shadow: 0 0 1px color-mix(in srgb, var(--actHi) 60%, transparent), 0 0 18px color-mix(in srgb, var(--actHi) 55%, transparent), 0 0 46px color-mix(in srgb, var(--act) 40%, transparent); }
+.b-hero .b-p { max-width: 38ch; font-size: 13.5px; color: var(--ink2); }
+.b-hero-acts { gap: 12px 22px; margin-top: 4px; }
+.b-btn[data-shape="pill"] { min-width: 0; min-height: 42px; padding: 0 22px; border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .35), 0 12px 30px -10px color-mix(in srgb, var(--actHi) 75%, transparent), 0 0 22px -6px color-mix(in srgb, var(--actHi) 45%, transparent); }
+.b-hero .b-link { font: 500 12px var(--mono); color: var(--ink2); text-decoration-color: color-mix(in srgb, var(--signal) 50%, transparent); }
+.b-hero .b-link:hover { color: var(--ink); text-decoration-color: var(--signal); }
+.b-hero .b-summary { margin-top: 6px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, var(--signal) 16%, transparent); font-size: 12px; color: var(--mute); gap: 6px 18px; }
+.b-hero .b-summary b { font-weight: 500; color: var(--ink2); }
+.b-summary b[data-tone="due"] { color: var(--due); }
+
+/* THE ORBIT DIAL */
+.b-dial { display: grid; place-items: center; align-content: center; gap: 10px; padding: clamp(18px, 2.4vw, 34px); }
+.b-orbitdial { container-type: inline-size; position: relative; width: min(100%, 350px); aspect-ratio: 1; }
+.b-pair .b-orbitdial { width: min(100%, 350px, max(200px, calc(var(--room) - 210px))); }
+.b-orbitdial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.b-orbit-arc { transition: opacity .6s var(--ease); }
+.b-orbit-arc[data-now] { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--actHi) 70%, transparent)); }
+.b-orbit-c { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; }
+.b-orbit-c b { font: 300 25cqi/1 var(--mono); color: var(--ink); text-shadow: 0 0 24px color-mix(in srgb, var(--signal) 25%, transparent); }
+.b-orbit-c i { margin-top: 4px; font: 400 7cqi/1 var(--mono); font-style: normal; color: var(--mute); }
+.b-station { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; color: var(--mute); cursor: pointer; }
+.b-station:focus-visible { outline: none; }
+.b-station:focus-visible .b-node { outline: 2px solid var(--signal); outline-offset: 4px; }
+.b-station[data-at="top"] { left: 50%; top: 12.67%; } .b-station[data-at="right"] { left: 87.33%; top: 50%; }
+.b-station[data-at="bottom"] { left: 50%; top: 87.33%; } .b-station[data-at="left"] { left: 12.67%; top: 50%; }
+.b-node { position: absolute; left: 0; top: 0; width: 15px; height: 15px; translate: -50% -50%; border-radius: 50%; border: 1.5px solid var(--signal); background: var(--bg); transition: box-shadow .2s; }
+.b-station > span { position: absolute; font: 600 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; transition: color .15s; }
+.b-station[data-at="top"] > span { left: 0; bottom: 17px; translate: -50% 0; }
+.b-station[data-at="right"] > span { left: 17px; top: 0; translate: 0 -50%; }
+.b-station[data-at="bottom"] > span { left: 0; top: 17px; translate: -50% 0; }
+.b-station[data-at="left"] > span { right: 17px; top: 0; translate: 0 -50%; }
+.b-station:hover > span { color: var(--ink); }
+.b-station:hover .b-node { box-shadow: 0 0 0 4px var(--signalSoft); }
+.b-station[data-state="done"] .b-node, .b-station[data-state="clear"] .b-node { background: var(--signal); }
+.b-station[data-state="done"] > span, .b-station[data-state="clear"] > span { color: var(--ink2); }
+.b-station[data-now] .b-node { border-color: var(--actHi); background: color-mix(in srgb, var(--actInk) 45%, var(--bg));
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--actInk) 16%, transparent), 0 0 18px 2px color-mix(in srgb, var(--actHi) 60%, transparent); }
+.b-station[data-now] > span { color: var(--actInk); }
+.b-dial-note { text-align: center; }
+/* the small dial in tile 1: the ring and the number only */
+.b-orbitdial[data-size="s"] { width: 92px; flex: none; }
+.b-orbitdial[data-size="s"] .b-station > span { display: none; }
+.b-orbitdial[data-size="s"] .b-node { width: 8px; height: 8px; border-width: 1px; }
+.b-orbitdial[data-size="s"] .b-orbit-c b { font-size: 30cqi; }
+.b-orbitdial[data-size="s"] .b-orbit-c i { font-size: 12cqi; }
+
+/* ---------- More for today: the sheet comes forward from depth through the opened pair ---------- */
+.b-sheet { position: absolute; inset: -8px -10px -4px; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 16px 20px 14px; border-radius: 12px;
+  background: linear-gradient(168deg, color-mix(in srgb, var(--hover) 72%, transparent), color-mix(in srgb, var(--deep) 88%, transparent) 70%);
+  border: 1px solid color-mix(in srgb, var(--rim) 16%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 26%, transparent), inset 0 0 60px -30px color-mix(in srgb, var(--signal) 30%, transparent),
+    0 0 0 1px rgba(0, 0, 0, .45), 0 50px 90px -30px rgba(0, 0, 0, .9), 0 0 70px -34px color-mix(in srgb, var(--signal) 40%, transparent);
+  transform-origin: 50% 70%;
+  opacity: 0; visibility: hidden; transform: perspective(1400px) translateZ(-420px) rotateX(16deg);
+  transition: transform .55s var(--ease), opacity .4s var(--ease), visibility 0s linear .55s; }
+.b-scene[data-view="more"] .b-sheet { opacity: 1; visibility: visible; transform: perspective(1400px) translateZ(0) rotateX(0);
+  transition: transform .75s var(--ease) .28s, opacity .45s var(--ease) .28s, visibility 0s; }
+.b-sheethead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 6px; }
+.b-sheettitle { margin: 0; font: 500 17px var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--ink); }
+.b-close { width: 38px; min-height: 38px; padding: 0; font-size: 17px; }
+.b-tiles { min-height: 0; overflow: auto; display: grid; gap: 10px 12px; align-content: start; padding: 6px 8px 10px;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "loop streak reviews" "loop lab res" "tracks count count";
+  scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.b-tile[data-area="loop"] { grid-area: loop; } .b-tile[data-area="streak"] { grid-area: streak; } .b-tile[data-area="reviews"] { grid-area: reviews; }
+.b-tile[data-area="tracks"] { grid-area: tracks; } .b-tile[data-area="lab"] { grid-area: lab; } .b-tile[data-area="res"] { grid-area: res; }
+.b-tile[data-area="count"] { grid-area: count; } .b-tile[data-area="wide"] { grid-column: 1 / -1; }
+.b-sheet .b-tile { --z: 0px; grid-template-columns: minmax(0, 1fr); padding: 12px 14px; gap: 8px; border-color: color-mix(in srgb, var(--rim) 12%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--hover) 58%, transparent), color-mix(in srgb, var(--bg2) 76%, transparent)); }
+.b-sheet .b-kicker { font: 600 10.5px var(--mono); letter-spacing: .14em; color: var(--ink2); }
+/* each tile arrives a beat after the one before it */
+.b-scene[data-view="more"] .b-sheet .b-tile { animation: b-tilein .6s var(--ease) both; animation-delay: calc(.32s + var(--i, 0) * 55ms); }
+@keyframes b-tilein { from { opacity: 0; translate: 0 16px; } }
+.b-tile-c { justify-items: center; text-align: center; }
+.b-tile-c .b-kicker { justify-self: start; }
+.b-sheet .b-num { font: 500 22px/1.15 var(--mono); }
+.b-sheet .b-num small { font: 400 12px var(--mono); }
+.b-strip i { border-radius: 2px; }
+.b-bigicon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--signal) 40%, transparent); color: var(--signal); }
+.b-bigicon svg { width: 22px; height: 22px; }
+.b-bigicon[data-tone="ok"] { width: 46px; height: 46px; border-width: 1.5px; }
+.b-tile .b-btn[data-wide] { width: 100%; }
+/* tile 1: the small dial beside the four step rows, the current one outlined in the loud colour */
+.b-looprow { display: flex; gap: 14px; align-items: flex-start; }
+.b-steplist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; flex: 1; min-width: 0; }
+.b-steprow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 9px; text-align: left; cursor: pointer; color: var(--ink); border-radius: 7px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--signal) 5%, transparent); }
+.b-steprow:hover { border-color: var(--lineHi); }
+.b-steprow b { display: block; font: 600 12.5px/1.3 var(--mono); }
+.b-steprow small { display: block; font: 400 11px/1.35 var(--mono); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-steprow .b-grow { min-width: 0; }
+.b-stepicon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--line2); color: var(--signal); }
+.b-stepicon svg { width: 16px; height: 16px; }
+.b-stepmark { color: var(--signal); font-weight: 700; }
+.b-steprow[data-next] { border-color: var(--actInk); background: color-mix(in srgb, var(--actInk) 9%, transparent); box-shadow: 0 0 18px -8px color-mix(in srgb, var(--actHi) 70%, transparent); }
+.b-steprow[data-next] .b-stepicon { color: var(--actInk); border-color: color-mix(in srgb, var(--actInk) 50%, transparent); }
+.b-steprow[data-next] b { color: var(--actInk); }
+.b-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.b-chipbtn { padding: 5px 10px; border-radius: 5px; border: 1px solid var(--line2); background: var(--bg2); color: var(--ink2); font: 500 11px var(--mono); cursor: pointer; }
+.b-chipbtn:hover { border-color: var(--lineHi); color: var(--ink); }
+.b-chipbtn[data-state="read"] { color: var(--signal); }
+/* tiles 4 and 6: rows */
+.b-sheet .b-rowbtn { padding: 5px 9px; border-color: var(--line); background: color-mix(in srgb, var(--signal) 4%, transparent); text-decoration: none; color: var(--ink); }
+.b-sheet .b-list { gap: 6px; }
+.b-sheet .b-list li, .b-steplist li { display: block; min-width: 0; }
+.b-sheet .b-rowbtn b { font: 500 12.5px var(--mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-sheet .b-rowbtn > .b-small { flex: none; white-space: nowrap; }
+.b-sheet .b-chip { border-radius: 4px; font: 600 10px var(--mono); letter-spacing: .08em; padding: 2px 7px; }
+.b-res small { display: block; font: 400 11px/1.35 var(--mono); color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b-res .b-grow { min-width: 0; }
+.b-resicon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; color: var(--signal); }
+.b-resicon svg { width: 17px; height: 17px; }
+.b-out { width: 15px; height: 15px; flex: none; color: var(--mute); }
+.b-res:hover .b-out { color: var(--signal); }
+.b-labrow { display: flex; gap: 12px; align-items: flex-start; }
+.b-labrow b { font: 600 13px var(--mono); }
+.b-labrow .b-small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* tile 7: the countdown in one line */
+.b-countrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.b-countnum { display: grid; font: 400 clamp(24px, 2.6vw, 34px)/1 var(--mono); letter-spacing: .04em; color: var(--ink); }
+.b-countnum small { font: 400 11.5px var(--mono); color: var(--mute); margin-top: 4px; }
+.b-countrow .b-input { min-height: 38px; padding: 0 10px; font: 500 12px var(--mono); }
+
+/* ---------- the dock on Today: four step boxes, the current one outlined in the loud colour ---------- */
+.b-count { font: 500 15px var(--mono); letter-spacing: .04em; }
+.b-segs { display: flex; gap: 8px; }
+.b-segs i { width: clamp(26px, 3.6vw, 52px); height: 12px; border: 1px solid var(--line2); border-radius: 2px; }
+.b-segs i[data-done] { background: color-mix(in srgb, var(--signal) 45%, transparent); border-color: var(--signal); }
+.b-segs i[data-now] { border-color: var(--actInk); background: color-mix(in srgb, var(--actInk) 14%, transparent); box-shadow: 0 0 12px -2px color-mix(in srgb, var(--actHi) 70%, transparent); }
+
+/* ---------- a wide sidebar on a mid-size window: the Guide and Hands-on third column moves under the second ---------- */
+@media (max-width: 1480px) and (min-width: 1100px) {
+  .b-app[data-rail="wide"] :is(.b-hands, .b-guide[data-card]) { grid-template-columns: 220px minmax(0, 1fr); }
+  .b-app[data-rail="wide"] :is(.b-hands .b-term, .b-guide[data-card] .b-filecard) { grid-column: 2; position: static; }
+  .b-app[data-rail="wide"] :is(.b-hands .b-task, .b-guide[data-card] .b-reader) { max-height: none; }
+}
+/* a shorter laptop window: the More tiles stack in two columns and scroll inside the sheet */
+@media (max-width: 1180px) and (min-width: 761px) {
+  .b-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "loop loop" "streak reviews" "lab res" "tracks tracks" "count count"; }
+}
+
+/* ---------- calm: the switch is a cut, nothing swings or rises ---------- */
+html[data-motion="calm"] :is(.b-app, .b-swing, .b-sheet, .b-framehead) { transition: none !important; }
+html[data-motion="calm"] .b-scene .b-tile { animation: none !important; }
+
+/* ---------- phone: the cards stack; More replaces them (no swing), the tiles in one column ---------- */
+@media (max-width: 760px) {
+  .b-app[data-page="today"] .b-page { padding: 14px 12px 18px; }
+  .b-scene { min-height: 0; }
+  .b-pair { grid-template-columns: 1fr; min-height: 0; padding: 0 0 8px; }
+  .b-pair::after { display: none; }
+  .b-slab { -webkit-box-reflect: unset; }
+  .b-swing { transition: none; }
+  .b-scene[data-view="more"] .b-todaylayer { display: none; }
+  .b-sheet { position: relative; inset: auto; padding: 16px 12px; transform: none; transition: none; }
+  .b-scene[data-view="today"] .b-sheet { display: none; }
+  .b-scene[data-view="more"] .b-sheet { transform: none; animation: b-sheetin .45s var(--ease) both; }
+  @keyframes b-sheetin { from { opacity: 0; translate: 0 18px; } }
+  .b-tiles { grid-template-columns: 1fr; grid-template-areas: none; overflow: visible; padding: 4px 0; }
+  .b-tile[data-area] { grid-area: auto; }
+  .b-looprow { flex-direction: column; }
+  .b-headline { font-size: clamp(26px, 9cqi, 40px); }
+  .b-segs i { width: 22px; }
+}
+html[data-motion="calm"] .b-sheet { animation: none !important; }
+
 /* ---------- the lean only follows a real mouse ---------- */
 @media not ((hover: hover) and (pointer: fine)) { .b-app { --mx: 0 !important; --my: 0 !important; } }
 
@@ -547,7 +832,7 @@ html[data-motion="calm"] .b-app { --mx: 0 !important; --my: 0 !important; }
 /* the scan light holds still at its middle */
 html[data-motion="calm"] .b-light::before { animation: none; }
 html[data-motion="calm"] .b-light::before { opacity: .8; }
-html[data-motion="calm"] .b-glass, html[data-motion="calm"] .b-btn, html[data-motion="calm"] .b-ring-arc, html[data-motion="calm"] .sq-scene .sc { transition: none; }
+html[data-motion="calm"] .b-glass, html[data-motion="calm"] .b-btn, html[data-motion="calm"] .b-orbit-arc, html[data-motion="calm"] .sq-scene .sc { transition: none; }
 html[data-motion="calm"] .sq-scene .sc-pkring, html[data-motion="calm"] .sq-m-lines > * { animation: none; }
 
 /* ---------- a narrower desktop: the third column moves under the second ---------- */
@@ -576,10 +861,7 @@ html[data-motion="calm"] .sq-scene .sc-pkring, html[data-motion="calm"] .sq-m-li
   .b-dock .b-btn[data-kind="main"] { min-width: 0; flex-basis: 100%; order: 9; }
   .b-btn kbd { display: none; }
   .b-pages { display: flex; gap: 4px; overflow-x: auto; }
-  .b-study, .b-today, .b-guide, .b-hands, .b-review { grid-template-columns: 1fr; }
-  .b-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .b-rows { grid-template-columns: 1fr; }
-  .b-ring { width: 150px; height: 150px; }
+  .b-study, .b-guide, .b-hands, .b-review { grid-template-columns: 1fr; }
   .b-glass { padding: 14px; }
   .b-guide-tabs, .b-hands-tabs { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
   .b-guide[data-tab="read"] .b-lessons, .b-guide[data-tab="list"] .b-reader, .b-guide[data-tab="list"] .b-filecard { display: none; }
@@ -599,3 +881,309 @@ html[data-motion="calm"] .sq-scene .sc-pkring, html[data-motion="calm"] .sq-m-li
   .b-phonenav button { flex: 1 0 auto; min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line2); background: var(--bg2); color: var(--mute); font: 600 10.5px var(--display); letter-spacing: .08em; text-transform: uppercase; }
   .b-phonenav button[aria-current="page"] { color: var(--signal); border-color: var(--signal); background: var(--signalSoft); }
 }
+
+/* =====================================================================================================================
+   CLOSER TO THE PREVIEW (Alei, 2026-11-26): the rail's stepped brass edge, deep glass slabs on a glass floor, and lit
+   buttons with a real shine.
+   ===================================================================================================================== */
+
+/* THE RAIL EDGE: the panel stops square; the SVG beside it carries the bow and the lit line */
+.b-rail { border-right: 0; border-radius: 4px 0 0 4px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+
+/* DEEP GLASS: a thick slab. The near edge is twice as deep and lit, the top edge catches a hard specular line, a soft
+   diagonal sheen crosses the face, and a cool bevel runs round the inside */
+.b-pair .b-glass { --ex: calc(var(--ty) * -1.1px); --ey: calc(var(--tx) * 1.1px);
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--rim) 9%, transparent) 0%, transparent 32%),
+    linear-gradient(165deg, color-mix(in srgb, var(--hover) 70%, transparent), color-mix(in srgb, var(--bg2) 80%, transparent) 60%, color-mix(in srgb, var(--deep) 85%, transparent));
+  border: 1px solid color-mix(in srgb, var(--rim) 22%, transparent); border-radius: 12px;
+  box-shadow:
+    calc(var(--ex) * .3) calc(var(--ey) * .3) 0 0 color-mix(in srgb, var(--rim) 55%, transparent),
+    calc(var(--ex) * .65) calc(var(--ey) * .65) 0 0 color-mix(in srgb, var(--rim) 18%, var(--lineHi)),
+    var(--ex) var(--ey) 0 0 color-mix(in srgb, var(--lineHi) 75%, transparent),
+    calc(var(--ex) * 1.15) calc(var(--ey) * 1.15) 2px 0 color-mix(in srgb, var(--signal) 22%, transparent),
+    0 40px 70px -30px rgba(0, 0, 0, .9), 0 0 50px -20px color-mix(in srgb, var(--signal) 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--rim) 60%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--rim) 6%, transparent),
+    inset 0 -30px 60px -40px color-mix(in srgb, var(--signal) 30%, transparent); }
+/* the hard specular line along the top edge, brightest where the light hits */
+.b-pair .b-glass::before { content: ""; position: absolute; left: 8%; right: 8%; top: -1px; height: 1px; pointer-events: none; border-radius: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rim) 95%, transparent) 30%, #fff 50%, color-mix(in srgb, var(--rim) 80%, transparent) 70%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--rim) 50%, transparent); }
+.b-pair .b-glass::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rim) 6%, transparent), transparent 22%); }
+.b-slab { -webkit-box-reflect: unset; }
+/* each slab's reflection: its lit underside laid on the floor, fading away from the card */
+.b-swing { position: relative; }
+.b-swing::after { content: ""; position: absolute; left: 3%; right: 3%; top: 100%; height: 70px; margin-top: 3px; pointer-events: none; border-radius: 0 0 14px 14px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rim) 13%, transparent), color-mix(in srgb, var(--signal) 4%, transparent) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rim) 10%, transparent); border-top: 0;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 90%); mask-image: linear-gradient(180deg, #000, transparent 90%);
+  transform: perspective(300px) rotateX(58deg); transform-origin: 50% 0; }
+.b-swing[data-side="left"]::after { background: linear-gradient(180deg, color-mix(in srgb, var(--actHi) 12%, color-mix(in srgb, var(--rim) 8%, transparent)), transparent 80%); }
+
+/* THE GLASS FLOOR: a plane laid back in perspective under the pair, with a faint grid, a lit front edge and a pool of
+   light under each card */
+.b-pair { min-height: clamp(340px, calc(var(--room) - 80px), 520px); padding-bottom: 44px; }
+.b-pair::after { display: none; }
+/* (the floor is an SVG now: see THE GLASS FLOOR, below) */
+.b-scene[data-view="more"] .b-floor { opacity: .4; transition: opacity .6s var(--ease); }
+
+/* the dial fills its card as in the preview */
+.b-pair .b-orbitdial { width: min(calc(100% - 150px), 390px, max(200px, calc(var(--room) - 170px))); }
+.b-pair .b-dial { padding-inline: 12px; }
+
+/* LIT BUTTONS: polished metal with a glossy upper half, a bright lip on the top edge, a bloom of the loud colour
+   under it and a soft light on whatever it sits over */
+.b-btn[data-kind="main"] {
+  border-color: color-mix(in srgb, var(--actHi) 85%, #fff);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .06) 48%, transparent 50%),
+    linear-gradient(180deg, color-mix(in srgb, var(--actHi) 85%, #fff) 0%, var(--act) 55%, var(--actLo) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 3px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(255, 255, 255, .06),
+    0 0 0 1px color-mix(in srgb, var(--actLo) 70%, transparent),
+    0 0 22px -2px color-mix(in srgb, var(--actHi) 55%, transparent), 0 14px 34px -10px color-mix(in srgb, var(--actHi) 85%, transparent); }
+.b-btn[data-kind="main"]:hover:not(:disabled) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .3) 0%, rgba(255, 255, 255, .08) 48%, transparent 50%),
+    linear-gradient(180deg, color-mix(in srgb, var(--actHi) 70%, #fff) 0%, var(--actHi) 50%, var(--actLo) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -2px 3px rgba(0, 0, 0, .3), 0 0 0 1px color-mix(in srgb, var(--actLo) 70%, transparent),
+    0 0 30px 0 color-mix(in srgb, var(--actHi) 60%, transparent), 0 16px 40px -10px color-mix(in srgb, var(--actHi) 90%, transparent); }
+.b-btn[data-shape="pill"] { min-height: 46px; padding: 0 26px; border-radius: 9px; }
+/* the quiet buttons are smoked glass with a lit top lip */
+.b-btn:not([data-kind]) { background: linear-gradient(180deg, color-mix(in srgb, var(--rim) 7%, var(--panel2)), var(--panel2));
+  border-color: color-mix(in srgb, var(--signal) 32%, var(--line2)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 14%, transparent); }
+.b-dock .b-btn[data-kind="main"] { min-height: 44px; }
+/* the dock's current step box glows like the button it leads to */
+.b-segs i[data-now] { box-shadow: 0 0 14px 0 color-mix(in srgb, var(--actHi) 55%, transparent), inset 0 0 8px color-mix(in srgb, var(--actHi) 35%, transparent); }
+
+/* the headline lights a little more */
+.b-headline { text-shadow: 0 0 1px color-mix(in srgb, var(--actHi) 70%, transparent), 0 0 14px color-mix(in srgb, var(--actHi) 65%, transparent), 0 0 40px color-mix(in srgb, var(--act) 55%, transparent), 0 0 80px color-mix(in srgb, var(--act) 25%, transparent); }
+
+html[data-motion="calm"] .b-floor { transition: none; }
+@media (max-width: 760px) {
+  .b-floor { display: none; }
+  .b-pair { min-height: 0; padding-bottom: 8px; }
+  .b-pair .b-glass { --ex: calc(var(--ty) * -.6px); --ey: calc(var(--tx) * .6px); }
+}
+
+/* =====================================================================================================================
+   PUSHED FURTHER (Alei, 2026-11-26): measured against preview-1 side by side. The preview runs about a quarter larger
+   (type, rail, buttons, dock), its glass is clearer with a bright rim on every edge, the pair leans harder, the room
+   glows behind it, the floor mirrors the cards, and the frame's corner brackets are bold.
+   ===================================================================================================================== */
+@media (min-width: 1100px) {
+  .b-app { grid-template-rows: 50px 1fr 78px; }
+  .b-app[data-rail="wide"] { --railw: 280px; }
+  .b-app[data-rail="wide"] .b-logo { font-size: 17px; padding: 10px 24px 24px; }
+  .b-app[data-rail="wide"] .b-nav { padding: 13px 24px; gap: 16px; }
+  .b-app[data-rail="wide"] .b-nav span { font-size: 13.5px; }
+  .b-app[data-rail="wide"] .b-nav svg { width: 21px; height: 21px; }
+  .b-app[data-rail="wide"] .b-raillabel { font-size: 13px; padding: 0 24px; }
+  .b-app[data-rail="wide"] .b-station2 { padding: 6px 24px; gap: 14px; }
+  .b-app[data-rail="wide"] .b-railtrack ol::before { left: 43px; }
+  .b-app[data-rail="wide"] .b-station2 i { width: 38px; height: 38px; font-size: 12px; }
+  .b-app[data-rail="wide"] .b-station2 b { font-size: 13.5px; }
+  .b-app[data-rail="wide"] .b-station2 small { font-size: 10.5px; }
+  .b-app[data-rail="wide"] :is(.b-railbtn, .b-rail .sq-kitbtn) { padding: 0 24px; min-height: 44px; font-size: 13.5px; }
+  .b-app[data-rail="wide"] .b-rail .sq-kitbtn span { font-size: 13.5px; }
+  .b-statlabel { font-size: 11.5px; } .b-stats b { font-size: 13.5px; }
+
+  /* the frame: bold corner brackets in mist */
+  .b-frame::before, .b-frame::after, .b-frame > .b-br::before, .b-frame > .b-br::after { width: 34px; height: 34px; border-color: color-mix(in srgb, var(--signal) 62%, transparent); }
+  .b-frame::before { border-width: 2px 0 0 2px; } .b-frame::after { border-width: 2px 2px 0 0; }
+  .b-frame > .b-br::before { border-width: 0 0 2px 2px; } .b-frame > .b-br::after { border-width: 0 2px 2px 0; }
+  .b-badge { padding: 8px 13px; font-size: 12px; gap: 10px; }
+  .b-badge svg { width: 16px; height: 16px; }
+  .b-crumb { font-size: 13px; }
+
+  /* the next step, a size up */
+  .b-hero { gap: 20px; }
+  .b-hero .b-kicker { font-size: 13px; }
+  .b-headline { font-size: clamp(34px, 13cqi, 76px); }
+  .b-hero .b-p { font-size: 15.5px; line-height: 1.6; }
+  .b-btn[data-shape="pill"] { min-height: 54px; padding: 0 30px; font-size: 15.5px; border-radius: 10px; }
+  .b-hero .b-link { font-size: 13.5px; }
+  .b-hero .b-summary { font-size: 13.5px; }
+
+  /* the dial, a size up */
+  .b-station > span { font-size: 13px; }
+  .b-node { width: 18px; height: 18px; border-width: 2px; }
+  .b-station[data-at="top"] > span { bottom: 20px; } .b-station[data-at="bottom"] > span { top: 20px; }
+  .b-station[data-at="right"] > span { left: 20px; } .b-station[data-at="left"] > span { right: 20px; }
+
+  /* the dock, as in the preview: big boxes and big lit buttons */
+  .b-dock { padding: 0 16px 0 26px; gap: 14px; }
+  .b-count { font-size: 19px; }
+  .b-segs { gap: 10px; margin-left: 18px; }
+  .b-segs i { width: clamp(34px, 4.4vw, 70px); height: 18px; border-radius: 2px; }
+  .b-dock .b-btn { min-height: 50px; padding: 0 26px; font-size: 15px; }
+  .b-dock .b-btn:not([data-kind]) { min-width: 140px; }
+  .b-dock .b-btn[data-kind="main"] { min-height: 54px; min-width: 270px; font-size: 15.5px; }
+}
+
+/* CLEARER GLASS with a bright rim on every edge: the room shows through, the outer edge (the one turned toward the
+   light) is the brightest */
+.b-pair .b-glass[data-lean="left"] { --lean: 10; } .b-pair .b-glass[data-lean="right"] { --lean: -10; }
+.b-pair .b-glass { -webkit-backdrop-filter: blur(9px) saturate(1.25); backdrop-filter: blur(9px) saturate(1.25);
+  border-color: color-mix(in srgb, var(--rim) 42%, transparent);
+  background:
+    linear-gradient(115deg, color-mix(in srgb, var(--rim) 11%, transparent) 0%, transparent 30%),
+    linear-gradient(165deg, color-mix(in srgb, var(--hover) 48%, transparent), color-mix(in srgb, var(--bg2) 58%, transparent) 60%, color-mix(in srgb, var(--deep) 70%, transparent)); }
+.b-pair .b-glass::after { background:
+  linear-gradient(180deg, color-mix(in srgb, var(--rim) 7%, transparent), transparent 22%),
+  linear-gradient(90deg, color-mix(in srgb, var(--rim) 30%, transparent), transparent 1.2%, transparent 98.8%, color-mix(in srgb, var(--rim) 30%, transparent)); }
+.b-pair .b-glass[data-lean="left"]::after { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--rim) 55%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--rim) 30%, transparent); }
+.b-pair .b-glass[data-lean="right"]::after { box-shadow: inset -2px 0 0 color-mix(in srgb, var(--rim) 55%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--rim) 30%, transparent); }
+
+/* THE ROOM GLOW: a soft light on the back wall behind the pair, cool at the centre, warm under the hero */
+.b-pair::before { content: ""; position: absolute; z-index: -2; left: -10%; right: -10%; top: -12%; bottom: -6%; pointer-events: none;
+  background:
+    radial-gradient(40% 55% at 50% 45%, color-mix(in srgb, var(--signal) 16%, transparent), transparent 72%),
+    radial-gradient(30% 40% at 26% 60%, color-mix(in srgb, var(--act) 12%, transparent), transparent 70%); filter: blur(6px); }
+
+/* THE MIRROR: the floor gives back a faint, fading copy of each slab */
+.b-swing::after { display: none; }
+.b-slab { -webkit-box-reflect: below 3px linear-gradient(transparent 84%, rgba(255, 255, 255, .26)); }
+
+/* the loud button throws its light onto the glass around it */
+.b-btn[data-kind="main"] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -2px 3px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(255, 255, 255, .08),
+  0 0 0 1px color-mix(in srgb, var(--actLo) 70%, transparent),
+  0 0 26px 0 color-mix(in srgb, var(--actHi) 50%, transparent), 0 16px 44px -8px color-mix(in srgb, var(--actHi) 80%, transparent), 0 0 70px 4px color-mix(in srgb, var(--act) 22%, transparent); }
+
+/* the dial: the lit arcs glow, the current station is a lamp, the number is lit warm */
+.b-orbit-arc { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--signal) 55%, transparent)); }
+.b-orbit-arc[data-now] { stroke-width: 3.4; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--actHi) 90%, transparent)) drop-shadow(0 0 12px color-mix(in srgb, var(--act) 60%, transparent)); }
+.b-station[data-now] .b-node { background: radial-gradient(circle, #fff 0 15%, var(--actHi) 40%, var(--act) 75%);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--actInk) 18%, transparent), 0 0 22px 4px color-mix(in srgb, var(--actHi) 70%, transparent); }
+.b-pair .b-orbit-c b { font-weight: 300; color: color-mix(in srgb, var(--actInk) 22%, #fff); text-shadow: 0 0 22px color-mix(in srgb, var(--actHi) 35%, transparent), 0 0 4px rgba(255, 255, 255, .3); }
+
+/* the sheet and its tiles get the same lit rim as the slabs */
+.b-sheet { border-color: color-mix(in srgb, var(--rim) 32%, transparent); }
+.b-sheet::before, .b-sheet .b-tile::before { content: ""; position: absolute; left: 10%; right: 10%; top: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rim) 85%, transparent) 35%, #fff 50%, color-mix(in srgb, var(--rim) 70%, transparent) 65%, transparent); }
+.b-sheet .b-tile { border-color: color-mix(in srgb, var(--rim) 22%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 28%, transparent), 0 18px 36px -20px rgba(0, 0, 0, .8); }
+.b-close { border: 1px solid color-mix(in srgb, var(--rim) 35%, transparent) !important; }
+
+@media (max-width: 760px) { .b-slab { -webkit-box-reflect: unset; } .b-pair::before { display: none; } }
+
+/* =====================================================================================================================
+   ROUND 3 (Alei, 2026-11-26): one column for every icon, label and lesson in the sidebar; the sidebar drawn as one
+   shape with a stepped, notched brass edge (no straight outline left); glass across the whole floor; flashcards flip.
+   ===================================================================================================================== */
+
+/* THE SIDEBAR SHAPE: the rail itself is see-through; RailShape draws the panel and its edge behind it */
+.b-rail { position: relative; z-index: 2; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.b-railshape { grid-column: 1; grid-row: 1 / 4; justify-self: start; align-self: start; z-index: 1; pointer-events: none; overflow: visible; }
+.b-railshape-fill { filter: drop-shadow(10px 0 24px rgba(0, 0, 0, .45)); }
+.b-railshape-line { stroke: var(--actInk); stroke-width: 1.5; stroke-linejoin: miter;
+  filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--actHi) 85%, transparent)) drop-shadow(0 0 9px color-mix(in srgb, var(--act) 60%, transparent)); }
+.b-railshape-inner { stroke: color-mix(in srgb, var(--actInk) 28%, transparent); stroke-width: 1; }
+.b-railshape-tick { stroke: var(--actHi); stroke-width: 2.5; stroke-linecap: square; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--actHi) 80%, transparent)); }
+.b-app[data-rail="wide"] { column-gap: 30px; }
+/* dividers stop short of both edges, so nothing in the panel ends in a straight cut */
+.b-railtrack, .b-railfoot { border-top: 0; background: linear-gradient(90deg, transparent, var(--line2) 10%, var(--line2) 86%, transparent) top / 100% 1px no-repeat; }
+
+/* THE LINEUP: every row shares one column. Icons are 20px wide from 28px in; every label starts at 66px; the lesson
+   circles are centred on the icons' centre line. */
+@media (min-width: 1100px) {
+  .b-app[data-rail="wide"] .b-logo { padding: 12px 0 26px 28px; font-size: 16px; letter-spacing: .38em; }
+  .b-app[data-rail="wide"] .b-nav { padding: 12px 0 12px 28px; gap: 18px; }
+  .b-app[data-rail="wide"] .b-nav svg { width: 20px; height: 20px; }
+  .b-app[data-rail="wide"] .b-nav span { font: 500 13px/1 var(--mono); letter-spacing: .16em; }
+  .b-app[data-rail="wide"] .b-raillabel { padding: 6px 0 2px 28px; font: 600 10.5px var(--mono); letter-spacing: .2em; text-transform: uppercase; }
+  .b-app[data-rail="wide"] .b-station2 { padding: 5px 0 5px 21px; gap: 11px; }
+  .b-app[data-rail="wide"] .b-station2 i { width: 34px; height: 34px; font-size: 11px; }
+  .b-app[data-rail="wide"] .b-railtrack ol::before { left: 38px; }
+  .b-app[data-rail="wide"] .b-station2 b { font: 500 13px/1.3 var(--mono); }
+  .b-app[data-rail="wide"] .b-station2 small { font: 600 9.5px/1.2 var(--mono); letter-spacing: .16em; margin-top: 3px; }
+  .b-app[data-rail="wide"] :is(.b-railbtn, .b-rail .sq-kitbtn) { padding: 0 0 0 28px; gap: 18px; min-height: 42px; }
+  .b-app[data-rail="wide"] :is(.b-railbtn span, .b-rail .sq-kitbtn span) { font: 500 13px var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+}
+.b-railbtn svg { width: 20px; height: 20px; }
+/* Kit's "⌗" text mark is swapped for a line icon drawn like the rest */
+.b-app .b-rail .sq-kitbtn.sq-kitbtn { font-size: 0; gap: 0 !important; }
+.b-app[data-rail="wide"] .b-rail .sq-kitbtn span { margin-left: 18px; }
+.b-rail .sq-kitbtn::before { content: ""; flex: none; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M4 8h16v11H4zM9 8V5.5h6V8M4 12.5h16M11 12.5v2h2v-2'/></svg>") center / contain no-repeat;
+          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M4 8h16v11H4zM9 8V5.5h6V8M4 12.5h16M11 12.5v2h2v-2'/></svg>") center / contain no-repeat; }
+
+/* THE GLASS FLOOR: from just above the cards' feet to the bottom of the frame, edge to edge */
+.b-floor { position: absolute; z-index: -1; left: -64px; right: -64px; top: calc(100% - 128px); bottom: -30px; width: calc(100% + 128px); height: auto; pointer-events: none; overflow: visible; }
+.b-floorline { stroke: color-mix(in srgb, var(--signal) 17%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.b-horizon { stroke: color-mix(in srgb, var(--rim) 55%, transparent); stroke-width: 1.2; vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--signal) 70%, transparent)); }
+
+/* THE FLASHCARD FLIP: the card turns about its own middle; the front goes edge-on, the back comes round */
+.b-study { perspective: 1400px; }
+.b-studycard[data-flip] { transform-origin: 50% 50%; }
+.b-studycard[data-flip="out"] { animation: b-flipout 220ms cubic-bezier(.55, 0, .9, .45) forwards; }
+.b-studycard[data-flip="in"] { animation: b-flipin 380ms cubic-bezier(.15, .6, .3, 1) both; }
+@keyframes b-flipout { to { rotate: y 90deg; filter: brightness(1.35); } }
+@keyframes b-flipin { from { rotate: y -90deg; filter: brightness(1.35); } }
+html[data-motion="calm"] .b-studycard { animation: none !important; }
+
+@media (max-width: 760px) { .b-railshape { display: none; } .b-floor { top: calc(100% - 40px); } }
+
+/* =====================================================================================================================
+   ROUND 4 (Alei, 2026-11-26): the slabs' sides read as glass, not as stacked flat layers; the open sidebar is slimmer
+   and scales with the window, so it stops squeezing the stage.
+   ===================================================================================================================== */
+
+/* THE SLIMMER SIDEBAR: as wide as the window can spare (208px on a small laptop window, 248px on a big screen), with
+   the column pulled in: icons from 22px, every label from 60px, lesson circles still centred on the icons */
+@media (min-width: 1100px) {
+  .b-app[data-rail="wide"] { --railw: clamp(208px, 16vw, 248px); column-gap: 26px; }
+  .b-app[data-rail="wide"] .b-logo { padding-left: 22px; letter-spacing: .32em; }
+  .b-app[data-rail="wide"] .b-nav { padding-left: 22px; }
+  .b-app[data-rail="wide"] .b-raillabel { padding-left: 22px; }
+  .b-app[data-rail="wide"] .b-station2 { padding-left: 15px; padding-right: 8px; }
+  .b-app[data-rail="wide"] .b-railtrack ol::before { left: 32px; }
+  .b-app[data-rail="wide"] :is(.b-railbtn, .b-rail .sq-kitbtn) { padding-left: 22px; }
+  .b-app[data-rail="wide"] .b-station2 b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* the sidebar's shape is sized FROM the sidebar, so it must not size the grid too (it held the rows at the old height
+   when the window got shorter and pushed the dock off the bottom): it sits absolutely in the sidebar's grid area */
+.b-railshape { position: absolute; top: 0; left: 0; display: block; }
+/* the dock fits without scrolling on a small laptop window: the step boxes and the main button give way first */
+@media (min-width: 1100px) {
+  .b-segs i { width: clamp(26px, 3.4vw, 70px); }
+  .b-dock .b-btn[data-kind="main"] { min-width: clamp(190px, 18vw, 270px); }
+  .b-dock .b-btn:not([data-kind]) { min-width: clamp(104px, 9.5vw, 140px); }
+}
+
+/* =====================================================================================================================
+   ROUND 5 (Alei, 2026-11-26): the side and the face are ONE piece of glass, and Today always fits the window.
+   ===================================================================================================================== */
+
+/* ONE PIECE OF GLASS: the side is the slab itself pushed back through its own thickness, drawn as nine thin slices
+   of the same rounded outline. Each slice is a step deeper into the pane, so the side runs without a seam from the
+   face's edge (lit where the light bends round it), through the darker tinted middle, to a bright outer lip, and the
+   corners turn with it. (Round 4's separate side piece is gone: its second set of corners is what read as a panel.) */
+.b-pair .b-glass { --ex: calc(var(--ty) * -1.25px); --ey: calc(var(--tx) * 1.25px);
+  box-shadow:
+    calc(var(--ex) * 0.08) calc(var(--ey) * 0.08) 0 0 color-mix(in srgb, var(--rim) 72%, var(--panel2)),
+    calc(var(--ex) * 0.18) calc(var(--ey) * 0.18) 0 0 color-mix(in srgb, var(--signal) 46%, var(--panel2)),
+    calc(var(--ex) * 0.3) calc(var(--ey) * 0.3) 0 0 color-mix(in srgb, var(--signal) 34%, var(--bg2)),
+    calc(var(--ex) * 0.42) calc(var(--ey) * 0.42) 0 0 color-mix(in srgb, var(--signal) 27%, var(--bg2)),
+    calc(var(--ex) * 0.54) calc(var(--ey) * 0.54) 0 0 color-mix(in srgb, var(--signal) 22%, var(--deep)),
+    calc(var(--ex) * 0.66) calc(var(--ey) * 0.66) 0 0 color-mix(in srgb, var(--signal) 22%, var(--deep)),
+    calc(var(--ex) * 0.78) calc(var(--ey) * 0.78) 0 0 color-mix(in srgb, var(--signal) 28%, var(--bg2)),
+    calc(var(--ex) * 0.9) calc(var(--ey) * 0.9) 0 0 color-mix(in srgb, var(--rim) 42%, var(--bg2)),
+    calc(var(--ex) * 1.0) calc(var(--ey) * 1.0) 0 0 color-mix(in srgb, var(--rim) 82%, #fff),
+    0 40px 70px -30px rgba(0, 0, 0, .9), 0 0 50px -20px color-mix(in srgb, var(--signal) 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--rim) 60%, transparent), inset 0 -30px 60px -40px color-mix(in srgb, var(--signal) 30%, transparent); }
+/* the face brightens as it reaches the side, so the light runs over the corner instead of stopping at a line */
+.b-pair .b-glass[data-lean="left"]::after { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--rim) 45%, transparent), inset 16px 0 20px -16px color-mix(in srgb, var(--signal) 40%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--rim) 25%, transparent); }
+.b-pair .b-glass[data-lean="right"]::after { box-shadow: inset -1px 0 0 color-mix(in srgb, var(--rim) 45%, transparent), inset -16px 0 20px -16px color-mix(in srgb, var(--signal) 40%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--rim) 25%, transparent); }
+@media (max-width: 760px) { .b-pair .b-glass { --ex: calc(var(--ty) * -.6px); --ey: calc(var(--tx) * .6px); } }
+
+/* THE SIZES GO BACK DOWN: the headline is held by the window's height as well as the card's width (it grew when the
+   sidebar got slimmer and the cards got wider), and the dial with it */
+@media (min-width: 1100px) {
+  .b-headline { font-size: clamp(30px, min(11cqi, 7.4vh), 64px); }
+  .b-hero .b-p { font-size: 14.5px; }
+}
+/* the floor is a picture with its own shape, so with only top and bottom set it took its height from its width and
+   ran far below the page (that was the scrolling): it gets a fixed height that ends at the frame's foot */
+.b-floor { top: calc(100% - 128px); bottom: auto; height: 152px; }
+@media (max-width: 760px) { .b-floor { top: calc(100% - 40px); height: 48px; } }

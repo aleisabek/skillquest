@@ -1,11 +1,13 @@
 /* BETA TODAY: the same plan as Stable's Today screen (today/Today.tsx, today/loop.ts useToday), with the same words.
-   The scene is a glass hero (the one recommendation and its button) beside the loop's ring; the four steps sit under
-   it, and "More for today" opens the other tiles below. Only the layout and the glass are Beta's own. */
-import { useEffect, useState } from 'react';
+   The approved merge (preview-1-today-merged / preview-2-more-for-today, 2026-11-26): a framed stage with a header
+   row, two mirrored glass cards (the next step and the loop's orbit dial), and "More for today" as a glass sheet of
+   numbered tiles that comes forward from depth while the two cards swing away. Only the layout and the glass are
+   Beta's own; every number and button does what Stable's does. */
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import { lessons } from '../data/model';
 import { engine } from '../engine/engine';
 import type { CourseDayStatus } from '../legacy/loadLegacy';
-import { pad } from '../shell/AppShell';
+import { Icon, pad } from '../shell/AppShell';
 import { selectCourseDay, setExamDate, startCourse } from '../state/record';
 import type { DayCell, LoopStep, StepState, Today } from '../today/loop';
 
@@ -15,7 +17,30 @@ export interface BetaTodayActions {
   onStable: () => void;
 }
 
-const STEP_MARK: Record<StepState, string> = { done: '✓', clear: '–', todo: '○' };
+/* line icons in Stable's Icon style (24 grid, 1.6 stroke) */
+export const ICON = {
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  learn: 'M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z',
+  practice: 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3',
+  apply: 'M4 5h16v5H4zM4 14h16v5H4zM7.5 7.5h.01M7.5 16.5h.01',
+  reviews: 'M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z',
+  check: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.2l2.8 2.8L16 9.5',
+  flask: 'M9 3h6M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.4 14h9.2',
+  out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+  doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
+  play: 'M3 5h18v14H3zM10 9l5 3-5 3z',
+  term: 'M3 5h18v14H3zM7 10l3 2-3 2M12.5 14H17',
+  kit: 'M4 8h16v11H4zM9 8V5.5h6V8M4 12.5h16M11 12.5v2h2v-2',
+  look: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8',
+} as const;
+
+/* FREE RESOURCES (new in Beta): public pages, opened in your browser. Alei: please check these three before release. */
+const RESOURCES = [
+  { name: 'Exam objectives (PDF)', note: 'Official Security+ exam objectives, from CompTIA.', href: 'https://www.comptia.org/certifications/security', d: ICON.doc },
+  { name: 'Free video course', note: 'Full course for Security+, by Professor Messer.', href: 'https://www.professormesser.com/security-plus/', d: ICON.play },
+  { name: 'Practice labs', note: 'Hands-on Linux you can practise: OverTheWire Bandit.', href: 'https://overthewire.org/wargames/bandit/', d: ICON.term },
+] as const;
+
 const STEP_SAYS: Record<StepState, string> = { done: 'Done.', clear: 'Nothing due, so it counts as done.', todo: 'To do.' };
 const CELL: Record<DayCell, string> = { full: 'done', part: 'part', miss: 'miss', today: 'today' };
 const CELL_SAYS: Record<DayCell, string> = { full: 'full day', part: 'partly done', miss: 'nothing done', today: 'today' };
@@ -23,7 +48,8 @@ const DAY_MARK: Record<CourseDayStatus, string> = { done: '✓', 'partly learned
 const LESSON_MARK = { learned: '✓', 'partly learned': '◐', 'partly done': '◔', todo: '○' } as const;
 const lessonTitle = (id: string) => lessons.find(l => l.id === id)?.name ?? engine.skillById(id)?.sk ?? id;
 const countdown = (n: number | null) => (n === null ? 'no date' : n > 0 ? `T-${n}d` : n === 0 ? 'today' : 'passed');
-const ROLE: Record<string, string> = { learn: 'learn', practice: 'practice', apply: 'apply', reviews: 'reviews', review: 'reviews' };
+const stepIcon = (id: string) => ICON[(id === 'review' ? 'reviews' : id) as 'learn'] ?? ICON.reviews;
+const SHORT: Record<string, string> = { learn: 'Learn', practice: 'Practice', apply: 'Apply', reviews: 'Review', review: 'Review' };
 
 function stepGo(s: LoopStep, t: Today, a: BetaTodayActions) {
   if (s.id === 'learn') { const l = t.lessons.find(x => x.state === 'todo') ?? t.lessons[0]; if (l) a.onLesson(l.id); }
@@ -40,8 +66,12 @@ function dockLabel(t: Today) {
   return n.kind === 'lesson' ? 'Start lesson' : n.kind === 'review' ? `Reviews (${t.due})` : n.kind === 'practice' ? 'Mixed practice' : n.label;
 }
 const taskKey = (t: Today) => t.full ? 'done' : `${t.next.kind}:${t.next.kind === 'lesson' ? t.next.id : t.next.label}`;
+/* the step you are on, 1-4 (4 when the loop is full) */
+const stepNo = (t: Today) => t.full ? 4 : Math.max(0, t.steps.findIndex(s => s.id === t.nextStep)) + 1;
 
-function Hero({ t, a, more, onMore }: { t: Today; a: BetaTodayActions; more: boolean; onMore: () => void }) {
+/* ---------- the two glass cards ---------- */
+
+function Hero({ t, a, more, onMore, moreBtn }: { t: Today; a: BetaTodayActions; more: boolean; onMore: () => void; moreBtn: RefObject<HTMLButtonElement | null> }) {
   const c = engine.courseInfo(), v = c?.days[c.view];
   const resuming = !!v && (v.status === 'partly learned' || v.status === 'partly done');
   const dayNo = c && v ? `Course day ${pad(v.k + 1)} of ${c.total}` : 'Today';
@@ -50,15 +80,15 @@ function Hero({ t, a, more, onMore }: { t: Today; a: BetaTodayActions; more: boo
   const review = t.due ? `${t.due} due` : t.doneReviews ? 'caught up' : 'nothing due';
   const focusLeft = t.focus?.filter(x => !x.done) ?? [];
   return (
-    <section className="b-glass b-hero" data-z="near" data-lean="left" aria-label="Next up">
-      <span className="b-kicker" data-tone="signal">{resuming ? `Continue · ${dayNo}` : dayNo}</span>
-      <h2 className="b-h1" data-task={taskKey(t)}>{head}</h2>
+    <section className="b-glass b-hero b-slab" data-z="near" data-lean="left" aria-label="Next up">
+      <span className="b-kicker" data-tone="act">{resuming ? `Continue · ${dayNo}` : dayNo}</span>
+      <h2 className="b-headline" data-task={taskKey(t)}>{head}</h2>
       <p className="b-p">{t.reason}</p>
-      <div className="b-row">
-        <button className="b-btn" data-kind="main" onClick={() => goNext(t, a)}>{n.kind === 'lesson' && resuming ? 'Resume lesson' : dockLabel(t)} →</button>
-        <button className="b-btn" aria-expanded={more} aria-controls="b-more" onClick={onMore}>More for today</button>
+      <div className="b-row b-hero-acts">
+        <button className="b-btn" data-kind="main" data-shape="pill" onClick={() => goNext(t, a)}>{n.kind === 'lesson' && resuming ? 'Resume lesson' : dockLabel(t)} →</button>
+        <button ref={moreBtn} className="b-link" aria-expanded={more} aria-controls="b-more" onClick={onMore}>More for today</button>
       </div>
-      {/* the one-line summary (review item 1): kept as it is */}
+      {/* the one-line summary (review item 1): kept, under a hairline */}
       <p className="b-summary">
         {also.length > 0 && <span>Also today <b>{also.join(' · ')}</b></span>}
         <span>Review <b data-tone={t.due ? 'due' : 'ok'}>{review}</b></span>
@@ -69,51 +99,204 @@ function Hero({ t, a, more, onMore }: { t: Today; a: BetaTodayActions; more: boo
   );
 }
 
-/* the loop's ring: the same 0-4 count as Stable's dial, drawn as one arc */
-function Ring({ t }: { t: Today }) {
-  const r = 80, len = 2 * Math.PI * r, f = t.doneCount / 4;
+/* THE ORBIT DIAL: the loop's four steps as stations on one ring (Learn top, then clockwise). A done step lights its
+   quarter of the ring; the step you are on glows in the loud colour and its quarter fades out ahead of it. Each
+   station is a button that goes to that step, as the step cards did. */
+const R = 112, C = 150;
+const at = (i: number) => { const a = (i * 90 - 90) * Math.PI / 180; return [C + R * Math.cos(a), C + R * Math.sin(a)] as const; };
+const arc = (i: number) => { const [x1, y1] = at(i), [x2, y2] = at(i + 1); return `M${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
+function Orbit({ t, a, size = 'l' }: { t: Today; a?: BetaTodayActions; size?: 'l' | 's' }) {
+  const steps = t.steps.slice(0, 4), now = stepNo(t);
+  const label = `Today’s loop: step ${now} of 4${t.full ? ', all done' : ''}. ${t.doneCount} of 4 done.`;
   return (
-    <section className="b-glass b-orbit" data-z="mid" data-lean="right" aria-label="Today’s loop">
-      <div className="b-ring" role="img" aria-label={`Today’s loop: ${t.doneCount} of 4 steps done`}>
-        <svg viewBox="0 0 190 190" aria-hidden="true">
-          <circle cx="95" cy="95" r={r} fill="none" stroke="var(--line2)" strokeWidth="6" />
-          <circle cx="95" cy="95" r={r} fill="none" stroke={t.full ? 'var(--ok)' : 'var(--actInk)'} strokeWidth="6" strokeLinecap="round"
-            strokeDasharray={`${len * f} ${len}`} className="b-ring-arc" />
-        </svg>
-        <span className="b-ring-c"><b>{t.doneCount}/4</b><span className="b-small">Today’s loop</span></span>
-      </div>
-      <p className="b-small">{t.full ? 'All four steps done ✓' : 'Learn · Practice · Apply · Review'}</p>
-      {t.steps.some(s => s.state === 'clear') && <p className="b-small">Reviews: nothing due, so that step counts</p>}
-    </section>
-  );
-}
-
-function Steps({ t, a }: { t: Today; a: BetaTodayActions }) {
-  return (
-    <div className="b-steps" role="list" aria-label="Today’s loop">
-      {t.steps.map(s => (
-        <div key={s.id} role="listitem">
-          <button className="b-glass b-step" data-z="far" data-role={ROLE[s.id]} data-state={s.state} data-next={s.id === t.nextStep || undefined} onClick={() => stepGo(s, t, a)} title={s.detail}>
-            <span className="b-kicker"><span aria-hidden="true">{STEP_MARK[s.state]}</span> {s.name}</span>
-            <span className="b-small">{s.detail}</span>
-            <span className="b-sr">{STEP_SAYS[s.state]}</span>
-          </button>
-        </div>
-      ))}
+    <div className="b-orbitdial" data-size={size} role={a ? 'group' : 'img'} aria-label={label}>
+      <svg viewBox="0 0 300 300" aria-hidden="true">
+        <defs>
+          {steps.map((_, i) => {
+            const [x1, y1] = at(i), [x2, y2] = at(i + 1);
+            return <linearGradient key={i} id={`b-fade-${size}-${i}`} gradientUnits="userSpaceOnUse" x1={x1} y1={y1} x2={x2} y2={y2}>
+              <stop offset="0" stopColor="var(--actInk)" /><stop offset="1" stopColor="var(--actInk)" stopOpacity=".08" />
+            </linearGradient>;
+          })}
+        </defs>
+        <circle cx={C} cy={C} r={R} fill="none" stroke="var(--signalDim)" strokeWidth="1.2" />
+        <circle cx={C} cy={C} r={R - 16} fill="none" stroke="color-mix(in srgb, var(--signal) 9%, transparent)" strokeWidth="1" strokeDasharray="2 6" />
+        {steps.map((s, i) => s.state !== 'todo'
+          ? <path key={s.id} d={arc(i)} fill="none" stroke="var(--signal)" strokeWidth="2.4" strokeLinecap="round" className="b-orbit-arc" />
+          : s.id === t.nextStep ? <path key={s.id} d={arc(i)} fill="none" stroke={`url(#b-fade-${size}-${i})`} strokeWidth="2.6" strokeLinecap="round" className="b-orbit-arc" data-now /> : null)}
+      </svg>
+      <span className="b-orbit-c" aria-hidden="true"><b>{now}</b><i>/4</i></span>
+      {steps.map((s, i) => {
+        const P = ['top', 'right', 'bottom', 'left'][i];
+        const body = <><i className="b-node" /><span>{SHORT[s.id] ?? s.name}</span></>;
+        const props = { className: 'b-station', 'data-at': P, 'data-state': s.state, 'data-now': (!t.full && s.id === t.nextStep) || undefined } as const;
+        return a
+          ? <button key={s.id} {...props} onClick={() => stepGo(s, t, a)} title={s.detail} aria-label={`${s.name}: ${STEP_SAYS[s.state]} ${s.detail}`}>{body}</button>
+          : <span key={s.id} {...props} aria-hidden="true">{body}</span>;
+      })}
     </div>
   );
 }
 
-function Lessons({ t, a }: { t: Today; a: BetaTodayActions }) {
-  if (!t.lessons.length) return null;
+function Dial({ t, a }: { t: Today; a: BetaTodayActions }) {
   return (
-    <div className="b-row" aria-label="Today’s lessons">
-      {t.lessons.map(l => (
-        <button key={l.id} className="b-btn" data-size="s" onClick={() => a.onLesson(l.id)}
-          title={l.state === 'read' ? 'Read today' : l.state === 'skip' ? 'Healthy: no need to read it today' : 'To read today'}>
-          {l.state === 'read' ? '✓' : l.state === 'skip' ? '·' : '○'} {l.name}{l.state === 'skip' ? ' · healthy' : ''}
-        </button>
-      ))}
+    <section className="b-glass b-dial b-slab" data-z="near" data-lean="right" aria-label="Today’s loop">
+      <Orbit t={t} a={a} />
+      {t.steps.some(s => s.state === 'clear') && <p className="b-small b-dial-note">Reviews: nothing due, so that step counts</p>}
+    </section>
+  );
+}
+
+/* ---------- More for today: the numbered tiles ---------- */
+
+const tile = (i: number) => ({ '--i': i } as CSSProperties);
+
+function LoopTile({ t, a }: { t: Today; a: BetaTodayActions }) {
+  return (
+    <div className="b-glass b-tile" data-z="far" data-area="loop" style={tile(0)}>
+      <span className="b-kicker">1. Today’s loop</span>
+      <div className="b-looprow">
+        <Orbit t={t} size="s" />
+        <ul className="b-steplist" aria-label="Today’s loop steps">
+          {t.steps.map(s => (
+            <li key={s.id}>
+              <button className="b-steprow" data-state={s.state} data-next={(!t.full && s.id === t.nextStep) || undefined} onClick={() => stepGo(s, t, a)}>
+                <span className="b-stepicon"><Icon d={stepIcon(s.id)} /></span>
+                <span className="b-grow" title={s.detail}><b>{s.name}</b><small>{s.detail}</small></span>
+                {s.state !== 'todo' && <span className="b-stepmark" aria-hidden="true">✓</span>}
+                <span className="b-sr">{STEP_SAYS[s.state]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {t.lessons.length > 0 && (
+        <div className="b-chips" aria-label="Today’s lessons">
+          {t.lessons.map(l => (
+            <button key={l.id} className="b-chipbtn" data-state={l.state} onClick={() => a.onLesson(l.id)}
+              title={l.state === 'read' ? 'Read today' : l.state === 'skip' ? 'Healthy: no need to read it today' : 'To read today'}>
+              {l.state === 'read' ? '✓ ' : ''}{l.name}{l.state === 'skip' ? ' · healthy' : ''}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StreakTile({ t }: { t: Today }) {
+  const n = { full: 0, part: 0, miss: 0, today: 0 };
+  for (const c of t.strip) n[c.cell]++;
+  return (
+    <div className="b-glass b-tile b-tile-c" data-z="far" data-area="streak" style={tile(1)}>
+      <span className="b-kicker">2. Streak · last 14 days</span>
+      <span className="b-num">{t.streak} day{t.streak === 1 ? '' : 's'} <small>· best {t.best}</small></span>
+      <div className="b-strip" role="img" aria-label={`Last 14 days: ${n.full} full, ${n.part} partly done, ${n.miss} with nothing done`}>
+        {t.strip.map(c => <i key={c.day} data-s={CELL[c.cell]} data-now={c.cell === 'today' || undefined} title={`${c.day}: ${CELL_SAYS[c.cell]}`} />)}
+      </div>
+      <span className="b-small">A streak day needs the whole loop.</span>
+    </div>
+  );
+}
+
+function ReviewsTile({ t, a }: { t: Today; a: BetaTodayActions }) {
+  return (
+    <div className="b-glass b-tile b-tile-c" data-z="far" data-area="reviews" style={tile(2)}>
+      <span className="b-kicker">3. Reviews due</span>
+      {t.due || t.doneReviews ? <>
+        <span className="b-num" data-tone={t.due ? 'due' : 'ok'}>{t.due}<small> due · {t.doneReviews}/{t.reviewCap} done today</small></span>
+        <span className="b-small">{t.reviewed ? 'Handled for today.' : `Clear them, or do ${t.reviewCap}.`}</span>
+      </> : <>
+        <span className="b-bigicon" data-tone="ok"><Icon d={ICON.check} /></span>
+        <span className="b-small">Nothing due</span>
+      </>}
+      <button className="b-btn" data-size="s" onClick={a.onReview}>Open Review →</button>
+    </div>
+  );
+}
+
+function TracksTile({ t, a }: { t: Today; a: BetaTodayActions }) {
+  const basis = t.weak.some(w => w.tried);
+  return (
+    <div className="b-glass b-tile" data-z="far" data-area="tracks" style={tile(6)}>
+      <span className="b-kicker">4. {basis ? 'Weakest tracks · Level 1' : 'Tracks to start · Level 1'}</span>
+      <ul className="b-list">
+        {t.weak.map(w => (
+          <li key={w.track.id}>
+            <button className="b-rowbtn" onClick={() => a.onStudy(w.track.id)} title={`Study ${w.track.name}`}>
+              <span className="b-chip">{w.track.tag}</span>
+              <b className="b-grow">{w.track.name}</b>
+              <span className="b-small">{w.tried ? `${w.retained}% retained` : 'Not practiced yet'}</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function LabTile({ t, a }: { t: Today; a: BetaTodayActions }) {
+  return (
+    <div className="b-glass b-tile" data-z="far" data-area="lab" style={tile(3)}>
+      <span className="b-kicker">5. Suggested lab · optional</span>
+      {t.lab ? <>
+        <div className="b-labrow">
+          <span className="b-bigicon"><Icon d={ICON.flask} /></span>
+          <span className="b-col" data-gap="s"><b>{t.lab.title}</b><span className="b-small">{t.lab.summary}</span></span>
+        </div>
+        <button className="b-btn" data-size="s" data-wide onClick={() => t.lab && a.onLab(t.lab.id)}>Open in Hands-on →</button>
+      </> : <span className="b-small">No lab suggested today. Every lab is in Hands-on, in Ubuntu (WSL).</span>}
+    </div>
+  );
+}
+
+function ResourcesTile() {
+  return (
+    <div className="b-glass b-tile" data-z="far" data-area="res" style={tile(4)}>
+      <span className="b-kicker">6. Free resources</span>
+      <ul className="b-list">
+        {RESOURCES.map(r => (
+          <li key={r.href}>
+            <a className="b-rowbtn b-res" href={r.href} target="_blank" rel="noopener noreferrer">
+              <span className="b-resicon"><Icon d={r.d} /></span>
+              <span className="b-grow" title={r.note}><b>{r.name}</b><small>{r.note}</small></span>
+              <Icon d={ICON.out} className="b-out" />
+              <span className="b-sr">(opens in a new tab)</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ExamTile({ t }: { t: Today }) {
+  const id = 'b-examdate';
+  return (
+    <div className="b-glass b-tile" data-z="far" data-area="count" style={tile(5)}>
+      <span className="b-kicker">7. Security+ SY0-801 · countdown</span>
+      <div className="b-countrow">
+        <span className="b-bigicon"><Icon d={ICON.cal} /></span>
+        <span className="b-countnum">{countdown(t.examDays)}{t.examDate && <small>{t.examDate}</small>}</span>
+        <span className="b-grow" />
+        <label className="b-sr" htmlFor={id}>Exam date</label>
+        <input id={id} className="b-input" type="date" value={t.examDate} min={t.today} onChange={e => setExamDate(e.target.value)} title="Set target date" />
+        {t.examDate && <button className="b-btn" data-size="s" onClick={() => setExamDate('')}>Remove</button>}
+      </div>
+    </div>
+  );
+}
+
+/* kept from the old More section: exam focus (only while an exam date is ahead) and the course's day plan */
+function Focus({ t, a }: { t: Today; a: BetaTodayActions }) {
+  const stops = t.focus; if (!stops) return null;
+  const left = stops.filter(x => !x.done), mins = left.reduce((n, x) => n + x.mins, 0), first = left[0];
+  return (
+    <div className="b-glass b-tile" data-z="far" data-area="wide" style={tile(7)}>
+      <span className="b-kicker">8. Security+ exam focus · {left.length ? `about ${mins} min left` : 'done today ✓'}</span>
+      <ol className="b-list" aria-label="Exam-focus stops">{stops.map(x => <li key={x.k}>{x.done ? '✓ ' : ''}{x.name}</li>)}</ol>
+      {first && <button className="b-btn" data-size="s" onClick={a.onStable}>{stops.some(x => x.done) ? 'Continue' : 'Start'}: {first.name.replace(/^Weakest Security\+ skill: /, 'weakest skill')} →</button>}
     </div>
   );
 }
@@ -125,8 +308,8 @@ function Path() {
   const v = c.days[c.view];
   const recentMissed = c.missed.slice(-4).map(m => m.day.slice(5)).join(', ');
   return (
-    <details className="b-glass b-tile" data-z="far" data-span="full">
-      <summary className="b-kicker">View day plan · Day {Math.min(c.current, c.total - 1) + 1} of {c.total}{c.behind ? ' · catching up: half XP until it’s done' : ''}</summary>
+    <details className="b-glass b-tile" data-z="far" data-area="wide" style={tile(8)}>
+      <summary className="b-kicker">Day plan · Day {Math.min(c.current, c.total - 1) + 1} of {c.total}{c.behind ? ' · catching up: half XP until it’s done' : ''}</summary>
       <div className="b-row" role="list" aria-label="Path days">
         {shown.map(d => (
           <span role="listitem" key={d.k}>
@@ -146,133 +329,132 @@ function Path() {
   );
 }
 
-function Focus({ t, a }: { t: Today; a: BetaTodayActions }) {
-  const stops = t.focus; if (!stops) return null;
-  const left = stops.filter(x => !x.done), mins = left.reduce((n, x) => n + x.mins, 0), first = left[0];
+/* THE GLASS FLOOR: one glass plane across the whole floor of the stage, from the pair's feet to the frame. Its grid
+   runs to a vanishing point behind the pair, the horizon is a lit line, and each card throws a pool of light on it. */
+const FLOOR_V = Array.from({ length: 31 }, (_, i) => i - 15);
+const FLOOR_H = Array.from({ length: 10 }, (_, k) => 300 * Math.pow((k + 1) / 10, 1.8));
+function Floor() {
   return (
-    <div className="b-glass b-tile" data-z="far" data-span="full">
-      <span className="b-kicker">Security+ exam focus · first while your exam date is ahead · {left.length ? `about ${mins} min left` : 'done today ✓'}</span>
-      <ol className="b-list" aria-label="Exam-focus stops">{stops.map(x => <li key={x.k}>{x.done ? '✓ ' : ''}{x.name}</li>)}</ol>
-      {first && <button className="b-btn" data-size="s" onClick={a.onStable}>{stops.some(x => x.done) ? 'Continue' : 'Start'}: {first.name.replace(/^Weakest Security\+ skill: /, 'weakest skill')} →</button>}
-    </div>
+    <svg className="b-floor" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="b-floorfill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style={{ stopColor: 'var(--hover)', stopOpacity: .9 }} />
+          <stop offset=".55" style={{ stopColor: 'var(--panel2)', stopOpacity: .55 }} />
+          <stop offset="1" style={{ stopColor: 'var(--bg)', stopOpacity: .25 }} />
+        </linearGradient>
+        <radialGradient id="b-pool-a"><stop offset="0" style={{ stopColor: 'var(--actHi)', stopOpacity: .32 }} /><stop offset="1" style={{ stopColor: 'var(--actHi)', stopOpacity: 0 }} /></radialGradient>
+        <radialGradient id="b-pool-b"><stop offset="0" style={{ stopColor: 'var(--signal)', stopOpacity: .28 }} /><stop offset="1" style={{ stopColor: 'var(--signal)', stopOpacity: 0 }} /></radialGradient>
+        <linearGradient id="b-floorfade" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset=".1" stopColor="#fff" stopOpacity="1" />
+          <stop offset=".9" stopColor="#fff" stopOpacity="1" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <mask id="b-floormask"><rect width="1000" height="300" fill="url(#b-floorfade)" /></mask>
+      </defs>
+      <g mask="url(#b-floormask)">
+        <rect width="1000" height="300" fill="url(#b-floorfill)" />
+        <ellipse cx="300" cy="34" rx="250" ry="80" fill="url(#b-pool-a)" />
+        <ellipse cx="700" cy="34" rx="250" ry="80" fill="url(#b-pool-b)" />
+        {FLOOR_V.map(i => <line key={i} className="b-floorline" x1={500 + i * 34} y1="0" x2={500 + i * 130} y2="300" />)}
+        {FLOOR_H.map(y => <line key={y} className="b-floorline" x1="0" x2="1000" y1={y} y2={y} />)}
+        <polygon points="120,300 330,0 380,0 230,300" fill="#fff" opacity=".025" />
+        <polygon points="760,300 640,0 660,0 800,300" fill="#fff" opacity=".02" />
+        <line className="b-horizon" x1="0" x2="1000" y1="0.6" y2="0.6" />
+      </g>
+    </svg>
   );
 }
 
-function Streak({ t }: { t: Today }) {
-  const n = { full: 0, part: 0, miss: 0, today: 0 };
-  for (const c of t.strip) n[c.cell]++;
-  return (
-    <div className="b-glass b-tile" data-z="far">
-      <span className="b-kicker">Streak · last 14 days</span>
-      <span className="b-num" data-tone="xp">{t.streak}<small> day{t.streak === 1 ? '' : 's'} · best {t.best}</small></span>
-      <div className="b-strip" role="img" aria-label={`Last 14 days: ${n.full} full, ${n.part} partly done, ${n.miss} with nothing done`}>
-        {t.strip.map(c => <i key={c.day} data-s={CELL[c.cell]} data-now={c.cell === 'today' || undefined} title={`${c.day}: ${CELL_SAYS[c.cell]}`} />)}
-      </div>
-      <span className="b-small">A streak day needs the whole loop: learn, practice, apply, reviews.</span>
-    </div>
-  );
+/* ---------- the stage ---------- */
+
+const dayLabel = () => new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+/* THE FIT: Today is one view, never a scroll. On a short window, if the stage is still taller than the page, the
+   whole scene is zoomed down just enough to fit (never below 62%). A phone scrolls like any page. */
+function useFitToPage(scene: RefObject<HTMLDivElement | null>, ready: boolean) {
+  useLayoutEffect(() => {
+    const el = scene.current, page = el?.closest<HTMLElement>('.b-page');
+    if (!el || !page) return;
+    const fit = () => {
+      el.style.zoom = '';
+      if (matchMedia('(max-width: 760px)').matches) return;
+      // a few passes: the floor and the page's padding don't shrink with the scene, so one guess can fall short
+      for (let pass = 0; pass < 4; pass++) {
+        const over = page.scrollHeight - page.clientHeight;
+        if (over <= 0) return;
+        const z = parseFloat(el.style.zoom || '1'), h = el.getBoundingClientRect().height;
+        el.style.zoom = String(Math.max(.62, z * (h - over - 1) / h));
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(page);
+    return () => { ro.disconnect(); el.style.zoom = ''; };
+  }, [scene, ready]);
 }
 
-function Reviews({ t, a }: { t: Today; a: BetaTodayActions }) {
-  return (
-    <div className="b-glass b-tile" data-z="far">
-      <span className="b-kicker">Reviews due</span>
-      {t.due || t.doneReviews ? <>
-        <span className="b-num" data-tone={t.due ? 'due' : 'ok'}>{t.due ? '◐ ' : '✓ '}{t.due}<small> · {t.doneReviews}/{t.reviewCap} done today</small></span>
-        <span className="b-small">{t.reviewed ? 'Handled for today.' : 'Clear them, or do ' + t.reviewCap + '.'} Due cards, mistake retries and fading questions.</span>
-      </> : <>
-        <span className="b-num" data-tone="ok">✓ <small>Nothing due</small></span>
-        <span className="b-small">An empty queue counts as today’s review step. Cards and questions come due here after you study them.</span>
-      </>}
-      <button className="b-btn" data-size="s" onClick={a.onReview}>Open Review →</button>
-    </div>
-  );
-}
-
-function Weakest({ t, a }: { t: Today; a: BetaTodayActions }) {
-  const basis = t.weak.some(w => w.tried);
-  return (
-    <div className="b-glass b-tile" data-z="far">
-      <span className="b-kicker">{basis ? 'Weakest tracks · retained now, Level 1' : 'Tracks to start · Level 1'}</span>
-      <ul className="b-list">
-        {t.weak.map(w => (
-          <li key={w.track.id}>
-            <button className="b-rowbtn" onClick={() => a.onStudy(w.track.id)} title={`Study ${w.track.name}`}>
-              <span className="b-chip">{w.track.tag}</span>
-              <span className="b-grow"><b>{w.track.name}</b> <span className="b-small">{w.tried ? `${w.retained}% of Level 1 retained` : 'Not practiced yet'}</span></span>
-              <span aria-hidden="true">→</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Exam({ t }: { t: Today }) {
-  const id = 'b-examdate';
-  return (
-    <div className="b-glass b-tile" data-z="far">
-      <span className="b-kicker">Security+ SY0-801 · countdown</span>
-      <span className="b-num">{countdown(t.examDays)}{t.examDate && <small> · {t.examDate}</small>}</span>
-      <div className="b-row">
-        <label className="b-sr" htmlFor={id}>Exam date</label>
-        <input id={id} className="b-input" type="date" value={t.examDate} min={t.today} onChange={e => setExamDate(e.target.value)} />
-        {t.examDate && <button className="b-btn" data-size="s" onClick={() => setExamDate('')}>Remove</button>}
-      </div>
-    </div>
-  );
-}
-
-function Lab({ t, a }: { t: Today; a: BetaTodayActions }) {
-  if (!t.lab) return null;
-  return (
-    <div className="b-glass b-tile" data-z="far">
-      <span className="b-kicker">Suggested lab · optional, in Ubuntu (WSL)</span>
-      <b>{t.lab.title}</b>
-      <span className="b-small">{t.lab.summary}</span>
-      <button className="b-btn" data-size="s" onClick={() => t.lab && a.onLab(t.lab.id)}>Open in Hands-on →</button>
-    </div>
-  );
-}
-
-export function BetaTodayStage({ today: t, actions }: { today: Today; actions: BetaTodayActions }) {
-  const [more, setMore] = useState(false);
+export function BetaTodayStage({ today: t, actions, more, setMore }: { today: Today; actions: BetaTodayActions; more: boolean; setMore: (on: boolean) => void }) {
   useEffect(() => { if (!engine.courseInfo()) startCourse(); }, []);
+  /* THE SWITCH: the two cards and the sheet stay in the page; data-view says which is in front and beta.css moves
+     them. Focus follows: into the sheet as it opens, back to "More for today" as it closes. */
+  const moreBtn = useRef<HTMLButtonElement>(null), close = useRef<HTMLButtonElement>(null), first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    (more ? close.current : moreBtn.current)?.focus({ preventScroll: true });
+  }, [more]);
+  const scene = useRef<HTMLDivElement>(null);
+  useFitToPage(scene, t.ready);
   if (!t.ready) return <p className="b-p">Making today’s plan…</p>;
   return (
-    <div className="b-col">
-      <div className="b-today">
-        <Hero t={t} a={actions} more={more} onMore={() => setMore(m => !m)} />
-        <Ring t={t} />
-      </div>
-      <Steps t={t} a={actions} />
-      <Lessons t={t} a={actions} />
-      <div id="b-more" className="b-col" role="region" aria-label="More for today" hidden={!more}>
-        <Focus t={t} a={actions} />
-        <Path />
-        <div className="b-rows">
-          <Streak t={t} />
-          <Reviews t={t} a={actions} />
-          <Weakest t={t} a={actions} />
-          <Exam t={t} />
-          <Lab t={t} a={actions} />
+    <div ref={scene} className="b-scene" data-view={more ? 'more' : 'today'}>
+      <div className="b-todaylayer" inert={more} aria-hidden={more || undefined}>
+        <div className="b-framehead">
+          <span className="b-badge"><Icon d={ICON.cal} /> Today</span>
+          <span className="b-crumb">Today <i aria-hidden="true">›</i> {dayLabel()}</span>
+          <span className="b-grow" />
+          <span className="b-badge">Streak {t.streak}</span>
+          <span className="b-badge">SY0-801 {countdown(t.examDays)}</span>
+        </div>
+        <div className="b-pair">
+          <Floor />
+          {/* each card hangs in a hinge (b-swing) that opens outward like a door when the sheet comes through */}
+          <div className="b-swing" data-side="left"><Hero t={t} a={actions} more={more} onMore={() => setMore(true)} moreBtn={moreBtn} /></div>
+          <div className="b-swing" data-side="right"><Dial t={t} a={actions} /></div>
         </div>
       </div>
+      <section id="b-more" className="b-sheet" inert={!more} aria-hidden={!more || undefined} aria-labelledby="b-more-title">
+        <header className="b-sheethead">
+          <h2 id="b-more-title" className="b-sheettitle">More for today</h2>
+          <button ref={close} className="b-btn b-close" data-kind="quiet" onClick={() => setMore(false)} aria-label="Close More for today" title="Close (Esc)">✕</button>
+        </header>
+        <div className="b-tiles">
+          <LoopTile t={t} a={actions} />
+          <StreakTile t={t} />
+          <ReviewsTile t={t} a={actions} />
+          <TracksTile t={t} a={actions} />
+          <LabTile t={t} a={actions} />
+          <ResourcesTile />
+          <ExamTile t={t} />
+          <Focus t={t} a={actions} />
+          <Path />
+        </div>
+      </section>
     </div>
   );
 }
 
-export function BetaTodayDock({ today: t, actions }: { today: Today; actions: BetaTodayActions }) {
+export function BetaTodayDock({ today: t, actions, more }: { today: Today; actions: BetaTodayActions; more: boolean }) {
   return (
     <>
       <span className="b-count" role="img" aria-label={`Today’s loop: ${t.doneCount} of 4 steps done`}><b>{pad(t.doneCount)}</b>/04</span>
-      <div className="b-progress b-grow" aria-hidden="true">
+      <div className="b-segs" aria-hidden="true">
         {(t.steps.length ? t.steps : [null, null, null, null]).map((s, i) =>
-          <i key={s?.id ?? i} data-r={s?.state === 'done' ? 'right' : s?.state === 'clear' ? 'right' : undefined} data-now={(s && s.id === t.nextStep) || undefined} />)}
+          <i key={s?.id ?? i} data-done={(s && s.state !== 'todo') || undefined} data-now={(s && !t.full && s.id === t.nextStep) || undefined} />)}
       </div>
-      <button className="b-btn" onClick={() => actions.onStudy(t.weak[0]?.track.id ?? 'sec')} title="A study session on your weakest track">▸ Study</button>
-      <button className="b-btn" onClick={actions.onReview}>Review</button>
+      <span className="b-grow" />
+      {!more && <>
+        <button className="b-btn" data-kind="quiet" onClick={() => actions.onStudy(t.weak[0]?.track.id ?? 'sec')} title="A study session on your weakest track">Study</button>
+        <button className="b-btn" onClick={actions.onReview}>Review</button>
+      </>}
       <button className="b-btn" data-kind="main" disabled={!t.ready} onClick={() => goNext(t, actions)} title={t.next.label}>
         <span data-task={taskKey(t)}>{dockLabel(t)}</span> <kbd>Enter</kbd>
       </button>

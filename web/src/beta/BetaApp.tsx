@@ -1,14 +1,16 @@
 /* SKILLQUEST BETA: the 3D glass edition. Its own shell, pages and styles (beta.css); it shares only the data with
    Stable: the saved progress, the questions, lessons and labs, and the review schedule. Features that live only in
    Stable (drills, job prep, practice paths) hand over to Stable with switchEdition('stable'). */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { tracks } from '../data/model';
 import { engine } from '../engine/engine';
 import { useGuide } from '../guide/lessons';
 import { useLabs } from '../handson/labs';
 import { useReview } from '../review/journal';
 import { ToastHost } from '../shell/Toast';
-import { Icon, SCREENS } from '../shell/AppShell';
+import { Icon, SCREENS, pad } from '../shell/AppShell';
+import { FieldKit } from '../ref/FieldKit';
+import type { KeyContext } from '../ref/reference';
 import { useGlide } from '../motion/hooks';
 import { buildDueQueue } from '../state/record';
 import { useProgress } from '../state/store';
@@ -16,7 +18,7 @@ import { useSession } from '../study/useSession';
 import { useToday } from '../today/loop';
 import { switchEdition } from '../edition';
 import { BetaStudyDock, BetaStudyStage } from './BetaStudy';
-import { BetaTodayDock, BetaTodayStage } from './BetaToday';
+import { BetaTodayDock, BetaTodayStage, ICON } from './BetaToday';
 import { BetaGuideDock, BetaGuideStage } from './BetaGuide';
 import { BetaHandsOnDock, BetaHandsOnStage } from './BetaHandsOn';
 import { BetaReviewDock, BetaReviewStage } from './BetaReview';
@@ -69,11 +71,54 @@ function useCalm() {
   return [calm, setCalm] as const;
 }
 
+/* the wide sidebar needs the room: from 1100px wide (Stable opens its rail from 1024px) */
+function useMedia(q: string) {
+  const [on, setOn] = useState(() => matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q), f = () => setOn(m.matches); m.addEventListener('change', f); f(); return () => m.removeEventListener('change', f); }, [q]);
+  return on;
+}
+/* THE RAIL'S SHAPE, drawn to its real size so the steps stay at 45 degrees at any height: the panel and its lit
+   edge are one SVG behind the rail. The edge runs straight, steps out, bows through the middle to a notch at its
+   widest point, and steps back in at the foot; a fainter line follows just inside it. */
+function RailShape({ rail }: { rail: RefObject<HTMLElement | null> }) {
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  /* an effect, not a layout effect: the rail is a later sibling, so its ref is only attached once this commit is done */
+  useEffect(() => {
+    const el = rail.current; if (!el) return;
+    const ro = new ResizeObserver(() => setBox({ w: el.offsetWidth, h: el.offsetHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rail]);
+  const { w, h } = box;
+  if (!w || h < 300) return null;
+  const big = w > 150, step = big ? 12 : 6, bow = big ? 24 : 10, top = big ? 70 : 54;
+  const e = w - 1, o = e + step, b = e + bow, m = Math.round(h / 2);
+  const run = `V${top} L${o} ${top + step} V${m - 150} C${o} ${m - 80} ${b} ${m - 70} ${b} ${m - 18} L${b - 7} ${m} L${b} ${m + 18} C${b} ${m + 70} ${o} ${m + 80} ${o} ${m + 150} V${h - top - step} L${e} ${h - top} V${h}`;
+  return (
+    <svg className="b-railshape" width={w + bow + 12} height={h} aria-hidden="true">
+      <defs>
+        <linearGradient id="b-railfill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" style={{ stopColor: 'var(--panel)' }} /><stop offset="1" style={{ stopColor: 'var(--deep)' }} />
+        </linearGradient>
+      </defs>
+      <path className="b-railshape-fill" d={`M0 0 L${e} 0 ${run} L0 ${h} Z`} fill="url(#b-railfill)" />
+      <path className="b-railshape-inner" d={`M${e} 0 ${run}`} transform="translate(-6 0)" fill="none" />
+      <path className="b-railshape-line" d={`M${e} 0 ${run}`} fill="none" />
+      <path className="b-railshape-tick" d={`M${b + 6} ${m - 10} V${m + 10} M${o + 5} ${top + step + 10} V${top + step + 34} M${o + 5} ${h - top - step - 34} V${h - top - step - 10}`} fill="none" />
+    </svg>
+  );
+}
+
+const KIT_HERE: Record<Page, KeyContext> = { today: 'today', study: 'study', handson: 'labs', review: 'review', guide: 'guide' };
+const TRACK_SAYS = { read: 'Read', skip: 'Healthy', todo: 'To read' } as const;
+
 export function BetaApp() {
   const [accent, setAccent] = useAccent();
   const [page, setPageRaw] = useState<Page>('today');
   const [from, setFrom] = useState<Page | null>(null);
-  const setPage = (p: Page) => { setFrom(null); setPageRaw(p); };
+  /* MORE FOR TODAY: open over Today only, and closed whenever you leave it */
+  const [more, setMoreRaw] = useState(false);
+  const setPage = (p: Page) => { setFrom(null); setPageRaw(p); setMoreRaw(false); };
   const [trackId, setTrackId] = useState('sec');
   const session = useSession(trackId);
   const bench = useLabs();
@@ -85,11 +130,19 @@ export function BetaApp() {
 
   const changeTrack = (id: string) => { setTrackId(id); session.restart(id); };
   /* a session started from another page remembers it, and the finished session offers the way back */
-  const studyTrack = (id: string) => { changeTrack(tracks.some(t => t.id === id) ? id : trackId); setFrom(page === 'study' ? null : page); setPageRaw('study'); };
-  const studyDue = () => { session.restartWith(buildDueQueue()); setFrom(page === 'study' ? null : page); setPageRaw('study'); };
+  const studyTrack = (id: string) => { changeTrack(tracks.some(t => t.id === id) ? id : trackId); setFrom(page === 'study' ? null : page); setPageRaw('study'); setMoreRaw(false); };
+  const studyDue = () => { session.restartWith(buildDueQueue()); setFrom(page === 'study' ? null : page); setPageRaw('study'); setMoreRaw(false); };
   const openLab = useCallback((id: string) => { bench.select(id); setPage('handson'); }, [bench.select]);
   const openLesson = (id: string) => { guide.select(id); setPage('guide'); };
   const label = PAGES.find(p => p.id === page)!.label;
+  /* THE SIDEBAR: wide (Stable's open rail: names, today's lessons, Kit and Look) when the window has room, narrow
+     (icons) on a smaller window and while More for today is open, so the sheet gets the width */
+  const roomy = useMedia('(min-width: 1100px)');
+  const rail = roomy && !(page === 'today' && more) ? 'wide' : 'narrow';
+  /* today's lessons as Stable's skill track builds them: the lesson open in the Guide is the one you are on, otherwise
+     the first one still to read */
+  const openIn = page === 'guide' && guide.view !== 'list' && guide.lesson ? guide.lesson.id : null;
+  const nowLesson = openIn ?? today.track.find(l => l.state !== 'read' && l.state !== 'skip')?.id;
 
   useEffect(() => {
     document.title = `SkillQuest · ${label}${page === 'today' && today.due > 0 ? ` (${today.due} due)` : ''}`;
@@ -99,8 +152,8 @@ export function BetaApp() {
      the shell; beta.css turns it into a small rotation per card, and zeroes it on touch, on a phone and in calm. */
   const app = useRef<HTMLDivElement>(null);
   /* the rail's one current-page marker glides from the page you were on to the one you chose (Stable's useGlide) */
-  const navlist = useRef<HTMLDivElement>(null);
-  const pill = useGlide<HTMLSpanElement>(navlist, '[aria-current="page"]', page);
+  const navlist = useRef<HTMLDivElement>(null), railEl = useRef<HTMLElement>(null);
+  const pill = useGlide<HTMLSpanElement>(navlist, '[aria-current="page"]', `${page}:${rail}`);
   useEffect(() => {
     if (calm) { app.current?.style.setProperty('--mx', '0'); app.current?.style.setProperty('--my', '0'); return; }
     const fine = matchMedia('(hover: hover) and (pointer: fine)');
@@ -132,7 +185,11 @@ export function BetaApp() {
       const k = e.key.toLowerCase();
       const main = () => { const b = document.querySelector<HTMLButtonElement>('.b-dock [data-kind="main"]'); if (b && !b.disabled) b.click(); };
       if (page === 'handson') { if (k === 'h') bench.hint(); return; }
-      if (page === 'today') { if (k === 'enter' && !el?.closest('button, input')) main(); return; }
+      if (page === 'today') {
+        if (k === 'escape' && more) { setMoreRaw(false); return; }
+        if (k === 'enter' && !el?.closest('button, input, a')) main();
+        return;
+      }
       if (page === 'review') {
         if (el?.closest('button') && (k === 'enter' || k === ' ')) return;
         if (review.retry && !review.retry.answered && k >= '1' && k <= '9') review.pick(Number(k) - 1);
@@ -156,7 +213,7 @@ export function BetaApp() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [page, review, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch]);
+  }, [page, more, review, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch]);
 
   /* THE TOP BAR'S NUMBERS, the same as Stable's per page. Right is green, missed red, due amber: the role colours. */
   const due = (n: number): BStat['tone'] => (n ? 'due' : 'ok');
@@ -196,8 +253,8 @@ export function BetaApp() {
     dock = <BetaStudyDock session={session} onRestart={() => changeTrack(trackId)} back={back} />;
   } else if (page === 'today') {
     const actions = { onLesson: openLesson, onReview: () => setPage('review'), onStudy: studyTrack, onLab: openLab, onStable: toStable };
-    stage = <BetaTodayStage today={today} actions={actions} />;
-    dock = <BetaTodayDock today={today} actions={actions} />;
+    stage = <BetaTodayStage today={today} actions={actions} more={more} setMore={setMoreRaw} />;
+    dock = <BetaTodayDock today={today} actions={actions} more={more} />;
   } else if (page === 'guide') {
     stage = <BetaGuideStage guide={guide} onLab={openLab} onStable={toStable} />;
     dock = <BetaGuideDock guide={guide} />;
@@ -213,11 +270,12 @@ export function BetaApp() {
     <>
       <div className="b-haze" aria-hidden="true" />
       <div className="b-light" aria-hidden="true" />
-      <div ref={app} className="b-app" data-page={page}>
+      <div ref={app} className="b-app" data-page={page} data-rail={rail} data-more={(page === 'today' && more) || undefined}>
         {/* Stable's Watchfloor rail, in Beta's materials: full height, the outer edge bowing out, the SQ monogram,
             Stable's line icons over small mono labels, and one marker that glides to the current page */}
-        <nav className="b-rail" aria-label="Pages">
-          <span className="b-logo" aria-hidden="true">SQ</span>
+        <RailShape rail={railEl} />
+        <nav ref={railEl} className="b-rail" aria-label="Pages">
+          <span className="b-logo" aria-hidden="true"><span className="b-logo-full">SkillQuest</span><span className="b-logo-short">SQ</span></span>
           <div className="b-navlist" ref={navlist}>
             <span ref={pill} className="b-navpill" aria-hidden="true" />
             {PAGES.map(p => (
@@ -225,6 +283,30 @@ export function BetaApp() {
                 <Icon d={p.d} /><span>{p.label}</span>
               </button>
             ))}
+          </div>
+          {/* TODAY'S LESSONS (Stable's skill track): numbered stations on a dotted line; one opens that lesson in the Guide */}
+          {today.track.length > 0 && (
+            <div className="b-railtrack">
+              <span className="b-raillabel">Lessons</span>
+              <ol aria-label="Today’s lessons">
+                {today.track.map((l, i) => {
+                  const state = l.state === 'read' || l.state === 'skip' ? l.state : 'todo';
+                  return (
+                    <li key={l.id}>
+                      <button className="b-station2" data-state={state} data-now={l.id === nowLesson || undefined} aria-current={l.id === openIn ? 'true' : undefined}
+                        onClick={() => openLesson(l.id)} title={`${l.name}: ${TRACK_SAYS[state].toLowerCase()}`}>
+                        <i aria-hidden="true">{state === 'read' ? '✓' : pad(i + 1)}</i>
+                        <span><b>{l.name}</b><small>{TRACK_SAYS[state]}</small></span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+          <div className="b-railfoot">
+            <FieldKit closed={false} here={KIT_HERE[page]} />
+            <button className="b-railbtn" popoverTarget="b-settings" aria-label="Look and settings"><Icon d={ICON.look} /><span>Look</span></button>
           </div>
         </nav>
 
@@ -241,7 +323,7 @@ export function BetaApp() {
               </select>
             )}
             <span className="b-tag" title="The 3D glass version. Same progress as Stable.">Beta</span>
-            <button className="b-btn" data-kind="quiet" popoverTarget="b-settings" aria-label="Settings">⚙</button>
+            <button className="b-btn b-gear" data-kind="quiet" popoverTarget="b-settings" aria-label="Settings">⚙</button>
           </span>
         </header>
         <div id="b-settings" popover="auto" className="b-pop" aria-label="Settings">
