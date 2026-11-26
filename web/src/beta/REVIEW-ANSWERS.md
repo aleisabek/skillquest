@@ -135,3 +135,29 @@ Alei supplied a tools-and-rules guide (uicolors.app, coolors.co, khroma.co, and 
 - **Not used:**
   - Khroma learns Alei's own taste from 50 picks, so that is for her to try.
   - Coolors suits browsing whole new palettes, which this round didn't need.
+
+**No longer monochrome: a real second colour and a contrasting loud one**
+The direction note (2026-11-26, "the Beta still reads as monochrome") found that each look was one hue plus dark: the button, the ring, the dots and the bars all shared it, and there was no visible 30% second colour. Changes, with the highlights, shadows and glass depth left exactly as they were:
+- **Four looks, each a room, a shared second colour and a contrasting loud colour:**
+  - **Forest:** a green room with a **brass** loud. This is the default.
+  - **Midnight:** a navy room with an **amethyst** loud.
+  - **Wine:** a wine-black room with a **teal** loud.
+  - **Graphite:** a graphite room with a **cobalt** loud.
+  - The loud colours come from their own uicolors.app scales. Each is a different hue from its room and from Steel Mist.
+- **30% second, Steel Mist (#9fb4c7) in every look, used visibly:**
+  - secondary text;
+  - headings, progress, dots and borders;
+  - the current page in the rail;
+  - the frame brackets;
+  - a mist tint on the flat panels and the four step cards.
+- **10% loud, only where it draws the eye:**
+  - the main button;
+  - the Today ring;
+  - the current step card.
+  - The other step cards are quiet mist, whatever their role. XP and the streak are now plain ink, so there is only one loud colour per screen.
+- **WCAG:**
+  - button labels on their fill: 4.5:1 or better (Wine's teal is the lowest);
+  - the loud ink on the room: 7.7:1 or better;
+  - Steel Mist on every room: 8.7:1 or better.
+- **Kept:** right, missed and due keep their colours, because they carry meaning.
+- **Reset:** the setting is now called **Look**. An old saved choice falls back to Forest.

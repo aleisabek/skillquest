@@ -31,17 +31,17 @@ export const PAGES: { id: Page; label: string; d: string }[] = [
   { id: 'review', label: 'Review', d: iconOf('review') },
   { id: 'guide', label: 'Guide', d: iconOf('guide') },
 ];
-/* THE BUTTON COLOUR: the one next action (and the brand, links and frame) in one of four dark, polished metals. Saved on
-   this device and set on <html> in a layout effect, before the first paint, so the page never flashes the wrong one.
-   An old saved choice from the first, light set (violet, gold…) is not in the list, so it falls back to the default. */
+/* THE LOOK (60-30-10): a dark room, Steel Mist as the second colour, and one loud colour that contrasts with the room
+   for the one next action. Saved on this device and set on <html> in a layout effect, before the first paint, so the
+   page never flashes the wrong one. An old saved choice (emerald, cobalt…) is not in the list, so it falls back to Forest. */
 const ACCENTS = [
-  { id: 'emerald', name: 'Emerald' }, { id: 'cobalt', name: 'Cobalt' }, { id: 'crimson', name: 'Crimson' }, { id: 'gunmetal', name: 'Gunmetal' },
+  { id: 'forest', name: 'Forest · brass' }, { id: 'midnight', name: 'Midnight · amethyst' }, { id: 'wine', name: 'Wine · teal' }, { id: 'graphite', name: 'Graphite · cobalt' },
 ] as const;
 type Accent = (typeof ACCENTS)[number]['id'];
 const ACCENT_KEY = 'skillquest-web:beta-accent';
 function readAccent(): Accent {
   try { const v = localStorage.getItem(ACCENT_KEY); if (ACCENTS.some(x => x.id === v)) return v as Accent; } catch { /* blocked: the default */ }
-  return 'emerald';
+  return 'forest';
 }
 function useAccent() {
   const [accent, setRaw] = useState<Accent>(readAccent);
@@ -254,13 +254,13 @@ export function BetaApp() {
             <p className="b-small">Both versions use the same saved progress. Switching reloads the page.</p>
           </section>
           <section>
-            <h2 className="b-kicker">Button colour</h2>
+            <h2 className="b-kicker">Look</h2>
             <div className="b-seg">
               {ACCENTS.map(x => (
                 <button key={x.id} className="b-btn b-swatch" data-swatch={x.id} aria-pressed={accent === x.id} onClick={() => setAccent(x.id)}>{x.name}</button>
               ))}
             </div>
-            <p className="b-small">The colour of the one button to press next. Saved on this device.</p>
+            <p className="b-small">The room colour and the loud colour of the one button to press next. Saved on this device.</p>
           </section>
           <section>
             <h2 className="b-kicker">Motion</h2>

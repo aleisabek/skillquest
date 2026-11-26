@@ -77,7 +77,7 @@ function Ring({ t }: { t: Today }) {
       <div className="b-ring" role="img" aria-label={`Today’s loop: ${t.doneCount} of 4 steps done`}>
         <svg viewBox="0 0 190 190" aria-hidden="true">
           <circle cx="95" cy="95" r={r} fill="none" stroke="var(--line2)" strokeWidth="6" />
-          <circle cx="95" cy="95" r={r} fill="none" stroke={t.full ? 'var(--ok)' : 'var(--signal)'} strokeWidth="6" strokeLinecap="round"
+          <circle cx="95" cy="95" r={r} fill="none" stroke={t.full ? 'var(--ok)' : 'var(--actInk)'} strokeWidth="6" strokeLinecap="round"
             strokeDasharray={`${len * f} ${len}`} className="b-ring-arc" />
         </svg>
         <span className="b-ring-c"><b>{t.doneCount}/4</b><span className="b-small">Today’s loop</span></span>
