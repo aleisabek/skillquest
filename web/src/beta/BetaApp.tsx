@@ -28,7 +28,7 @@ export const PAGES: { id: Page; label: string; icon: string }[] = [
   { id: 'handson', label: 'Hands-on', icon: '⌨' },
   { id: 'review', label: 'Review', icon: '↻' },
 ];
-export interface BStat { label: string; value: string; tone?: 'ok' | 'bad' | 'due'; wide?: boolean }
+export interface BStat { label: string; value: string; tone?: 'ok' | 'bad' | 'due' | 'xp'; wide?: boolean }
 
 /* CALM. Beta has no look picker, so it reads Stable's own motion setting (the same prefs on this device) and the
    system's reduced-motion setting, and its toggle writes back to the same place. */
@@ -139,15 +139,15 @@ export function BetaApp() {
     { label: 'Right', value: String(session.right + session.assisted), tone: 'ok' },
     { label: 'Missed', value: String(session.wrong), tone: 'bad' },
     { label: 'Due', value: String(engine.dueReviewCount()), tone: 'due', wide: true },
-    { label: 'XP', value: String(S.xp), wide: true },
+    { label: 'XP', value: String(S.xp), tone: 'xp', wide: true },
   ] : page === 'handson' ? [
     { label: 'Labs', value: `${bench.passedCount}/${bench.labs.length} passed`, tone: bench.passedCount ? 'ok' : undefined },
     { label: 'Runs in', value: 'Ubuntu (WSL)', wide: true },
-    { label: 'XP', value: String(S.xp), wide: true },
+    { label: 'XP', value: String(S.xp), tone: 'xp', wide: true },
   ] : page === 'guide' ? [
     { label: 'Lessons', value: `${guide.readCount}/${guide.lessons.length} read`, tone: guide.readCount ? 'ok' : undefined },
     { label: 'Today', value: `${guide.readTodayCount} read`, wide: true },
-    { label: 'XP', value: String(S.xp), wide: true },
+    { label: 'XP', value: String(S.xp), tone: 'xp', wide: true },
   ] : page === 'today' ? [
     { label: 'Loop', value: `${today.doneCount}/4`, tone: today.full ? 'ok' : undefined },
     { label: 'Due', value: String(today.due), tone: due(today.due) },

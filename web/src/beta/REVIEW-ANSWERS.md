@@ -69,3 +69,12 @@ This item was already approved in 139-prototype-review, and it is now built.
 - The tilt is capped at 10° side to side and 5° up and down.
 - The glass edge follows, since it uses the same numbers.
 - This reverses the approved "lean away from the mouse", at Alei's request.
+
+**A night-watch palette (Beta only; Stable's Watchfloor is unchanged)**
+- Alei found the Watchfloor colours (graphite, bone, copper everywhere) dull and unrelated to learning.
+- Beta's palette now tells one story, with one colour per meaning:
+  - **Room:** deep ink-navy in place of grey graphite. A focused night study session, or a security operations floor after dark.
+  - **Instruments:** signal blue (#8ecfe6) for headings, progress, the current page, the selected item, pressed toggles, focus rings and lesson diagrams.
+  - **Lantern:** copper (#f49352) only for the one next action (the main button and links) and the brand.
+  - **Quest gold (#f2c86b):** for what you have earned (XP, the streak) and as the diagrams' second ink.
+- The role colours (Learn, Practice, Apply, Review) and right / missed / due are unchanged.

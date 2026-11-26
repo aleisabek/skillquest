@@ -164,7 +164,7 @@ function Streak({ t }: { t: Today }) {
   return (
     <div className="b-glass b-tile" data-z="far">
       <span className="b-kicker">Streak · last 14 days</span>
-      <span className="b-num">{t.streak}<small> day{t.streak === 1 ? '' : 's'} · best {t.best}</small></span>
+      <span className="b-num" data-tone="xp">{t.streak}<small> day{t.streak === 1 ? '' : 's'} · best {t.best}</small></span>
       <div className="b-strip" role="img" aria-label={`Last 14 days: ${n.full} full, ${n.part} partly done, ${n.miss} with nothing done`}>
         {t.strip.map(c => <i key={c.day} data-s={CELL[c.cell]} data-now={c.cell === 'today' || undefined} title={`${c.day}: ${CELL_SAYS[c.cell]}`} />)}
       </div>
