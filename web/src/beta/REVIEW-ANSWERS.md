@@ -61,7 +61,7 @@ This item was already approved in 139-prototype-review, and it is now built.
   - Copper is the one main action colour (item 6), so putting it on labels weakened the main button.
   - A cool blue against warm copper makes the one action stand out.
   - It reads like an operations console, which fits a security study app, and stays dark and restrained.
-- Copper is now only on the main button, the brand and the current page in the rail.
+- At this point copper was only on the main button, the brand and the current page in the rail. It has since been removed (see "No orange left" below).
 
 **Tilt toward the pointer**
 - Alei found the cards swinging away from her when she hovered the Next button.
@@ -78,3 +78,14 @@ This item was already approved in 139-prototype-review, and it is now built.
   - **Lantern:** copper (#f49352) only for the one next action (the main button and links) and the brand.
   - **Quest gold (#f2c86b):** for what you have earned (XP, the streak) and as the diagrams' second ink.
 - The role colours (Learn, Practice, Apply, Review) and right / missed / due are unchanged.
+
+**No orange left: a button colour you choose (Beta only)**
+- Alei found the orange accents unattractive, so copper is gone from Beta.
+- The one main action colour (item 6) is now a setting: ⚙ → **Button colour**, saved on this device.
+  - **Violet** (#a99cf2, the default): the SkillQuest brand colour.
+  - **Quest gold** (#f2c86b).
+  - **Signal blue** (#8ecfe6).
+  - **Phosphor** (#b4f05e): terminal green, the "hacking" option.
+- The choice drives the main button, the brand, links, the corner brackets, the terminal prompt and the glow's outer rim. Each option has its own dark text colour, so the button label stays readable.
+- Item 6 still holds: one main action colour per screen. Only which colour it is can change.
+- Stable is unchanged and never gets the setting.

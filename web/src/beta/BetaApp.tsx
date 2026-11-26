@@ -1,7 +1,7 @@
 /* SKILLQUEST BETA: the 3D glass edition. Its own shell, pages and styles (beta.css); it shares only the data with
    Stable: the saved progress, the questions, lessons and labs, and the review schedule. Features that live only in
    Stable (drills, job prep, practice paths) hand over to Stable with switchEdition('stable'). */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { tracks } from '../data/model';
 import { engine } from '../engine/engine';
 import { useGuide } from '../guide/lessons';
@@ -28,6 +28,24 @@ export const PAGES: { id: Page; label: string; icon: string }[] = [
   { id: 'handson', label: 'Hands-on', icon: '⌨' },
   { id: 'review', label: 'Review', icon: '↻' },
 ];
+/* THE BUTTON COLOUR: the one next action (and the brand, links and frame) in one of four colours. Saved on this device
+   and set on <html> in a layout effect, before the first paint, so the page never flashes the wrong one. */
+const ACCENTS = [
+  { id: 'violet', name: 'Violet' }, { id: 'gold', name: 'Quest gold' }, { id: 'signal', name: 'Signal blue' }, { id: 'phosphor', name: 'Phosphor' },
+] as const;
+type Accent = (typeof ACCENTS)[number]['id'];
+const ACCENT_KEY = 'skillquest-web:beta-accent';
+function readAccent(): Accent {
+  try { const v = localStorage.getItem(ACCENT_KEY); if (ACCENTS.some(x => x.id === v)) return v as Accent; } catch { /* blocked: the default */ }
+  return 'violet';
+}
+function useAccent() {
+  const [accent, setRaw] = useState<Accent>(readAccent);
+  useLayoutEffect(() => { document.documentElement.dataset.accent = accent; }, [accent]);   // before the first paint, Beta only
+  const set = (v: Accent) => { setRaw(v); try { localStorage.setItem(ACCENT_KEY, v); } catch { /* this visit only */ } };
+  return [accent, set] as const;
+}
+
 export interface BStat { label: string; value: string; tone?: 'ok' | 'bad' | 'due' | 'xp'; wide?: boolean }
 
 /* CALM. Beta has no look picker, so it reads Stable's own motion setting (the same prefs on this device) and the
@@ -48,6 +66,7 @@ function useCalm() {
 }
 
 export function BetaApp() {
+  const [accent, setAccent] = useAccent();
   const [page, setPageRaw] = useState<Page>('today');
   const [from, setFrom] = useState<Page | null>(null);
   const setPage = (p: Page) => { setFrom(null); setPageRaw(p); };
@@ -218,6 +237,15 @@ export function BetaApp() {
               <button className="b-btn" aria-pressed="true">Beta <span className="b-small">(beta)</span></button>
             </div>
             <p className="b-small">Both versions use the same saved progress. Switching reloads the page.</p>
+          </section>
+          <section>
+            <h2 className="b-kicker">Button colour</h2>
+            <div className="b-seg">
+              {ACCENTS.map(x => (
+                <button key={x.id} className="b-btn b-swatch" data-swatch={x.id} aria-pressed={accent === x.id} onClick={() => setAccent(x.id)}>{x.name}</button>
+              ))}
+            </div>
+            <p className="b-small">The colour of the one button to press next. Saved on this device.</p>
           </section>
           <section>
             <h2 className="b-kicker">Motion</h2>
