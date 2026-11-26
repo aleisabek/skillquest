@@ -48,15 +48,24 @@ This item was already approved in 139-prototype-review, and it is now built.
 - No content or wording changed. Beta's pages reuse Stable's words.
 - Practice, apply, exam focus, drills and paths are only in Stable. Their buttons in Beta switch to Stable.
 
-## Added after the reply: the scan light, on trial
+## Added after the reply
 
-Both candidates are now built over the still haze, so Alei can compare them before one is kept.
+**The scan light: the radial glow (Alei's pick)**
+- Alei compared both and kept the radial glow as less distracting. The band and the `?light` switch are removed.
+- The glow is recoloured to fit: cool signal blue at the core, with a faint copper rim where it meets the haze.
+- It breathes over 9 seconds, blends in with `screen`, and holds still in calm.
 
-- **Radial glow (the default):** a wide copper light behind the centre of the page. It slowly breathes, a little brighter and larger and then back, over 9 seconds.
-- **Blended band:** a tall, feathered band of light that drifts down the page every 16 seconds.
+**A signal colour instead of orange on labels**
+- Section headings ("Watch it", "Recall", "Question"…), the current chapter, the title rule, the Today loop ring and the newest hint are now signal blue (#8ecfe6), not copper.
+- Why:
+  - Copper is the one main action colour (item 6), so putting it on labels weakened the main button.
+  - A cool blue against warm copper makes the one action stand out.
+  - It reads like an operations console, which fits a security study app, and stays dark and restrained.
+- Copper is now only on the main button, the brand and the current page in the rail.
 
-How to choose:
-- Add `?light=glow`, `?light=band` or `?light=none` to the link.
-- The choice is remembered on this device, like `?edition`.
-
-Both blend into the haze (`screen`). In calm they hold still: the glow at its middle, and the band parked a third of the way down. Once one is chosen, the other and the link switch can be removed.
+**Tilt toward the pointer**
+- Alei found the cards swinging away from her when she hovered the Next button.
+- Cards now turn toward the pointer: the corner nearest the mouse comes forward.
+- The tilt is capped at 10° side to side and 5° up and down.
+- The glass edge follows, since it uses the same numbers.
+- This reverses the approved "lean away from the mouse", at Alei's request.
