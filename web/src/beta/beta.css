@@ -13,21 +13,23 @@
 
 :root {
   color-scheme: dark;
-  /* THE ROOM follows the button colour (html[data-accent] below): each metal brings its own dark room, panels, lines,
-     instrument colour (--signal: headings, progress, the current page) and glass rim, so nothing clashes. Emerald here. */
-  --deep: #070f0c; --bg: #0a1411; --bg2: #0e1a16; --panel: #12211c; --panel2: #162822; --hover: #1b2e27;
-  --line: #1f362e; --line2: #29453b; --lineHi: #3a5c50; --lineStrong: #4b7061;
-  --rim: #cfeee2;
-  --ink: #e8edf5; --ink2: #bac5d6; --mute: #8794aa;
-  /* THE BUTTON COLOUR: a dark, polished metal for the one next action, chosen in Beta's settings (html[data-accent],
-     BetaApp); emerald unless changed. Each set: --act the fill, --actHi its lit top, --actLo its shaded foot (the sheen
-     runs Hi > act > Lo), --onAct the label on it, and --actInk the same hue light enough to read as text on the navy room
-     (the brand, links, the frame brackets, the terminal prompt). */
-  --act: #0f6a47; --actHi: #23a874; --actLo: #06331f; --onAct: #e4fbef; --actInk: #5cc79b;
+  /* THE PALETTE, built with the 60-30-10 rule from each button colour's 11-step scale (uicolors.app, 50-950) and
+     checked for WCAG contrast (every text pair 6:1 or better, most 8:1+). One block per colour; emerald here.
+     60% MAIN, the room: the scale's 950 sunk into Void (#05080c), so the hue is felt, not seen. Lines are the hue
+       greyed with Steel Mist (#9fb4c7) first, so edges read as metal, not colour.
+     30% SECOND, quiet: text and the instruments (--signal: headings, progress, the current page) are Steel Mist leaning
+       a little toward the hue. They support; they never compete with the button.
+     10% LOUD, the one next action: --act the fill (the scale step nearest the metal), --actHi its lit top and --actLo its
+       shaded foot (two steps either side), --onAct the label (50), --actInk the same hue light enough for text on the
+       room (400 greyed with Mist): the brand, links, the frame brackets, the terminal prompt. */
+  --deep: #050f10; --bg: #051211; --bg2: #051412; --panel: #051714; --panel2: #061a16; --hover: #08221c;
+  --line: #1a2b2c; --line2: #213636; --lineHi: #2d504b; --lineStrong: #3a685f; --rim: #d5f6e2;
+  --ink: #e9f0f5; --ink2: #a6cdc8; --mute: #7bbaae; --signal: #8bc9b8;
+  --act: #0f6a47; --actHi: #21a86e; --actLo: #0d4732; --onAct: #eefbf4; --actInk: #61be9c;
   --actDim: color-mix(in srgb, var(--actInk) 42%, var(--bg));
   /* the four role colours: Learn, Practice, Apply, Review. A missed answer has its own. */
   --gold: #d4a64a;   /* what you have earned: XP, the streak. Burnished, not bright */
-  --signal: #5fb8c0; --signalDim: color-mix(in srgb, var(--signal) 35%, transparent); --signalSoft: color-mix(in srgb, var(--signal) 10%, transparent);
+  --signalDim: color-mix(in srgb, var(--signal) 35%, transparent); --signalSoft: color-mix(in srgb, var(--signal) 10%, transparent);
   --learn: #a9c8e2; --practice: #7fd0d6; --apply: #e8c66a; --review: #74d3a2; --miss: #ef8577;
   --ok: var(--review); --bad: var(--miss); --due: var(--apply);
   --display: "Space Grotesk", "Inter", system-ui, sans-serif;
@@ -53,18 +55,24 @@ html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
 button, input, textarea, select { font: inherit; color: inherit; }
 code, kbd, pre { font-family: var(--mono); }
-/* cobalt: the navy night-watch room with a cobalt-blue instrument colour */
-html[data-accent="cobalt"] { --act: #1c4aa8; --actHi: #3b74e0; --actLo: #0b2360; --onAct: #e6eeff; --actInk: #7ea3ee;
-  --deep: #0a0e15; --bg: #0d121b; --bg2: #111825; --panel: #161e2c; --panel2: #1b2434; --hover: #222c3e;
-  --line: #253044; --line2: #303d55; --lineHi: #46536a; --lineStrong: #56637a; --rim: #bed2eb; --signal: #6a9fe0; }
-/* crimson: a wine-black room, dusty-rose silver instruments (kept clear of the red that marks a missed answer) */
-html[data-accent="crimson"] { --act: #8c1c30; --actHi: #c43a52; --actLo: #470b17; --onAct: #ffe6ea; --actInk: #e07a8b;
-  --deep: #100a0c; --bg: #150d10; --bg2: #1a1114; --panel: #21151a; --panel2: #281a20; --hover: #2f1d24;
-  --line: #3a2229; --line2: #4a2d36; --lineHi: #64404b; --lineStrong: #7a525d; --rim: #f0d4da; --signal: #c7a3ad; }
-/* gunmetal: a graphite room with steel instruments */
-html[data-accent="gunmetal"] { --act: #3a4558; --actHi: #66748c; --actLo: #1a202b; --onAct: #eef2f8; --actInk: #a9b5c7;
-  --deep: #0b0c0e; --bg: #0f1113; --bg2: #131619; --panel: #191c20; --panel2: #1e2227; --hover: #252a31;
-  --line: #2a2f36; --line2: #353b44; --lineHi: #4b525d; --lineStrong: #5c646f; --rim: #d9e1ea; --signal: #9fb3c8; }
+/* cobalt: a deep navy room, ice-blue instruments */
+html[data-accent="cobalt"] {
+  --deep: #09101c; --bg: #0a1322; --bg2: #0c1527; --panel: #0e192f; --panel2: #0f1c34; --hover: #0f2141;
+  --line: #1c2a3f; --line2: #23344f; --lineHi: #324c6f; --lineStrong: #416286; --rim: #dbedfe;
+  --ink: #e9eff7; --ink2: #adc8e0; --mute: #85b4dc; --signal: #98c3e5;
+  --act: #1c4aa8; --actHi: #2475ec; --actLo: #172b54; --onAct: #eff8ff; --actInk: #73b4ea; }
+/* crimson: a wine-black room, rose-silver instruments; the link ink leans pink, away from the red of a missed answer */
+html[data-accent="crimson"] {
+  --deep: #13090e; --bg: #19090f; --bg2: #1e0910; --panel: #240911; --panel2: #290a12; --hover: #38111c;
+  --line: #2f212a; --line2: #3c2933; --lineHi: #5b3a46; --lineStrong: #734e59; --rim: #fde7e6;
+  --ink: #eceef4; --ink2: #c8c1cc; --mute: #bf9eab; --signal: #cfafb9;
+  --act: #8c1c30; --actHi: #d12d41; --actLo: #460b16; --onAct: #fef2f2; --actInk: #e09aab; }
+/* gunmetal: a graphite room, steel instruments */
+html[data-accent="gunmetal"] {
+  --deep: #0b0f14; --bg: #0d1117; --bg2: #10131a; --panel: #12161d; --panel2: #151920; --hover: #181d25;
+  --line: #212730; --line2: #29313b; --lineHi: #3c4654; --lineStrong: #4d5a6a; --rim: #eceef2;
+  --ink: #ebeff6; --ink2: #b7c5d4; --mute: #93a7bd; --signal: #a7b7c9;
+  --act: #3a4558; --actHi: #4e5f7b; --actLo: #212630; --onAct: #f6f7f9; --actInk: #8b9eb6; }
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 .b-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -522,8 +530,8 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 /* each choice shows its own colour as a dot */
 .b-swatch::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--sw); }
 .b-swatch::before { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 0 1px rgba(255, 255, 255, .12); }
-.b-swatch[data-swatch="emerald"] { --sw: linear-gradient(180deg, #23a874, #06331f); } .b-swatch[data-swatch="cobalt"] { --sw: linear-gradient(180deg, #3b74e0, #0b2360); }
-.b-swatch[data-swatch="crimson"] { --sw: linear-gradient(180deg, #c43a52, #470b17); } .b-swatch[data-swatch="gunmetal"] { --sw: linear-gradient(180deg, #66748c, #1a202b); }
+.b-swatch[data-swatch="emerald"] { --sw: linear-gradient(180deg, #21a86e, #0d4732); } .b-swatch[data-swatch="cobalt"] { --sw: linear-gradient(180deg, #2475ec, #172b54); }
+.b-swatch[data-swatch="crimson"] { --sw: linear-gradient(180deg, #d12d41, #460b16); } .b-swatch[data-swatch="gunmetal"] { --sw: linear-gradient(180deg, #4e5f7b, #212630); }
 .sq-recovery { max-width: 40rem; margin: 10vh auto; padding: 1.5rem; display: grid; gap: .9rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line2); border-radius: 12px; }
 .sq-recovery h1 { margin: 0; font: 600 1.3rem var(--display); }
 .sq-recovery-actions { display: flex; flex-wrap: wrap; gap: .5rem; }

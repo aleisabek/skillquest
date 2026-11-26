@@ -117,3 +117,21 @@ This item was already approved in 139-prototype-review, and it is now built.
   - **Crimson:** a wine-black room with dusty-rose silver instruments (#c7a3ad). These are kept clear of the red that marks a missed answer.
   - **Gunmetal:** a graphite room with steel instruments (#9fb3c8).
 - These stay the same in every room: the role colours (Learn, Practice, Apply, Review), right / missed / due, and gold for XP and the streak. They carry meaning, so they never change with the theme.
+
+**The palette, rebuilt with tools and the 60-30-10 rule**
+Alei supplied a tools-and-rules guide (uicolors.app, coolors.co, khroma.co, and the 60-30-10 rule). The four rooms are now built from it rather than by eye.
+- **uicolors.app:** each button colour was expanded into its 11-step scale (50–950). Every room colour comes from that scale.
+- **60% main, the room:** the scale's 950 step sunk into Void (#05080c), so the hue is felt, not seen. Lines are the hue greyed with Steel Mist (#9fb4c7) first, so edges read as metal, not colour.
+- **30% second, quiet:** text and the instruments (headings, progress, the current page) are Steel Mist leaning a little toward the hue. Before, the instruments were a saturated blue that competed with the button. That was the "tacky" clash.
+- **10% loud:** only the one next action. Its fill is the scale step nearest the metal, with the steps two either side as its lit top and shaded foot.
+- **WCAG contrast,** checked by script for every text pair in all four rooms:
+  - body text on the room: 16:1 or better;
+  - secondary text: 9.8:1 or better;
+  - faint text: 7.1:1 or better;
+  - instruments: 8.6:1 or better;
+  - link ink: 6.9:1 or better;
+  - the button label on its fill: 6.2:1 or better.
+- **Crimson's link ink** leans pink (#e09aab) so it can't be confused with the red of a missed answer.
+- **Not used:**
+  - Khroma learns Alei's own taste from 50 picks, so that is for her to try.
+  - Coolors suits browsing whole new palettes, which this round didn't need.
