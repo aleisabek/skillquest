@@ -8,6 +8,8 @@ import { useGuide } from '../guide/lessons';
 import { useLabs } from '../handson/labs';
 import { useReview } from '../review/journal';
 import { ToastHost } from '../shell/Toast';
+import { Icon, SCREENS } from '../shell/AppShell';
+import { useGlide } from '../motion/hooks';
 import { buildDueQueue } from '../state/record';
 import { useProgress } from '../state/store';
 import { useSession } from '../study/useSession';
@@ -20,24 +22,26 @@ import { BetaHandsOnDock, BetaHandsOnStage } from './BetaHandsOn';
 import { BetaReviewDock, BetaReviewStage } from './BetaReview';
 
 export type Page = 'today' | 'study' | 'guide' | 'handson' | 'review';
-/* the five pages, in the rail's order; the icons are plain text glyphs, so they need no icon set */
-export const PAGES: { id: Page; label: string; icon: string }[] = [
-  { id: 'today', label: 'Today', icon: '◇' },
-  { id: 'study', label: 'Study', icon: '▣' },
-  { id: 'guide', label: 'Guide', icon: '▤' },
-  { id: 'handson', label: 'Hands-on', icon: '⌨' },
-  { id: 'review', label: 'Review', icon: '↻' },
+/* the five pages, in Stable's rail order (Stable's Job prep has no Beta page), with Stable's own line icons */
+const iconOf = (id: string) => SCREENS.find(s => s.id === id)!.d;
+export const PAGES: { id: Page; label: string; d: string }[] = [
+  { id: 'today', label: 'Today', d: iconOf('today') },
+  { id: 'study', label: 'Study', d: iconOf('study') },
+  { id: 'handson', label: 'Hands-on', d: iconOf('handson') },
+  { id: 'review', label: 'Review', d: iconOf('review') },
+  { id: 'guide', label: 'Guide', d: iconOf('guide') },
 ];
-/* THE BUTTON COLOUR: the one next action (and the brand, links and frame) in one of four colours. Saved on this device
-   and set on <html> in a layout effect, before the first paint, so the page never flashes the wrong one. */
+/* THE BUTTON COLOUR: the one next action (and the brand, links and frame) in one of four dark, polished metals. Saved on
+   this device and set on <html> in a layout effect, before the first paint, so the page never flashes the wrong one.
+   An old saved choice from the first, light set (violet, gold…) is not in the list, so it falls back to the default. */
 const ACCENTS = [
-  { id: 'violet', name: 'Violet' }, { id: 'gold', name: 'Quest gold' }, { id: 'signal', name: 'Signal blue' }, { id: 'phosphor', name: 'Phosphor' },
+  { id: 'emerald', name: 'Emerald' }, { id: 'cobalt', name: 'Cobalt' }, { id: 'crimson', name: 'Crimson' }, { id: 'gunmetal', name: 'Gunmetal' },
 ] as const;
 type Accent = (typeof ACCENTS)[number]['id'];
 const ACCENT_KEY = 'skillquest-web:beta-accent';
 function readAccent(): Accent {
   try { const v = localStorage.getItem(ACCENT_KEY); if (ACCENTS.some(x => x.id === v)) return v as Accent; } catch { /* blocked: the default */ }
-  return 'violet';
+  return 'emerald';
 }
 function useAccent() {
   const [accent, setRaw] = useState<Accent>(readAccent);
@@ -94,6 +98,9 @@ export function BetaApp() {
   /* THE LEAN: a card leans away from a real mouse. The pointer's place in the window, -1..1, goes into --mx / --my on
      the shell; beta.css turns it into a small rotation per card, and zeroes it on touch, on a phone and in calm. */
   const app = useRef<HTMLDivElement>(null);
+  /* the rail's one current-page marker glides from the page you were on to the one you chose (Stable's useGlide) */
+  const navlist = useRef<HTMLDivElement>(null);
+  const pill = useGlide<HTMLSpanElement>(navlist, '[aria-current="page"]', page);
   useEffect(() => {
     if (calm) { app.current?.style.setProperty('--mx', '0'); app.current?.style.setProperty('--my', '0'); return; }
     const fine = matchMedia('(hover: hover) and (pointer: fine)');
@@ -207,27 +214,35 @@ export function BetaApp() {
       <div className="b-haze" aria-hidden="true" />
       <div className="b-light" aria-hidden="true" />
       <div ref={app} className="b-app" data-page={page}>
+        {/* Stable's Watchfloor rail, in Beta's materials: full height, the outer edge bowing out, the SQ monogram,
+            Stable's line icons over small mono labels, and one marker that glides to the current page */}
         <nav className="b-rail" aria-label="Pages">
           <span className="b-logo" aria-hidden="true">SQ</span>
-          {PAGES.map(p => (
-            <button key={p.id} className="b-nav" aria-current={page === p.id ? 'page' : undefined} onClick={() => setPage(p.id)}>
-              <i aria-hidden="true">{p.icon}</i><span>{p.label}</span>
-            </button>
-          ))}
+          <div className="b-navlist" ref={navlist}>
+            <span ref={pill} className="b-navpill" aria-hidden="true" />
+            {PAGES.map(p => (
+              <button key={p.id} className="b-nav" aria-current={page === p.id ? 'page' : undefined} onClick={() => setPage(p.id)}>
+                <Icon d={p.d} /><span>{p.label}</span>
+              </button>
+            ))}
+          </div>
         </nav>
 
+        {/* Stable's telemetry strip: the numbers first, as small mono labels with their values; Beta and settings at the end */}
         <header className="b-top">
-          <span className="b-brand"><b>SkillQuest</b> · {label}</span>
-          <span className="b-tag" title="The 3D glass version. Same progress as Stable.">Beta</span>
-          {page === 'study' && (
-            <select aria-label="Track" className="b-select" value={trackId} onChange={e => changeTrack(e.target.value)}>
-              {tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
-          )}
+          <span className="b-sr">SkillQuest · {label}</span>
           <div className="b-stats" aria-label="Numbers for this page">
-            {stats.map(x => <span key={x.label} className="b-stat" data-tone={x.tone} data-wide={x.wide || undefined}>{x.label} <b>{x.value}</b></span>)}
+            {stats.map(x => <span key={x.label} className="b-stat" data-tone={x.tone} data-wide={x.wide || undefined}><span className="b-statlabel">{x.label}</span> <b>{x.value}</b></span>)}
           </div>
-          <button className="b-btn" data-kind="quiet" popoverTarget="b-settings" aria-label="Settings">⚙</button>
+          <span className="b-top-end">
+            {page === 'study' && (
+              <select aria-label="Track" className="b-select" value={trackId} onChange={e => changeTrack(e.target.value)}>
+                {tracks.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            )}
+            <span className="b-tag" title="The 3D glass version. Same progress as Stable.">Beta</span>
+            <button className="b-btn" data-kind="quiet" popoverTarget="b-settings" aria-label="Settings">⚙</button>
+          </span>
         </header>
         <div id="b-settings" popover="auto" className="b-pop" aria-label="Settings">
           <section>

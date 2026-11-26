@@ -89,3 +89,22 @@ This item was already approved in 139-prototype-review, and it is now built.
 - The choice drives the main button, the brand, links, the corner brackets, the terminal prompt and the glow's outer rim. Each option has its own dark text colour, so the button label stays readable.
 - Item 6 still holds: one main action colour per screen. Only which colour it is can change.
 - Stable is unchanged and never gets the setting.
+
+**Dark, polished button colours (replacing the light set above)**
+- Alei found the light set (violet, gold, signal blue, phosphor) gamified and too bright. She wants dark, shiny colours that feel serious and fit the hacking theme.
+- The four choices are now dark metals. Emerald is the default.
+  - **Emerald** (#0f6a47).
+  - **Cobalt** (#1c4aa8).
+  - **Crimson** (#8c1c30).
+  - **Gunmetal** (#3a4558).
+- **Shiny:** the main button is lit from above. It has a lighter top, the colour in the middle and a shaded foot, a hairline highlight on its top edge and a soft coloured shadow under it. On hover a glint sweeps across it (none in calm).
+- Text uses of the colour (brand, links, brackets, the terminal prompt) use a lighter shade of the same hue (`--actInk`), so they stay readable on the navy.
+- Signal blue and gold are deepened to match: signal is now #5aa8cc and gold #d4a64a.
+
+**Stable's rail and header, in Beta**
+- Alei likes Stable's curved sidebar and header format, which fit the futuristic 3D look.
+- **The rail:** full height and solid, with its outer edge bowing out in long elliptical corners. That edge is lit in the button colour.
+  - The SQ monogram is metallic type.
+  - It uses Stable's line icons over small mono labels, in Stable's order.
+  - One marker glides to the current page. It uses Stable's `useGlide`.
+- **The header:** Stable's telemetry strip. The numbers come first as small mono labels with their values. The track picker, the Beta tag and ⚙ sit at the end.
