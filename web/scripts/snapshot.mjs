@@ -2,7 +2,8 @@
 // can still be opened with one click (on the laptop and, through OneDrive, on the Mac):
 //   OneDrive\SkillQuest Versions\
 //     index.html                              the version shelf: every version, newest first, with what changed
-//     SkillQuest-2026-11-26-651727c.html      one file per version (the full app, opens on its own)
+//     SkillQuest-2026-11-26-651727c.html      one file per version (the full app, opens on its own, with its own
+//                                             empty storage: see ISOLATED below)
 //     versions.json                           the list the shelf is drawn from
 // Each snapshot also gets a git tag (app/2026-11-26-651727c) on the commit it was built from, so its source is one
 // `git checkout` away. Tags stay local: the GitHub repo is public and SkillQuest is private for now.
@@ -30,7 +31,7 @@ if (!fs.existsSync(source)) { console.log(`FAIL ${source} not found`); process.e
 let entry;
 if (manual) {
   const date = arg('--date') ?? fs.statSync(source).mtime.toISOString();
-  entry = { date, hash: '', branch: '', title: arg('--label') ?? 'Older build', changes: [] };
+  entry = { date, hash: arg('--hash') ?? '', branch: '', title: arg('--label') ?? 'Older build', changes: [], note: arg('--note') ?? '' };
 } else {
   const hash = git('rev-parse', '--short', 'HEAD');
   const last = versions.filter((v) => v.hash).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -41,8 +42,14 @@ if (manual) {
 }
 const day = entry.date.slice(0, 10);
 entry.file = `SkillQuest-${day}${entry.hash ? '-' + entry.hash : '-' + entry.date.slice(11, 16).replace(':', '')}.html`;
-entry.kb = Math.round(fs.statSync(source).size / 1024);
-fs.copyFileSync(source, path.join(shelf, entry.file));
+/* ISOLATED: every place the app saves (progress, settings, labs, audio, the sync file, backups) is renamed from
+   skillquest-… to sqhist-<version>-…, so a snapshot starts empty and can never read or overwrite the real progress
+   (all file:// pages share one browser storage). Same scheme as the Nov 24 History shelf. */
+const slug = entry.file.replace(/^SkillQuest-|\.html$/g, '');
+const html = fs.readFileSync(source, 'utf8').replaceAll('skillquest-', `sqhist-${slug}-`);
+if (html.includes('skillquest-')) { console.log('FAIL a storage name was left unrenamed'); process.exit(1); }
+fs.writeFileSync(path.join(shelf, entry.file), html);
+entry.kb = Math.round(Buffer.byteLength(html) / 1024);
 
 const kept = versions.filter((v) => v.file !== entry.file);
 kept.push(entry);
@@ -61,6 +68,7 @@ const cards = kept.map((v, i) => `
   <article${i === 0 ? ' class="now"' : ''}>
     <header><time datetime="${esc(v.date)}">${esc(when(v.date))}</time>${i === 0 ? '<span class="tag">current</span>' : ''}${v.hash ? `<code>${esc(v.hash)}</code>` : ''}</header>
     <h2>${esc(v.title)}</h2>
+    ${v.note ? `<p>${esc(v.note)}</p>` : ''}
     ${v.changes.length > 1 ? `<details><summary>${v.changes.length} changes in this version</summary><ul>${v.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></details>` : ''}
     <a href="${encodeURI(v.file)}">Open this version</a> <small>${v.kb} KB${v.branch ? ' · ' + esc(v.branch) : ''}</small>
   </article>`).join('');
@@ -79,13 +87,14 @@ fs.writeFileSync(path.join(shelf, 'index.html'), `<!doctype html>
   .tag { color: var(--brass); font: 600 11px ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
   code { margin-left: auto; font: 12px ui-monospace, monospace; color: var(--mute); }
   h2 { font-size: 16px; font-weight: 600; margin: 6px 0 8px; }
+  article p { color: var(--mute); margin: 0 0 10px; }
   details { color: var(--mute); margin: 0 0 10px; } summary { cursor: pointer; } ul { margin: 6px 0 0; padding-left: 20px; }
   a { color: var(--brass); font-weight: 600; text-decoration: none; } a:hover { text-decoration: underline; }
   small { color: var(--mute); margin-left: 8px; }
 </style></head>
 <body><main>
   <h1>SkillQuest versions</h1>
-  <p class="lede">Every published version, newest first. Each opens on its own. They all read the same saved progress, so look around in an old one rather than study in it.</p>
+  <p class="lede">Every published version, newest first. Each opens on its own and starts empty: none of them can see or change your real progress, so explore freely.</p>
   ${cards}
 </main></body></html>
 `);
