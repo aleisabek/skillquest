@@ -6,7 +6,8 @@
 //     versions.json                           the list the shelf is drawn from
 // Each snapshot also gets a git tag (app/2026-11-26-651727c) on the commit it was built from, so its source is one
 // `git checkout` away. Tags stay local: the GitHub repo is public and SkillQuest is private for now.
-// Run by publish-local.mjs after each publish; on its own: node scripts/snapshot.mjs
+// Run by publish-local.mjs after each publish; on its own: node scripts/snapshot.mjs [--label "what this version is"]
+// (without --label the headline is the latest commit's subject)
 // Add an older build by hand: node scripts/snapshot.mjs --file <path.html> --date 2026-11-25T04:08 --label "what it was"
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,7 +36,7 @@ if (manual) {
   const last = versions.filter((v) => v.hash).sort((a, b) => b.date.localeCompare(a.date))[0];
   const range = arg('--since') ? `${arg('--since')}..HEAD` : last ? `${last.hash}..HEAD` : 'HEAD~10..HEAD';
   const changes = git('log', '--format=%s', '-n', '40', range).split('\n').filter(Boolean);
-  entry = { date: new Date().toISOString(), hash, branch: git('rev-parse', '--abbrev-ref', 'HEAD'), title: git('log', '-1', '--format=%s'), changes };
+  entry = { date: new Date().toISOString(), hash, branch: git('rev-parse', '--abbrev-ref', 'HEAD'), title: arg('--label') ?? git('log', '-1', '--format=%s'), changes };
   if (git('status', '--porcelain', '--untracked-files=no')) entry.title += ' (with uncommitted changes)';
 }
 const day = entry.date.slice(0, 10);
