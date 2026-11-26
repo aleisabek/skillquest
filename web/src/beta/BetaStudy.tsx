@@ -38,7 +38,7 @@ function Head({ session }: { session: Session }) {
   const f = facts(item), mode = MODES[item.kind], retry = s.i >= s.first;
   return (
     <div className="b-head">
-      <span className="b-chip" data-tone="copper" role="img" aria-label={mode.says} title={mode.says}>{mode.label}</span>
+      <span className="b-chip" data-tone="signal" role="img" aria-label={mode.says} title={mode.says}>{mode.label}</span>
       <span className="b-chip">{item.track.tag}</span>
       <span className="b-small b-crumbs">{item.track.name} › L{item.level}{item.kind === 'card' && item.topic ? ` › ${item.topic}` : ''}</span>
       <span className="b-grow" />
@@ -56,7 +56,7 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
       <div className="b-col">
         <div className="b-anchor"><span className="b-kicker">Prompt</span><Rich html={item.front} title={plain(item.front)} /></div>
         <div className="b-face">
-          <span className="b-kicker" data-tone="copper">Answer</span>
+          <span className="b-kicker" data-tone="signal">Answer</span>
           <Rich html={item.back} className="b-q" />
           {teachBack(item) && (
             <div className="b-note"><span className="b-kicker">Your answer should include</span><ul className="b-hints">{teachBack(item)!.map(pt => <li key={pt}>{pt}</li>)}</ul></div>
@@ -71,7 +71,7 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
           <div><dt className="b-kicker">Track</dt><dd>{item.track.name} · L{item.level}</dd></div>
           {item.topic && <div><dt className="b-kicker">Topic</dt><dd>{item.topic}</dd></div>}
         </dl>
-        <span className="b-kicker" data-tone="copper">Recall</span>
+        <span className="b-kicker" data-tone="signal">Recall</span>
         <Rich html={item.front} className="b-h1" />
         {s.hinted && <p className="b-hint">◐ Hint: {item.topic ? item.topic + '. ' : ''}It starts “{opening(item.back)}”</p>}
         <div className="b-face" data-hidden>
@@ -83,7 +83,7 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
   }
   return (
     <div className="b-col">
-      <span className="b-kicker" data-tone="copper">Question</span>
+      <span className="b-kicker" data-tone="signal">Question</span>
       <Rich html={item.prompt} className="b-q" />
       <div className="b-opts" role="radiogroup" aria-label="Answer options">
         {item.options.map((o, n) => {
@@ -105,7 +105,7 @@ function Body({ item, session }: { item: StudyItem; session: Session }) {
 function Summary({ session }: { session: Session }) {
   return (
     <div className="b-col">
-      <span className="b-kicker" data-tone="copper">Debrief</span>
+      <span className="b-kicker" data-tone="signal">Debrief</span>
       <p className="b-h1">Session done</p>
       <div className="b-score">
         <div data-tone="ok"><b>{session.right}</b><span className="b-small">✓ right</span></div>

@@ -84,7 +84,7 @@ function NextReview({ r }: { r: Review }) {
   const cards = dueCardCount();
   return (
     <>
-      <span className="b-kicker" data-tone="copper">Next review</span>
+      <span className="b-kicker" data-tone="signal">Next review</span>
       <p className="b-h1">{r.waiting ? 'From tomorrow' : 'Nothing scheduled'}</p>
       <p className="b-p">{r.waiting
         ? `${r.waiting} missed question${r.waiting === 1 ? ' comes' : 's come'} back for a retry. Clear each one with right answers on two different days.`
@@ -99,7 +99,7 @@ function Detail({ row }: { row: Row }) {
   const right = q?.options.find(o => o.right);
   return (
     <>
-      <span className="b-kicker" data-tone="copper">{row.kind === 'fading' ? 'Fading question' : e?.kind === 'quiz' ? 'Mistake' : 'Note'}</span>
+      <span className="b-kicker" data-tone="signal">{row.kind === 'fading' ? 'Fading question' : e?.kind === 'quiz' ? 'Mistake' : 'Note'}</span>
       {q ? <Rich html={q.prompt} className="b-q" /> : <p className="b-q">{row.title}</p>}
       {e?.your && <div className="b-note" data-tone="bad"><span className="b-kicker">✕ Your answer</span><span>{e.your}</span></div>}
       {right && <div className="b-note" data-tone="ok"><span className="b-kicker">✓ Right answer</span><Rich html={right.html} /></div>}
@@ -120,7 +120,7 @@ function RetryCard({ r }: { r: Review }) {
   if (!retry || !row?.question) return null;
   return (
     <>
-      <span className="b-kicker" data-tone="copper">{row.kind === 'fading' ? 'Fading · answer again' : 'Retry'}</span>
+      <span className="b-kicker" data-tone="signal">{row.kind === 'fading' ? 'Fading · answer again' : 'Retry'}</span>
       <Rich html={row.question.prompt} className="b-q" />
       <div className="b-opts" role="radiogroup" aria-label="Answer options">
         {retry.options.map((o, n) => {

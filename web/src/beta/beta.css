@@ -17,6 +17,7 @@
   --ink: #ece6da; --ink2: #c4bdb1; --mute: #9a9488;
   --copper: #f49352; --copperDim: #7a4a2c; --warm: #2a1f1a; --onCopper: #21130a;
   /* the four role colours: Learn, Practice, Apply, Review. A missed answer has its own. */
+  --signal: #8ecfe6; --signalDim: rgba(142, 207, 230, .35); --signalSoft: rgba(142, 207, 230, .1);
   --learn: #a9c8e2; --practice: #7fd0d6; --apply: #e8c66a; --review: #74d3a2; --miss: #ef8577;
   --ok: var(--review); --bad: var(--miss); --due: var(--apply);
   --display: "Space Grotesk", "Inter", system-ui, sans-serif;
@@ -50,19 +51,15 @@ code, kbd, pre { font-family: var(--mono); }
   linear-gradient(90deg, rgba(255, 255, 255, .025) 1px, transparent 1px) 0 0 / 40px 40px,
   #0d0f11; }
 
-/* ---------- the scan light, on trial (BetaApp ?light=glow|band|none): soft, diffuse, blended into the haze ---------- */
+/* ---------- the scan light: a soft radial glow behind the page that slowly breathes ----------
+   Cool signal light at the core (the colour of the headings), a faint copper rim where it meets the haze, blended in
+   with screen so it lights the background and never sits on it. Calm holds it still at its middle. */
 .b-light { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; mix-blend-mode: screen; }
-/* glow: a wide copper-to-teal radial light behind the frame that slowly breathes (brighter and a little larger, then back) */
-.b-light[data-light="glow"]::before { content: ""; position: absolute; left: 50%; top: 46%; width: min(1300px, 110vw); aspect-ratio: 1.5;
-  translate: -50% -50%; border-radius: 50%; filter: blur(30px);
-  background: radial-gradient(closest-side, rgba(244, 147, 82, .24), rgba(244, 147, 82, .1) 45%, rgba(127, 208, 214, .04) 70%, transparent);
+.b-light::before { content: ""; position: absolute; left: 50%; top: 46%; width: min(1300px, 110vw); aspect-ratio: 1.5;
+  translate: -50% -50%; border-radius: 50%; filter: blur(34px);
+  background: radial-gradient(closest-side, rgba(142, 207, 230, .15), rgba(142, 207, 230, .065) 42%, rgba(244, 147, 82, .045) 68%, transparent);
   animation: b-breathe 9s ease-in-out infinite alternate; }
 @keyframes b-breathe { from { opacity: .55; scale: .94; } to { opacity: 1; scale: 1.05; } }
-/* band: a tall, feathered band of light that drifts from above the page to below it, then starts again */
-.b-light[data-light="band"]::before { content: ""; position: absolute; left: -10%; right: -10%; top: 0; height: 42vh; filter: blur(18px);
-  background: linear-gradient(180deg, transparent, rgba(244, 147, 82, .11) 30%, rgba(255, 186, 140, .2) 50%, rgba(244, 147, 82, .11) 70%, transparent);
-  animation: b-drift 16s linear infinite; }
-@keyframes b-drift { from { translate: 0 -45vh; } to { translate: 0 105vh; } }
 
 /* ---------- the shell ---------- */
 .b-app { position: relative; z-index: 1; display: grid; grid-template-columns: 72px 1fr; grid-template-rows: 48px 1fr 64px; gap: 8px; padding: 8px; height: 100vh; height: 100dvh; }
@@ -105,8 +102,8 @@ code, kbd, pre { font-family: var(--mono); }
    --ty around the vertical axis (the lean plus the pointer), --tx around the horizontal one. */
 .b-glass {
   --z: 20px; --lean: 0; --rx: 0;
-  --ty: calc((var(--lean) + var(--mx) * 6) * var(--k));
-  --tx: calc((var(--rx) - var(--my) * 4) * var(--k));
+  --ty: calc(clamp(-10, var(--lean) - var(--mx) * 5, 10) * var(--k));
+  --tx: calc(clamp(-5, var(--rx) + var(--my) * 4, 5) * var(--k));
   /* THE GLASS EDGE: the slab's side, seen only on the side that tilts toward you, as wide as the tilt is steep
      (about half a pixel per degree; 0 when the card lies flat). Two bands: a lit rim, then the darker body of the pane. */
   --ex: calc(var(--ty) * -.55px); --ey: calc(var(--tx) * .55px);
@@ -132,12 +129,12 @@ code, kbd, pre { font-family: var(--mono); }
 
 /* ---------- type ---------- */
 .b-kicker { margin: 0; font: 600 11px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
-.b-kicker[data-tone="copper"] { color: var(--copper); }
+.b-kicker[data-tone="signal"] { color: var(--signal); }
 .b-h1 { margin: 0; font: 600 clamp(22px, 2.2vw, 30px)/1.2 var(--display); letter-spacing: -.01em; }
 .b-h2 { margin: 0; font: 600 18px/1.3 var(--display); }
 .b-p { margin: 0; color: var(--ink2); }
 .b-small { margin: 0; font-size: 12.5px; color: var(--mute); }
-.b-rule { height: 1px; border: 0; margin: 4px 0; background: linear-gradient(90deg, var(--copper), transparent 60%); opacity: .55; }
+.b-rule { height: 1px; border: 0; margin: 4px 0; background: linear-gradient(90deg, var(--signal), transparent 60%); opacity: .5; }
 
 /* ---------- buttons ---------- */
 .b-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 14px; white-space: nowrap; cursor: pointer;
@@ -159,7 +156,7 @@ code, kbd, pre { font-family: var(--mono); }
 .b-chip[data-tone="bad"] { color: var(--bad); border-color: rgba(239, 133, 119, .4); }
 .b-chip[data-tone="due"] { color: var(--due); border-color: rgba(232, 198, 106, .4); }
 .b-chip[data-tone="learn"] { color: var(--learn); border-color: rgba(169, 200, 226, .4); }
-.b-chip[data-tone="copper"] { color: var(--copper); border-color: var(--copperDim); }
+.b-chip[data-tone="signal"] { color: var(--signal); border-color: var(--signalDim); }
 
 /* ---------- rich lesson / question text (Rich renders .sq-rich) ---------- */
 .sq-rich { min-width: 0; overflow-wrap: anywhere; }
@@ -243,7 +240,7 @@ code, kbd, pre { font-family: var(--mono); }
 .b-chap { display: flex; align-items: center; gap: 8px; font: 600 11px var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
 .b-chap i { width: 26px; height: 26px; display: grid; place-items: center; font-style: normal; border-radius: 50%; border: 1px solid var(--line2); font-size: 11px; }
 .b-chap[data-s="done"] { color: var(--ok); } .b-chap[data-s="done"] i { border-color: var(--ok); }
-.b-chap[data-s="now"] { color: var(--copper); } .b-chap[data-s="now"] i { border-color: var(--copper); background: var(--warm); }
+.b-chap[data-s="now"] { color: var(--signal); } .b-chap[data-s="now"] i { border-color: var(--signal); background: var(--signalSoft); }
 .b-chap + .b-chap::before { content: ""; width: 18px; height: 1px; background: var(--line2); }
 .b-read { display: grid; gap: 14px; font-size: 15.5px; line-height: 1.65; }
 .b-note { padding: 12px 14px; border-radius: 8px; border-left: 2px solid var(--learn); background: rgba(169, 200, 226, .05); }
@@ -477,10 +474,9 @@ code, kbd, pre { font-family: var(--mono); }
 
 /* ---------- calm: the depth stays, nothing moves ---------- */
 html[data-motion="calm"] .b-app { --mx: 0 !important; --my: 0 !important; }
-/* the scan light holds still: the glow at its middle, the band parked a third of the way down */
+/* the scan light holds still at its middle */
 html[data-motion="calm"] .b-light::before { animation: none; }
-html[data-motion="calm"] .b-light[data-light="glow"]::before { opacity: .8; }
-html[data-motion="calm"] .b-light[data-light="band"]::before { translate: 0 18vh; }
+html[data-motion="calm"] .b-light::before { opacity: .8; }
 html[data-motion="calm"] .b-glass, html[data-motion="calm"] .b-btn, html[data-motion="calm"] .b-ring-arc, html[data-motion="calm"] .sq-scene .sc { transition: none; }
 html[data-motion="calm"] .sq-scene .sc-pkring, html[data-motion="calm"] .sq-m-lines > * { animation: none; }
 

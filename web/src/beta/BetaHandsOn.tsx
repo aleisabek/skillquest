@@ -68,7 +68,7 @@ function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
         <ol className="b-hintlist" aria-live="polite">
           {lab.hints.slice(0, n).map((h, i) => (
             <li key={i} data-age={i === n - 1 ? 'new' : 'old'}>
-              <span className="b-kicker" data-tone={i === n - 1 ? 'copper' : undefined}>{i === n - 1 ? '◐' : '·'} Hint {i + 1} · {hintStage(i, total)}</span>
+              <span className="b-kicker" data-tone={i === n - 1 ? 'signal' : undefined}>{i === n - 1 ? '◐' : '·'} Hint {i + 1} · {hintStage(i, total)}</span>
               <span>{h}</span>
             </li>
           ))}

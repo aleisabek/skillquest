@@ -235,7 +235,7 @@ function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: 
       <hr className="b-rule" />
       <Chapters guide={guide} />
       <div className="b-cap">
-        <span className="b-kicker" data-tone="copper" aria-live="polite">{kind === 'say' && guide.locked ? 'Say it in an interview' : PAGE_TITLE[kind]}</span>
+        <span className="b-kicker" data-tone="signal" aria-live="polite">{kind === 'say' && guide.locked ? 'Say it in an interview' : PAGE_TITLE[kind]}</span>
         <span className="b-small">▮ <b>{page + 1}</b>/{pages.length}{kind === 'watch' && <> · step <b>{guide.step + 1}</b>/{guide.lastStep + 1}</>}</span>
       </div>
       <div ref={body} className="b-read" tabIndex={0} aria-label="Section text">
