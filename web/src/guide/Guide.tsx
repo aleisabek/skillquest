@@ -328,7 +328,7 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
         </span>
         {/* Nov 27 (Alei): a read lesson can be marked unread, to redo it later; the same visit can undo it */}
         {!guide.locked && (read
-          ? <button type="button" className="sq-btn sq-ls-unread" data-kind="quiet" onClick={guide.markUnread} title="Mark this lesson unread: it comes back on your day plan">↺ <span className="sq-pillword">Mark </span>unread</button>
+          ? <button type="button" className="sq-btn sq-ls-unread" data-kind="quiet" onClick={guide.markUnread} aria-label="Mark unread" title="Mark this lesson unread: it comes back on your day plan">↺ <span className="sq-pillword">Mark </span>unread</button>
           : guide.canUndoUnread && <button type="button" className="sq-btn sq-ls-unread" data-kind="quiet" onClick={guide.undoUnread} title="Undo: mark it read again, with its old date">Undo</button>)}
       </div>
       <Chapters lessonId={lesson.id} pages={pages} page={page} />
