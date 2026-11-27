@@ -12,6 +12,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export const REPLAY_OPENING = 'b-replay-opening';
 const STEPS = ['Learn', 'Practice', 'Apply', 'Review'];
+/* a small picture of each step on its pane: Learn a lesson's code, Practice a multiple-choice answer, Apply a
+   terminal at work, Review the CIA triad */
+const ART = [
+  <svg key="l" className="b-open-art" viewBox="0 0 100 60"><path className="h" d="M6 10l6 5-6 5" /><path className="l" d="M18 15h40M18 27h28M26 39h44M26 51h22" /><path className="h" d="M52 27h22" /></svg>,
+  <svg key="p" className="b-open-art" viewBox="0 0 100 60"><circle className="l" cx="10" cy="10" r="4" /><circle className="f" cx="10" cy="30" r="4" /><circle className="l" cx="10" cy="50" r="4" />
+    <path className="l" d="M22 10h50M22 50h40" /><path className="h" d="M22 30h56M84 30l4 4 8-9" /></svg>,
+  <svg key="a" className="b-open-art" viewBox="0 0 100 60"><rect className="l" x="3" y="3" width="94" height="54" rx="5" /><path className="l" d="M3 14h94" />
+    <path className="h" d="M11 26l5 4-5 4" /><path className="l" d="M22 34h34M11 46h50" /><path className="h" d="M60 34h6" /></svg>,
+  <svg key="r" className="b-open-art" viewBox="0 0 100 60"><path className="f" d="M50 13 82 54H18z" /><text x="47" y="9">C</text><text x="8" y="58">I</text><text x="88" y="58">A</text></svg>,
+];
 const FULL = 4300, CALM = 700;   // ms
 const EASE = 'cubic-bezier(.2,.7,.2,1)', GLIDE = 'cubic-bezier(.65,0,.25,1)';
 
@@ -140,7 +150,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
         <div className="b-open-floor"><i /></div>
         <i className="b-open-horizon" />
         <div className="b-open-panes">
-          {STEPS.map((s, i) => <div key={s} className="b-open-pane"><small>0{i + 1}</small><b>{s}</b></div>)}
+          {STEPS.map((s, i) => <div key={s} className="b-open-pane">{ART[i]}<small>0{i + 1}</small><b>{s}</b></div>)}
         </div>
         <div className="b-open-slab"><i className="b-open-glint" /></div>
       </div>

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 
 /* BETA'S RAIL ICONS (Nov 27, from the approved preview). Each one acts out its page when you point at it (or tab to
    it): Today's sun rises over the horizon, Study's book turns a page, Hands-on types a command, Review's loop turns
-   and ticks, Guide's compass needle swings and settles, the Kit's lid lifts, Look's aperture turns. The current page's
+   and ticks, Guide's compass needle swings and settles, the Kit's lid lifts, Look's slider knobs slide. The current page's
    icon has its key part in the accent. Each plays once per hover, under a second and a half; Calm plays none.
    The parts that move are classed (.sun, .page…); beta.css holds the motion. */
 
@@ -68,11 +68,11 @@ const ART: Record<RailIconId, ReactElement> = {
     <path className="spark" d="M12 4.4V2.6M8.6 5 7.6 3.6M15.4 5l1-1.4" />
   </>,
   look: <>
-    <circle cx="12" cy="12" r="8.5" />
-    <g className="blades">
-      <path d="M12 3.5l3.2 6.1M20.5 12l-6.8.4M16.3 19.4l-3.6-5.9M7.7 19.4l3.6-5.9M3.5 12l6.8-.4M7.7 4.6l3.6 5.9" />
-    </g>
-    <circle className="hole hot" cx="12" cy="12" r="2.6" />
+    {/* Look and settings: three sliders; on hover the knobs slide */}
+    <path d="M4 7h16M4 12h16M4 17h16" opacity=".55" />
+    <circle className="k1 hot" cx="9" cy="7" r="2" />
+    <circle className="k2" cx="15" cy="12" r="2" />
+    <circle className="k3" cx="7" cy="17" r="2" />
   </>,
 };
 

@@ -1608,11 +1608,18 @@ html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data
 :is(:hover, :focus-visible) > .b-ic[data-ic="kit"] .lid { transform: translateY(-1.5px) rotate(-16deg); }
 :is(:hover, :focus-visible) > .b-ic[data-ic="kit"] .spark { animation: b-ic-spark .8s .2s var(--ease); }
 @keyframes b-ic-spark { 0% { opacity: 0; transform: translateY(2px) scale(.6); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1.5px) scale(1.1); } }
-/* Look: the aperture blades turn and the opening narrows */
-.b-ic[data-ic="look"] :is(.blades, .hole) { transition: transform .7s var(--ease), fill .4s; }
-:is(:hover, :focus-visible) > .b-ic[data-ic="look"] .blades { transform: rotate(60deg); }
-:is(:hover, :focus-visible) > .b-ic[data-ic="look"] .hole { transform: scale(.55); fill: color-mix(in srgb, var(--actHi) 35%, transparent); }
+/* Look: the three slider knobs slide to new settings */
+.b-ic[data-ic="look"] circle { fill: var(--panel); transition: transform .6s var(--ease); }
+:is(:hover, :focus-visible) > .b-ic[data-ic="look"] .k1 { transform: translateX(6px); }
+:is(:hover, :focus-visible) > .b-ic[data-ic="look"] .k2 { transform: translateX(-7px); transition-delay: .08s; }
+:is(:hover, :focus-visible) > .b-ic[data-ic="look"] .k3 { transform: translateX(9px); transition-delay: .16s; }
 
+/* the intro's four panes each carry a small picture of their step */
+.b-open-art { width: 100%; height: auto; margin-bottom: auto; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.b-open-art .l { stroke: color-mix(in srgb, var(--signal) 70%, transparent); stroke-width: 2; }
+.b-open-art .h { stroke: var(--actInk); stroke-width: 2; }
+.b-open-art .f { fill: color-mix(in srgb, var(--actInk) 22%, transparent); stroke: var(--actInk); stroke-width: 1.5; }
+.b-open-art text { font: 600 9px var(--mono); fill: var(--ink2); stroke: none; }
 /* Calm: the plate and the icons hold still (the light, the gloss and the colours stay) */
 html[data-motion="calm"] :is(.b-plate, .b-plate *, .b-plate *::before, .b-plate *::after, .b-ic, .b-ic *) { animation: none !important; transition: none !important; }
 html[data-motion="calm"] :is(.b-plate-body, .b-plate-shadow) { transform: none !important; translate: none !important; }
