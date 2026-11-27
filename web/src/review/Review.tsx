@@ -195,7 +195,7 @@ export function ReviewStage({ review: r, onStudy, onDueCards }: { review: Review
 }
 
 /* THE DOCK: one segment per item in the list, then [Drill track] | [Back] [Retry / Answer / Next]. */
-export function ReviewDock({ review: r, onStudy, onGoStudy }: { review: Review; onStudy: (trackId: string) => void; onGoStudy: () => void }) {
+export function ReviewDock({ review: r, onStudy, onGoStudy, onDueCards }: { review: Review; onStudy: (trackId: string) => void; onGoStudy: () => void; onDueCards?: () => void }) {
   const { row, retry } = r;
   const at = row ? r.rows.findIndex(x => x.key === row.key) : -1;
   let primary = <button className="sq-btn" data-kind="primary" data-key="enter" disabled={!row?.canRetry} onClick={r.start}
@@ -205,6 +205,8 @@ export function ReviewDock({ review: r, onStudy, onGoStudy }: { review: Review; 
     ? <button className="sq-btn" data-kind="primary" data-key="enter" onClick={r.next}>Next retry → <kbd>Enter</kbd></button>
     : <button className="sq-btn" data-kind="primary" data-key="enter" onClick={r.cancel}>Done <kbd>Enter</kbd></button>;
   /* nothing to retry: the dock's main slot goes to the action that exists, not a disabled Retry */
+  /* Nov 27: due flashcards are reviews too, so with no retry left they are the way on, before Study */
+  else if (r.clear && !row?.canRetry && onDueCards && dueCardCount() > 0) primary = <button className="sq-btn" data-kind="primary" data-key="enter" onClick={onDueCards}>Review due cards → <kbd>Enter</kbd></button>;
   else if (r.clear && !row?.canRetry) primary = <button className="sq-btn" data-kind="primary" data-key="enter" onClick={onGoStudy}>Go to Study → <kbd>Enter</kbd></button>;
   const track = row?.track;
   return (

@@ -92,6 +92,28 @@ export function recordLesson(id: string): void {
   save();
 }
 
+/** MARK AS UNREAD (Nov 27, Alei): for a lesson opened by accident, or one to redo later. Only the read date goes; its
+    practice, its score and the day's steps already earned stay, so nothing else is lost. The date is returned, so the
+    same visit can undo it (markLessonRead). No new saved field: an unread lesson is simply one with no read date, so
+    older builds read it the same way, and the scheduling brings it back by itself: on the course path its day shows it
+    as to do (or, for a day already done, Today offers it after the loop: today/loop.ts, reread); on the adaptive plan
+    lessonNeeded() assigns it again. A merge with an older copy that still has it read keeps the read (the merge
+    keeps the more-done value). */
+export function markLessonUnread(id: string): string | undefined {
+  const S = engine.getState(), was = S.lessons?.[id];
+  if (!was || !S.lessons) return undefined;
+  delete S.lessons[id];
+  save();
+  return was;
+}
+/** undo markLessonUnread in the same visit: the read date it removed goes back */
+export function markLessonRead(id: string, date: string): void {
+  const S = engine.getState();
+  (S.lessons ??= {})[id] = date;
+  engine.afterStep();
+  save();
+}
+
 /* ---------- the mistake journal (the Review screen) ---------- */
 /**
  * A retry of a journal entry was answered: the vanilla app's own sequence (app.js, the quiz step of a journal run).

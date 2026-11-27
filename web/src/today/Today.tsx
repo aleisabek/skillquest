@@ -72,7 +72,7 @@ function goNext(t: Today, a: TodayActions) {
 /** the dock button's words: short enough for a phone, but always naming the task */
 function dockLabel(t: Today) {
   const n = t.next;
-  return n.kind === 'lesson' ? 'Start lesson' : n.kind === 'review' ? `Reviews (${t.due})` : n.kind === 'practice' ? 'Mixed practice'
+  return n.kind === 'lesson' ? (n.label.startsWith('Reread') ? 'Reread lesson' : 'Start lesson') : n.kind === 'review' ? `Reviews (${t.due})` : n.kind === 'practice' ? 'Mixed practice'
     : n.label;
 }
 
@@ -82,8 +82,8 @@ function dockLabel(t: Today) {
    dock button, so a check can tell they agree.
 
    The atmosphere is drawn, not loaded: an orbit of the loop's four steps that lights one station per step done, a
-   horizon glow and a faint survey grid, all in .sq-scene-sky (aria-hidden, clipped to the tile so it can never widen
-   it). The pointer leans the sky a few pixels (--px/--py), only with full motion on: calm and reduced motion keep it
+   horizon glow and a faint survey grid, all in .sq-scene-sky (clipped to the tile so it can never widen it). The
+   stations are buttons that open their step (Nov 27); everything else in the sky is aria-hidden. The pointer leans the sky a few pixels (--px/--py), only with full motion on: calm and reduced motion keep it
    still (styles/v5.css). */
 const STEP_NAMES = ['Learn', 'Practice', 'Apply', 'Review'];
 /** the one recommendation as a key: the scene's headline and the dock's button both carry it */
@@ -108,13 +108,19 @@ function Scene({ t, a, more, onMore }: { t: Today; a: TodayActions; more: boolea
   const focusLeft = t.focus?.filter(x => !x.done) ?? [];
   return (
     <div className="sq-dtile sq-scene" data-span="full" data-full={t.full || undefined} onPointerMove={lean} onPointerLeave={rest}>
-      <div ref={sky} className="sq-scene-sky" aria-hidden="true">
-        <i className="sq-scene-grid" />
-        <i className="sq-scene-horizon" />
-        <span className="sq-scene-orbit" style={{ '--done': t.doneCount }}>
-          <i className="sq-scene-path" />
-          {t.steps.map((s, i) => <i key={s.id} className="sq-scene-node" style={{ '--k': i }} data-state={s.state} data-next={s.id === t.nextStep || undefined}><b>{STEP_NAMES[i]}</b></i>)}
-          <span className="sq-scene-core"><b>{t.doneCount}</b><small>/4</small></span>
+      <div ref={sky} className="sq-scene-sky">
+        <i className="sq-scene-grid" aria-hidden="true" />
+        <i className="sq-scene-horizon" aria-hidden="true" />
+        {/* Nov 27 (Alei): the four stations are buttons, so any step can be opened from the dial, back or forward */}
+        <span className="sq-scene-orbit" style={{ '--done': t.doneCount }} role="group" aria-label="Today’s loop: open any step">
+          <i className="sq-scene-path" aria-hidden="true" />
+          {t.steps.map((s, i) => (
+            <button key={s.id} type="button" className="sq-scene-node" style={{ '--k': i }} data-step={s.id} data-state={s.state} data-next={s.id === t.nextStep || undefined}
+              onClick={() => stepGo(s, t, a)} aria-label={`${STEP_NAMES[i]}: ${STEP_SAYS[s.state]} ${s.detail}`} title={`${STEP_NAMES[i]} · ${s.detail}`}>
+              <b aria-hidden="true">{STEP_NAMES[i]}</b>
+            </button>
+          ))}
+          <span className="sq-scene-core" aria-hidden="true"><b>{t.doneCount}</b><small>/4</small></span>
         </span>
       </div>
       <div className="sq-scene-body">
@@ -180,7 +186,7 @@ function Loop({ t, a }: { t: Today; a: TodayActions }) {
 const DAY_MARK: Record<CourseDayStatus, string> = { done: '✓', 'partly learned': '◐', 'partly done': '◔', today: '○', todo: '○', locked: '·' };
 const lessonTitle = (id: string) => lessons.find(l => l.id === id)?.name ?? engine.skillById(id)?.sk ?? id;
 const LESSON_MARK = { learned: '✓', 'partly learned': '◐', 'partly done': '◔', todo: '○' } as const;
-function Path() {
+function Path({ t, a }: { t: Today; a: TodayActions }) {
   const c = engine.courseInfo();
   if (!c) return null;
   const from = Math.max(0, Math.min(c.view, c.current) - 5), shown = c.days.slice(from, Math.min(c.total, Math.max(c.view, c.current) + 4));
@@ -202,6 +208,9 @@ function Path() {
       </div>
       {v && <span className="sq-dsmall">
         <b>Day {v.k + 1}{v.k === c.current ? ' (current)' : ''}:</b> {v.lessons.map(l => `${LESSON_MARK[l.state]} ${lessonTitle(l.id)} (${l.state})`).join(' · ')}
+      </span>}
+      {t.reread.length > 0 && <span className="sq-dsmall">
+        <b>Marked unread:</b> {t.reread.map((l, i) => <Fragment key={l.id}>{i > 0 && ' · '}<button type="button" className="sq-scene-focus" onClick={() => a.onLesson(l.id)}>{l.name} →</button></Fragment>)}. They come back after today’s loop.
       </span>}
       <span className="sq-dsmall">
         {c.missed.length ? `Missed dates: ${c.missed.length}${recentMissed ? ` (latest ${recentMissed})` : ''}. ` : 'No missed dates. '}
@@ -345,7 +354,7 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
           <div className="sq-dmore-grid sq-m-stagger">
             {t.ready && <Focus t={t} a={actions} />}
             <Loop t={t} a={actions} />
-            {t.ready && <Path />}
+            {t.ready && <Path t={t} a={actions} />}
             {t.ready && <>
               <Streak t={t} />
               <Reviews t={t} a={actions} />

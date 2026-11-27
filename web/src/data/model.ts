@@ -46,6 +46,19 @@ export function generatedQuestion(d: [string, number, string, string[], number, 
   };
 }
 
+/** A question rebuilt from a SAVED journal entry (Nov 27: a mistake from a generated question has no bank index, so
+    Review could not retry it). Saved data can come from an import, so its text is never trusted as HTML: tags are
+    dropped and the rest is escaped. Option order is kept; a retry shuffles it. */
+export function savedQuestion(d: unknown, id: string): Question | undefined {
+  if (!Array.isArray(d) || typeof d[2] !== 'string' || !Array.isArray(d[3]) || typeof d[4] !== 'number' || !d[3].every(o => typeof o === 'string')) return undefined;
+  const safe = (s: unknown) => trusted(String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/&(lt|gt|amp|quot|#39);/g, m => ({ '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&#39;': "'" })[m] ?? m)
+    .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c).replace(/\s+/g, ' ').trim());
+  const opts = d[3] as string[];
+  if (d[4] < 0 || d[4] >= opts.length) return undefined;
+  return { kind: 'quiz', id, track: trackOf(String(d[0] ?? '')), level: Number(d[1]) || 1, prompt: safe(d[2]), explain: safe(d[5]),
+    options: opts.map((o, n) => ({ html: safe(o), right: n === d[4] })) };
+}
+
 export function shuffle<T>(list: readonly T[]): T[] {
   const a = list.slice();
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j] as T, a[i] as T]; }

@@ -635,7 +635,9 @@
 .sq-ls-group { display: grid; gap: .4rem; min-width: 0; }
 /* the pane: its size comes from the card's grid, never from the lesson, so it can be a size container */
 .sq-ls { overflow: hidden; container: sq-lesson / size; }
-.sq-ls > .sq-wb-head > .sq-zone { min-width: 0; }
+.sq-ls > .sq-wb-head > .sq-zone { min-width: 0; flex: 1 1 auto; }
+/* Mark unread (Nov 27): a small quiet button beside the read pill */
+.sq-btn.sq-ls-unread { flex: none; min-height: 2rem; padding: .2rem .7rem; font-size: .8rem; }
 .sq-ls > .sq-wb-head .sq-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the route: one numbered stop per section. It never grows past a comfortable stop size, however few stops there are. */
 .sq-ls-route { flex: none; max-width: min(100%, calc(var(--n, 8) * 2.6rem)); max-height: 1.6rem; }   /* its height follows its width: on a wide, short card it took the page's room */
