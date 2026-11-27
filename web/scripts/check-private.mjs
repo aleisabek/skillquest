@@ -19,6 +19,7 @@ const skip = new Set(['node_modules', 'dist', '.tmp', 'tsconfig.tsbuildinfo']);
 fs.mkdirSync(copy, { recursive: true });
 fs.cpSync(path.join(repo, 'src'), path.join(copy, 'src'), { recursive: true, force: true });
 fs.cpSync(path.join(repo, 'labs', 'labs'), path.join(copy, 'labs', 'labs'), { recursive: true, force: true });
+fs.cpSync(path.join(repo, 'assets'), path.join(copy, 'assets'), { recursive: true, force: true });   // the app's icons (Beta's is imported by main.tsx)
 fs.mkdirSync(path.join(copy, 'web'), { recursive: true });
 for (const f of fs.readdirSync(web)) if (!skip.has(f)) fs.cpSync(path.join(web, f), path.join(copy, 'web', f), { recursive: true, force: true });
 const link = path.join(copy, 'web', 'node_modules');
