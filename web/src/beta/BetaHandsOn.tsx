@@ -9,6 +9,7 @@ import { LAB_SETUP, type Lab, type Labs, type TermLine } from '../handson/labs';
 import { TermLines, VerifyBadge } from '../motion/primitives';
 import { PERM, PermInspector, PermLabStep } from '../paths/perm';
 import { pad } from '../shell/AppShell';
+import { useFlash } from './flash';
 
 const CODE_ID = 'sq-labcode';
 type RowState = 'new' | 'started' | 'done';
@@ -60,6 +61,7 @@ function LabList({ bench, onStable }: { bench: Labs; onStable: () => void }) {
 
 function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
   const n = bench.hintsShown, total = lab.hints.length;
+  const opened = useFlash(n, (was, now) => (now as number) > (was as number));   // a hint just opened: it lights once
   if (!total || (bench.passed && n === 0)) return null;
   return (
     <div className="b-col" data-gap="s">
@@ -67,13 +69,25 @@ function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
       {n > 0 && (
         <ol className="b-hintlist" aria-live="polite">
           {lab.hints.slice(0, n).map((h, i) => (
-            <li key={i} data-age={i === n - 1 ? 'new' : 'old'}>
+            <li key={i} data-age={i === n - 1 ? 'new' : 'old'} data-flash={(opened && i === n - 1) || undefined}>
               <span className="b-kicker" data-tone={i === n - 1 ? 'signal' : undefined}>{i === n - 1 ? '◐' : '·'} Hint {i + 1} · {hintStage(i, total)}</span>
               <span>{h}</span>
             </li>
           ))}
         </ol>
       )}
+    </div>
+  );
+}
+
+/* the access bits: switching Start state / After the fix lights the bits that change, once (Stable's PermInspector,
+   shared, is untouched; Beta only notes that the view was switched) */
+function PermBits({ passed, labId }: { passed: string | undefined; labId: string }) {
+  const [switched, setSwitched] = useState(0);
+  const flash = useFlash(switched);
+  return (
+    <div className="b-permbits" data-flash={flash || undefined} onClickCapture={e => { const b = (e.target as HTMLElement).closest('.sq-seg button'); if (b && b.getAttribute('aria-pressed') !== 'true') setSwitched(n => n + 1); }}>
+      <PermInspector key={labId + (passed ? ':done' : '')} passed={!!passed} />
     </div>
   );
 }
@@ -98,7 +112,7 @@ function Task({ bench, lab, onStudy, onStable }: { bench: Labs; lab: Lab; onStud
       </ol>
       {lab.goal && <p className="b-p"><span className="b-kicker">You'll show</span> <span>{lab.goal}</span></p>}
       <p className="b-p"><span className="b-kicker">On a phone or without WSL</span> <button type="button" className="b-link" onClick={onStable}>Practice the same commands in the browser terminal ›</button></p>
-      {lab.id === PERM.lab && <PermInspector key={lab.id + (bench.passed ? ':done' : '')} passed={!!bench.passed} />}
+      {lab.id === PERM.lab && <PermBits passed={bench.passed} labId={lab.id} />}
       <Hints bench={bench} lab={lab} />
       {lab.id === PERM.lab && <PermLabStep passed={bench.passed} onStudy={onStudy} />}
     </article>

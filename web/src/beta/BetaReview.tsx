@@ -6,6 +6,7 @@ import { pad } from '../shell/AppShell';
 import { dueCardCount } from '../state/record';
 import { Rich } from '../study/StudyStage';
 import { FILTERS, type Counts, type Review, type Row } from '../review/journal';
+import { useFlash } from './flash';
 
 const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
 const TONE: Record<Row['progress'], string> = { open: 'bad', due: 'due', done: 'ok' };
@@ -148,9 +149,13 @@ function RetryCard({ r }: { r: Review }) {
 
 export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Review; onStudy: () => void; onDueCards: () => void }) {
   const { row } = r;
+  /* the object that explains what just happened: the item card, when a retry is answered (it says what was recorded)
+     and when the last due item has just cleared (it says when the next review is) */
+  const answered = useFlash(!!r.retry?.answered, (_, now) => now === true);
+  const cleared = useFlash(r.clear && !row && !r.rows.length, (_, now) => now === true);
   return (
     <div className="b-review" data-view={r.view}>
-      <section className="b-glass b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite">
+      <section className="b-glass b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite" data-flash={answered || cleared || undefined}>
         {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
           : r.rows.length ? <p className="b-small">Choose an item in the list to see it or retry it.</p>
             : r.clear ? <NextReview r={r} /> : <p className="b-small">{EMPTY[r.filter]}</p>}

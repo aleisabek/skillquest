@@ -1458,3 +1458,11 @@ html[data-motion="calm"] .b-evidence[data-open] .b-decide[data-light="margin"]::
   font: 600 16px/1 var(--mono); letter-spacing: .34em; text-align: left; text-shadow: 0 0 24px color-mix(in srgb, var(--actInk) 25%, transparent); }
 .b-open-word i { font-style: normal; }
 .b-open[data-calm] :is(.b-open-floor, .b-open-horizon, .b-open-panes, .b-open-slab) { display: none; }
+
+/* ---------- Light hand-offs (flash.ts): one short brass highlight on the object that explains what just happened ---------- */
+@keyframes b-flash { from { outline-color: color-mix(in srgb, var(--actInk) 75%, transparent); box-shadow: 0 0 22px -4px color-mix(in srgb, var(--actInk) 45%, transparent); } }
+@keyframes b-flash-bit { from { background-color: color-mix(in srgb, var(--actInk) 40%, transparent); color: var(--ink); } }
+[data-flash]:not(.b-permbits) { outline: 1px solid transparent; outline-offset: 2px; animation: b-flash 1s ease-out; }
+.b-permbits { display: contents; }
+.b-permbits[data-flash] .sq-perm-trio i[data-change] { animation: b-flash-bit 1s ease-out; }
+html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data-flash] .sq-perm-trio i { animation: none; }
