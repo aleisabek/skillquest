@@ -10,6 +10,8 @@
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url(../../../src/fonts/inter.woff2) format("woff2"); }
 @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url(../../../src/fonts/jetbrains-mono.woff2) format("woff2"); }
 @font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 300 700; font-display: swap; src: url(../../../src/fonts/space-grotesk.woff2) format("woff2"); }
+/* Tektur (OFL, src/fonts/OFL-tektur.txt): the nameplate and the rail's labels. Its cut corners are the rail's own. */
+@font-face { font-family: "Tektur"; font-style: normal; font-weight: 400 900; font-stretch: 75% 100%; font-display: swap; src: url(../../../src/fonts/tektur.woff2) format("woff2"); }
 
 :root {
   color-scheme: dark;
@@ -1466,3 +1468,155 @@ html[data-motion="calm"] .b-evidence[data-open] .b-decide[data-light="margin"]::
 .b-permbits { display: contents; }
 .b-permbits[data-flash] .sq-perm-trio i[data-change] { animation: b-flash-bit 1s ease-out; }
 html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data-flash] .sq-perm-trio i { animation: none; }
+
+/* =====================================================================================================================
+   THE NAMEPLATE AND THE RAIL ICONS (Alei, 2026-11-27: "high quality, not a plain tab stuck on there: lighting,
+   shadows, movement and a gloss that follows the theme"; icons that act out their page on hover). BetaNameplate.tsx,
+   BetaIcons.tsx. Every colour comes from the accent tokens, so each Look gets its own metal.
+   ===================================================================================================================== */
+@property --b-rimang { syntax: "<angle>"; inherits: false; initial-value: 215deg; }
+/* (after the rail's own font shorthands, which would otherwise set the mono back) */
+.b-app[data-rail] .b-rail :is(.b-nav span, .b-railbtn span, .sq-kitbtn span, .b-raillabel) { font-family: "Tektur", var(--mono); font-stretch: 100%; }
+.b-app[data-rail="wide"] .b-rail :is(.b-nav span, .b-railbtn span, .sq-kitbtn span) { font-weight: 500; letter-spacing: .16em; }
+
+/* the plate: a cut-cornered slab on a soft shadow, tilting toward the pointer */
+.b-plate { --cut: 9px; position: relative; flex: none; align-self: center; width: 58px; margin: 4px 0 18px; perspective: 480px; cursor: default;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .55)) drop-shadow(0 0 14px color-mix(in srgb, var(--act) 18%, transparent)); transition: filter .4s; }
+.b-app[data-rail="wide"] .b-plate { --cut: 12px; align-self: stretch; width: auto; margin: 6px 22px 26px 20px; perspective: 700px; }
+/* its outline and lift come from that filter, which (unlike a box-shadow) follows the cut corners */
+.b-plate:hover { filter: drop-shadow(0 14px 16px rgba(0, 0, 0, .6)) drop-shadow(0 0 20px color-mix(in srgb, var(--act) 32%, transparent)); }
+.b-plate-shadow { position: absolute; left: 6%; right: 6%; bottom: -9px; height: 14px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, .8), rgba(0, 0, 0, .35) 60%, transparent);
+  transform: translateX(calc(var(--px, 0) * -5px)) scaleX(calc(1 - var(--py, 0) * .04)); transition: transform .6s var(--ease); }
+.b-plate-body { position: relative; display: grid; justify-items: center; gap: 10px; padding: 14px 6px 12px; isolation: isolate;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  transform: rotateX(calc(var(--py, 0) * -9deg)) rotateY(calc(var(--px, 0) * 11deg));
+  transition: transform .6s var(--ease), translate .4s var(--ease); }
+.b-app[data-rail="wide"] .b-plate-body { padding: 17px 14px 14px; gap: 12px; }
+.b-plate:hover .b-plate-body { translate: 0 -2px; }
+
+/* the rim: a bevel of the accent metal, lit by a light that slowly travels round it */
+.b-plate-rim, .b-plate-face, .b-plate-gloss, .b-plate-spec, .b-plate-sheen { position: absolute; pointer-events: none; }
+.b-plate-rim { inset: 0; z-index: -3;
+  background: conic-gradient(from var(--b-rimang),
+    color-mix(in srgb, var(--actHi) 55%, #fff) 0deg, var(--actHi) 22deg, color-mix(in srgb, var(--act) 55%, #000) 80deg,
+    color-mix(in srgb, var(--actInk) 30%, #05080c) 160deg, color-mix(in srgb, var(--act) 70%, #000) 230deg,
+    var(--actInk) 300deg, color-mix(in srgb, var(--actHi) 55%, #fff) 360deg);
+  animation: b-rimlight 16s linear infinite; }
+@keyframes b-rimlight { to { --b-rimang: 575deg; } }
+/* the face: dark glass, lit from above, with a deep inner edge so the rim reads as a raised bevel */
+.b-plate-face { inset: 1.5px; z-index: -2;
+  clip-path: polygon(calc(var(--cut) - .6px) 0, 100% 0, 100% calc(100% - var(--cut) + .6px), calc(100% - var(--cut) + .6px) 100%, 0 100%, 0 calc(var(--cut) - .6px));
+  background:
+    radial-gradient(140% 120% at 50% -30%, color-mix(in srgb, var(--signal) 16%, transparent), transparent 55%),
+    linear-gradient(180deg, color-mix(in srgb, var(--panel) 70%, #1c2a36), color-mix(in srgb, var(--deep) 85%, #000) 78%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), inset 0 -10px 16px -8px rgba(0, 0, 0, .85), inset 0 0 0 1px rgba(0, 0, 0, .55); }
+/* the gloss: a curved band of light across the top half, as on lacquer or glass */
+.b-plate-gloss { inset: 1.5px 1.5px 46% 1.5px; z-index: -1; border-radius: 0 0 60% 60% / 0 0 24% 24%;
+  clip-path: polygon(calc(var(--cut) - .6px) 0, 100% 0, 100% 100%, 0 100%, 0 calc(var(--cut) - .6px));
+  background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .045) 62%, rgba(255, 255, 255, 0)); }
+/* the specular spot: where the pointer is, the surface catches the light */
+.b-plate-spec { inset: 0; z-index: 1; opacity: 0; transition: opacity .35s; mix-blend-mode: screen;
+  background: radial-gradient(circle at var(--sx, 50%) var(--sy, 0%), color-mix(in srgb, var(--actHi) 38%, transparent), transparent 46%); }
+.b-plate:hover .b-plate-spec { opacity: 1; }
+/* the sheen: now and then a thin blade of light crosses the plate */
+.b-plate-sheen { inset: -20% auto -20% 0; z-index: 3; width: 30%; mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .06) 30%, color-mix(in srgb, var(--actHi) 30%, rgba(255, 255, 255, .25)) 50%, rgba(255, 255, 255, .06) 70%, transparent);
+  transform: translateX(-160%) skewX(-20deg); animation: b-sheen 11s cubic-bezier(.55, 0, .3, 1) 2.5s infinite; }
+@keyframes b-sheen { 0%, 82% { transform: translateX(-160%) skewX(-20deg); } 100% { transform: translateX(420%) skewX(-20deg); } }
+
+/* the word: SKILL in polished steel, QUEST in the accent metal, each lit from above and set into the face */
+.b-app .b-rail .b-plate .b-logo { position: relative; z-index: 2; display: block; padding: 0; margin: 0; align-self: auto;
+  font: 700 20px/1 "Tektur", var(--mono); font-stretch: 100%; letter-spacing: .1em; text-transform: none; white-space: nowrap;
+  background: none; -webkit-text-fill-color: currentColor; color: var(--signal); }
+.b-app[data-rail="wide"] .b-rail .b-plate .b-logo { font-size: 19px; letter-spacing: .17em; margin-right: -.17em; }
+.b-plate .b-logo-full { color: var(--signal); }
+.b-plate :is(.b-logo-s, .b-logo-q) { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.b-plate .b-logo-s { background-image: linear-gradient(180deg, color-mix(in srgb, var(--signal) 30%, #fff) 8%, var(--signal) 52%, color-mix(in srgb, var(--signal) 55%, #0a121a) 100%);
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .9)); }
+.b-plate .b-logo-q { background-image: linear-gradient(180deg, color-mix(in srgb, var(--actHi) 45%, #fff) 6%, var(--actHi) 42%, var(--act) 72%, color-mix(in srgb, var(--act) 60%, #000) 100%);
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .9)) drop-shadow(0 0 7px color-mix(in srgb, var(--actHi) 40%, transparent)); }
+/* the intro's word lands in the same two metals */
+.b-open-word i[data-q] { color: var(--actHi); }
+
+/* today's loop: four cut segments that fill as the steps are done; a light runs along the lit ones */
+.b-plate-loop { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; width: 100%; padding: 0 2px; }
+.b-app[data-rail="wide"] .b-plate-loop { gap: 5px; padding: 0; }
+.b-plate-loop i { position: relative; height: 3px; overflow: hidden; background: color-mix(in srgb, var(--signal) 17%, transparent);
+  clip-path: polygon(2px 0, 100% 0, calc(100% - 2px) 100%, 0 100%); }
+.b-plate-loop i::before { content: ""; position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; transition: transform .8s var(--ease);
+  background: linear-gradient(90deg, var(--act), var(--actHi)); }
+.b-plate-loop i[data-on]::before { transform: none; }
+.b-plate-loop i[data-on]::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .9), transparent); transform: translateX(-120%); animation: b-looprun 4.5s ease-in-out infinite; }
+.b-plate-loop i:nth-child(2)::after { animation-delay: .18s; } .b-plate-loop i:nth-child(3)::after { animation-delay: .36s; } .b-plate-loop i:nth-child(4)::after { animation-delay: .54s; }
+@keyframes b-looprun { 0%, 70% { transform: translateX(-120%); } 90%, 100% { transform: translateX(260%); } }
+/* a finished day: the plate's own glow warms */
+.b-plate[data-full] { filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .55)) drop-shadow(0 0 18px color-mix(in srgb, var(--actHi) 34%, transparent)); }
+
+/* ---------- the rail icons ---------- */
+.b-ic { flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform .35s var(--ease), filter .35s, color .2s; }
+.b-ic * { transform-box: fill-box; transform-origin: center; }
+.b-ic .hot { transition: stroke .2s, fill .4s; }
+/* the current page: its icon in steel with its key part in the accent; pointing at any icon lights it and lifts it */
+.b-rail .b-nav[aria-current="page"] svg.b-ic { color: var(--ink2); }
+.b-rail .b-nav[aria-current="page"] .b-ic .hot { stroke: var(--actInk); }
+.b-rail :is(.b-nav, .b-railbtn, .sq-kitbtn):is(:hover, :focus-visible) .b-ic { transform: translateY(-1px);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--actHi) 45%, transparent)); }
+.b-rail :is(.b-nav, .b-railbtn, .sq-kitbtn):is(:hover, :focus-visible) .b-ic .hot { stroke: var(--actHi); }
+/* the Kit button's old masked mark gives way to the drawn one */
+.b-rail .sq-kitbtn::before { display: none; }
+.b-rail .sq-kitbtn .b-ic { order: -1; width: 20px; height: 20px; }
+
+/* Today: the sun rises over the horizon and its rays come out */
+.b-ic[data-ic="today"] .sun { transform: translateY(0); transition: transform .8s var(--ease); }
+.b-ic[data-ic="today"] .rays { opacity: 0; transform: scale(.4) rotate(-40deg); transition: opacity .4s .3s, transform .7s .3s var(--ease); }
+.b-ic[data-ic="today"] .road { opacity: .45; }
+:is(:hover, :focus-visible) > .b-ic[data-ic="today"] .sun { transform: translateY(-3.4px); }
+:is(:hover, :focus-visible) > .b-ic[data-ic="today"] .rays { opacity: 1; transform: none; }
+:is(:hover, :focus-visible) > .b-ic[data-ic="today"] .core { fill: color-mix(in srgb, var(--actHi) 28%, transparent); }
+/* Study: a page lifts off the right and turns over to the left */
+.b-ic[data-ic="study"] .page { opacity: 0; transform-origin: left center; }
+:is(:hover, :focus-visible) > .b-ic[data-ic="study"] .page { animation: b-ic-turn 1.05s var(--ease); }
+:is(:hover, :focus-visible) > .b-ic[data-ic="study"] .rp { animation: b-ic-dim 1.05s; }
+@keyframes b-ic-turn { 0% { opacity: 1; transform: none; } 45% { transform: scaleX(.12) skewY(-10deg); } 85% { opacity: 1; transform: scaleX(-1); } 100% { opacity: 0; transform: scaleX(-1); } }
+@keyframes b-ic-dim { 0%, 30% { opacity: .35; } }
+/* Hands-on: the prompt nudges, a command types out and the cursor blinks at its end */
+.b-ic[data-ic="handson"] .typed { stroke-dasharray: 6.2; stroke-dashoffset: 6.2; }
+.b-ic[data-ic="handson"] .bar { opacity: .45; }
+:is(:hover, :focus-visible) > .b-ic[data-ic="handson"] .prompt { animation: b-ic-nudge .35s var(--ease); }
+:is(:hover, :focus-visible) > .b-ic[data-ic="handson"] .typed { animation: b-ic-type .6s steps(4) .1s forwards; }
+:is(:hover, :focus-visible) > .b-ic[data-ic="handson"] .cur { animation: b-ic-curmove .6s steps(4) .1s forwards, b-ic-blink .5s steps(1) .75s 3; }
+@keyframes b-ic-nudge { 50% { transform: translateX(1.2px); } }
+@keyframes b-ic-type { to { stroke-dashoffset: 0; } }
+@keyframes b-ic-curmove { to { transform: translateX(6.2px); } }
+@keyframes b-ic-blink { 50% { opacity: 0; } }
+/* Review: the loop turns once and the tick draws itself */
+.b-ic[data-ic="review"] .tick { stroke-dasharray: 9; stroke-dashoffset: 0; }
+:is(:hover, :focus-visible) > .b-ic[data-ic="review"] .loop { animation: b-ic-spin .9s var(--ease); }
+:is(:hover, :focus-visible) > .b-ic[data-ic="review"] .tick { animation: b-ic-draw .5s .55s both; }
+@keyframes b-ic-spin { from { transform: rotate(-360deg); } }
+@keyframes b-ic-draw { from { stroke-dashoffset: 9; } }
+/* Guide: the compass needle swings and settles */
+.b-ic[data-ic="guide"] .marks { opacity: .5; }
+:is(:hover, :focus-visible) > .b-ic[data-ic="guide"] .needle { animation: b-ic-swing 1.3s var(--ease); }
+@keyframes b-ic-swing { 18% { transform: rotate(60deg); } 42% { transform: rotate(-34deg); } 64% { transform: rotate(14deg); } 84% { transform: rotate(-5deg); } }
+/* Kit: the lid lifts on its hinge and a little light comes out */
+.b-ic[data-ic="kit"] .lid { transform-origin: left bottom; transition: transform .45s var(--ease); }
+.b-ic[data-ic="kit"] .spark { opacity: 0; stroke: var(--actHi); }
+:is(:hover, :focus-visible) > .b-ic[data-ic="kit"] .lid { transform: translateY(-1.5px) rotate(-16deg); }
+:is(:hover, :focus-visible) > .b-ic[data-ic="kit"] .spark { animation: b-ic-spark .8s .2s var(--ease); }
+@keyframes b-ic-spark { 0% { opacity: 0; transform: translateY(2px) scale(.6); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-1.5px) scale(1.1); } }
+/* Look: the aperture blades turn and the opening narrows */
+.b-ic[data-ic="look"] :is(.blades, .hole) { transition: transform .7s var(--ease), fill .4s; }
+:is(:hover, :focus-visible) > .b-ic[data-ic="look"] .blades { transform: rotate(60deg); }
+:is(:hover, :focus-visible) > .b-ic[data-ic="look"] .hole { transform: scale(.55); fill: color-mix(in srgb, var(--actHi) 35%, transparent); }
+
+/* Calm: the plate and the icons hold still (the light, the gloss and the colours stay) */
+html[data-motion="calm"] :is(.b-plate, .b-plate *, .b-plate *::before, .b-plate *::after, .b-ic, .b-ic *) { animation: none !important; transition: none !important; }
+html[data-motion="calm"] :is(.b-plate-body, .b-plate-shadow) { transform: none !important; translate: none !important; }
+html[data-motion="calm"] .b-ic * { transform: none !important; }
+html[data-motion="calm"] .b-ic[data-ic="today"] .rays { opacity: 1; }
+html[data-motion="calm"] .b-ic[data-ic="handson"] .typed { stroke-dashoffset: 0; }
+html[data-motion="calm"] .b-plate-sheen { display: none; }

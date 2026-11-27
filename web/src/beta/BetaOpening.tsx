@@ -144,7 +144,8 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
         </div>
         <div className="b-open-slab"><i className="b-open-glint" /></div>
       </div>
-      <span ref={word} className="b-open-word">{[...text].map((c, i) => <i key={i}>{c}</i>)}</span>
+      {/* the second half (QUEST, or the Q of SQ) in the accent, as on the nameplate it lands on */}
+      <span ref={word} className="b-open-word">{[...text].map((c, i) => <i key={i} data-q={i >= Math.floor(text.length / 2) || undefined}>{c}</i>)}</span>
     </div>
   );
 }

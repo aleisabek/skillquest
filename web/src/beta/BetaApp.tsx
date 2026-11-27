@@ -8,7 +8,7 @@ import { useGuide } from '../guide/lessons';
 import { useLabs } from '../handson/labs';
 import { useReview } from '../review/journal';
 import { ToastHost } from '../shell/Toast';
-import { Icon, SCREENS, pad } from '../shell/AppShell';
+import { pad } from '../shell/AppShell';
 import { FieldKit } from '../ref/FieldKit';
 import type { KeyContext } from '../ref/reference';
 import { useGlide } from '../motion/hooks';
@@ -18,21 +18,20 @@ import { useSession } from '../study/useSession';
 import { useToday } from '../today/loop';
 import { switchEdition } from '../edition';
 import { BetaStudyDock, BetaStudyStage } from './BetaStudy';
-import { BetaTodayDock, BetaTodayStage, ICON } from './BetaToday';
+import { BetaTodayDock, BetaTodayStage } from './BetaToday';
 import { BetaGuideDock, BetaGuideStage } from './BetaGuide';
 import { BetaHandsOnDock, BetaHandsOnStage } from './BetaHandsOn';
 import { BetaReviewDock, BetaReviewStage } from './BetaReview';
 import { BetaOpening, REPLAY_OPENING } from './BetaOpening';
+import { Nameplate } from './BetaNameplate';
+import { KitIcon, RailIcon } from './BetaIcons';
 
 export type Page = 'today' | 'study' | 'guide' | 'handson' | 'review';
-/* the five pages, in Stable's rail order (Stable's Job prep has no Beta page), with Stable's own line icons */
-const iconOf = (id: string) => SCREENS.find(s => s.id === id)!.d;
-export const PAGES: { id: Page; label: string; d: string }[] = [
-  { id: 'today', label: 'Today', d: iconOf('today') },
-  { id: 'study', label: 'Study', d: iconOf('study') },
-  { id: 'handson', label: 'Hands-on', d: iconOf('handson') },
-  { id: 'review', label: 'Review', d: iconOf('review') },
-  { id: 'guide', label: 'Guide', d: iconOf('guide') },
+/* the five pages, in Stable's rail order (Stable's Job prep has no Beta page); their rail icons are Beta's own,
+   each acting out its page on hover (BetaIcons.tsx) */
+export const PAGES: { id: Page; label: string }[] = [
+  { id: 'today', label: 'Today' }, { id: 'study', label: 'Study' }, { id: 'handson', label: 'Hands-on' },
+  { id: 'review', label: 'Review' }, { id: 'guide', label: 'Guide' },
 ];
 /* THE LOOK (60-30-10): a dark room, Steel Mist as the second colour, and one loud colour that contrasts with the room
    for the one next action. Saved on this device and set on <html> in a layout effect, before the first paint, so the
@@ -296,12 +295,12 @@ export function BetaApp() {
             Stable's line icons over small mono labels, and one marker that glides to the current page */}
         <RailShape rail={railEl} />
         <nav ref={railEl} className="b-rail" aria-label="Pages">
-          <span className="b-logo" aria-hidden="true"><span className="b-logo-full">SkillQuest</span><span className="b-logo-short">SQ</span></span>
+          <Nameplate calm={calm} />
           <div className="b-navlist" ref={navlist}>
             <span ref={pill} className="b-navpill" aria-hidden="true" />
             {PAGES.map(p => (
               <button key={p.id} className="b-nav" aria-current={page === p.id ? 'page' : undefined} onClick={() => setPage(p.id)}>
-                <Icon d={p.d} /><span>{p.label}</span>
+                <RailIcon id={p.id} /><span>{p.label}</span>
               </button>
             ))}
           </div>
@@ -327,7 +326,8 @@ export function BetaApp() {
           )}
           <div className="b-railfoot">
             <FieldKit closed={false} here={KIT_HERE[page]} />
-            <button className="b-railbtn" popoverTarget="b-settings" aria-label="Look and settings"><Icon d={ICON.look} /><span>Look</span></button>
+            <KitIcon rail={railEl} />
+            <button className="b-railbtn" popoverTarget="b-settings" aria-label="Look and settings"><RailIcon id="look" /><span>Look</span></button>
           </div>
         </nav>
 
