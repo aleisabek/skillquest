@@ -264,10 +264,17 @@
   border: 1px dashed color-mix(in oklch, var(--sq-accent) 30%, transparent);
 }
 .sq-scene-node {
-  position: absolute; left: 50%; top: 50%; width: 1.1rem; height: 1.1rem; margin: -.55rem;
+  position: absolute; left: 50%; top: 50%; width: 1.1rem; height: 1.1rem; margin: -.55rem; padding: 0; font: inherit; color: inherit;
   border-radius: 50%; border: 2px solid color-mix(in oklch, var(--sq-text) 35%, transparent); background: var(--sq-bg);
   transform: rotate(calc(var(--k) * 90deg - 90deg)) translate(var(--r)) rotate(calc(var(--k) * -90deg + 90deg));
+  /* a button (Nov 27): the sky ignores the pointer, the stations take it; the hit area is wider than the dot */
+  pointer-events: auto; cursor: pointer; transition: scale var(--sq-dur-2) var(--sq-ease-spring), box-shadow var(--sq-dur-2) var(--sq-ease-out);
 }
+.sq-scene-node::after { content: ""; position: absolute; inset: -.9rem; border-radius: 50%; }
+.sq-scene-node:hover { scale: 1.25; }
+.sq-scene-node:hover > b { color: var(--sq-text); }
+.sq-scene-node:focus-visible { outline: 2px solid var(--sq-accent); outline-offset: .3rem; }
+.sq-scene-node:active { scale: 1.1; }
 .sq-scene-node[data-state="done"], .sq-scene-node[data-state="clear"] { background: var(--sq-ok); border-color: var(--sq-ok); box-shadow: 0 0 .8rem color-mix(in oklch, var(--sq-ok) 60%, transparent); }
 .sq-scene-node[data-next] { border-color: var(--sq-accent); background: color-mix(in oklch, var(--sq-accent) 35%, var(--sq-bg)); box-shadow: 0 0 0 .35rem color-mix(in oklch, var(--sq-accent) 18%, transparent), 0 0 1.2rem var(--sq-accent); }
 .sq-scene-node > b {

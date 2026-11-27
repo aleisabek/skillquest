@@ -280,8 +280,11 @@ function Section({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide; l
         {!guide.locked && <p className="sq-ls-small">If you use a technical term, say what it means. The spot where a sentence falls apart is exactly what to reread.</p>}
         {guide.sayShown ? (
           <div className="sq-answer sq-m-rise" data-state="shown">
-            <span className="sq-label">{guide.locked ? 'Say it in an interview' : 'A model answer'}</span>
-            <Rich html={lesson.say} className="sq-ls-quote" />
+            {/* Nov 27 (Alei): the model answer matches the task, for someone who has never heard of it, every term
+                explained (lesson.plain); the short interview line follows it, for later */}
+            <span className="sq-label">{guide.locked ? 'Say it in an interview' : 'A model answer, for a newcomer'}</span>
+            <Rich html={!guide.locked && lesson.plain ? lesson.plain : lesson.say} className="sq-ls-quote" />
+            {!guide.locked && lesson.plain && <div className="sq-ls-small sq-ls-interview"><b>In an interview, shorter</b><Rich html={lesson.say} /></div>}
             {!guide.locked && <span className="sq-ls-small">Compare: what did you leave out, and where did you get stuck? Go Back to exactly that section, then say it again.</span>}
           </div>
         ) : <button className="sq-answer" data-state="hidden" onClick={guide.main}>Say it first, then compare with a model answer</button>}
@@ -323,6 +326,10 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
         <span className="sq-pill sq-m-stamp" data-tone={guide.locked ? 'warn' : read ? 'ok' : undefined} data-celebrate={stamped || undefined}>
           {guide.locked ? <>⊘ <b>preview</b></> : read ? <>✓ <span className="sq-pillword">read</span> <b>{read}</b></> : <>○ <b>not read</b></>}
         </span>
+        {/* Nov 27 (Alei): a read lesson can be marked unread, to redo it later; the same visit can undo it */}
+        {!guide.locked && (read
+          ? <button type="button" className="sq-btn sq-ls-unread" data-kind="quiet" onClick={guide.markUnread} aria-label="Mark unread" title="Mark this lesson unread: it comes back on your day plan">↺ <span className="sq-pillword">Mark </span>unread</button>
+          : guide.canUndoUnread && <button type="button" className="sq-btn sq-ls-unread" data-kind="quiet" onClick={guide.undoUnread} title="Undo: mark it read again, with its old date">Undo</button>)}
       </div>
       <Chapters lessonId={lesson.id} pages={pages} page={page} />
       <div className="sq-ls-cap">

@@ -117,7 +117,8 @@ const HELP = () => {
   };
 };
 
-const today = (shift = 0) => { const d = new Date(Date.now() + shift); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/* the app's study day: it starts at 4 a.m. (engine.js dayStr), so between midnight and 4 it is still yesterday */
+const today = (shift = 0) => { const d = new Date(Date.now() + shift - 4 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const addDay = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return today(d.getTime() - Date.now()); };
 
 const B = await openBrowser('main');

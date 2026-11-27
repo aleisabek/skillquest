@@ -3,9 +3,11 @@ LEVEL="L2 · Cloud log hunt"
 GOAL="Investigating a cloud incident from its audit log: who did it, from where, and which keys to switch off to stop them."
 LESSON="Reading CloudTrail records: who (userIdentity), what (eventName), from where (sourceIPAddress); contain stolen keys without breaking the services that still need theirs."
 HINTS=(
-  "The file is JSON. Pretty-print it and type /StopLogging inside less to search:  python3 -m json.tool cloudtrail.json | less"
-  "Summarize every record as IP, key, action: python3 -c \"import json; R=json.load(open('cloudtrail.json'))['Records']; [print(r['sourceIPAddress'], r['userIdentity'].get('accessKeyId','-'), r['eventName']) for r in R]\" | sort | uniq -c | sort -nr"
-  "Find the outside IP that turned logging off, and the key it used. Then look at what that IP did next: a CreateAccessKey record's responseElements holds the NEW key it made. Both keys go in disable.txt; the busy internal service keys must keep working."
+  "\"cloudtrail.json\" is one long JSON file. Pretty-print it and search inside less (type /StopLogging):  python3 -m json.tool \"cloudtrail.json\" | less"
+  "Each record has a \"sourceIPAddress\", a \"userIdentity\" with an \"accessKeyId\", and an \"eventName\". Internal addresses start with \"10.\"; an outside one does not."
+  "Summarise every record as IP, key, action:  python3 -c \"import json; R=json.load(open('cloudtrail.json'))['Records']; [print(r['sourceIPAddress'], r['userIdentity'].get('accessKeyId','-'), r['eventName']) for r in R]\" | sort | uniq -c | sort -nr"
+  "Find the outside IP that ran \"StopLogging\", and the key it used: that IP goes in \"answer.txt\" as  ip=203.0.113.X  Then see what that IP did next: a \"CreateAccessKey\" record's \"responseElements\" holds the NEW key it made."
+  "\"disable.txt\" gets both keys, one per line: the stolen key and the new one the attacker created. The busy internal service keys (\"build-bot\", \"backup-svc\", \"report-app\") must keep working, so leave them out."
 )
 lab_setup() {
   python3 -I - "$DIR" <<'PY'
@@ -44,9 +46,9 @@ PY
 }
 lab_mission() {
   echo "Alert: audit logging was switched off in the AWS account last night."
-  echo "cloudtrail.json holds the day's CloudTrail records (example data)."
-  echo "  1. Find who switched logging off, and write the outside IP address they used into answer.txt, like:  ip=203.0.113.X"
-  echo "  2. List every access key ID that must be deactivated, one per line, in disable.txt."
+  echo "\"cloudtrail.json\" holds the day's CloudTrail records (example data)."
+  echo "  1. Find who switched logging off, and write the outside IP address they used into \"answer.txt\", like:  ip=203.0.113.X"
+  echo "  2. List every access key ID that must be deactivated, one per line, in \"disable.txt\"."
   echo "Contain the attacker completely, but don't break the other internal services: keys that were never misused must keep working."
   echo "(In real life you'd also turn logging back on with StartLogging and delete anything the attacker created.)"
 }

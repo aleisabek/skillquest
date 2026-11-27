@@ -14,7 +14,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { lessons, type Lesson } from '../data/model';
 import { engine } from '../engine/engine';
 import { legacy, type LegacyLab, type LegacyScene } from '../legacy/loadLegacy';
-import { countsAsRead, recordLesson } from '../state/record';
+import { countsAsRead, markLessonRead, markLessonUnread, recordLesson } from '../state/record';
 import { showToast, useProgress } from '../state/store';
 
 export type PageKind = 'recall' | 'why' | 'idea' | 'watch' | 'seen' | 'example' | 'prevent' | 'detect' | 'mistakes' | 'spot' | 'connects' | 'say' | 'next';
@@ -149,6 +149,23 @@ export function useGuide() {
     else if (page > 0) setVisit(v => ({ ...v, page: page - 1, sub: LAST, dir: 'prev' }));
   };
 
+  /* MARK AS UNREAD: the lesson starts over as a fresh visit (so leaving it does not record the pages already seen as a
+     read), and the date it had is held for this visit, so the same button can undo it */
+  const [unread, setUnread] = useState<{ id: string; was: string } | null>(null);
+  const markUnread = () => {
+    if (!lesson || locked) return;
+    const was = markLessonUnread(lesson.id);
+    if (!was) return;
+    setUnread({ id: lesson.id, was }); setVisit(open(lesson.id));
+    showToast(`Marked unread: ${lesson.name}. It comes back on your day plan.`);
+  };
+  const undoUnread = () => {
+    if (!unread || unread.id !== lesson?.id) return;
+    markLessonRead(unread.id, unread.was); setUnread(null); setVisit(open(unread.id));
+    showToast(`Read again: ${lesson.name}.`);
+  };
+  const canUndoUnread = !!unread && unread.id === lesson?.id && !readOn(unread.id);
+
   /** What "Open lesson" opens from the list: the lesson showing if the filter still lists it, else the first match. */
   const listTarget = lesson && shown.some(l => l.id === lesson.id) ? lesson : shown[0];
   /** What the main button does next, in a word the dock can label. */
@@ -168,7 +185,7 @@ export function useGuide() {
 
   return {
     lessons, shown, areas, area, setArea, query, setQuery, lesson, locked, scene, lab, links,
-    view, setView, select, readOn, readToday,
+    view, setView, select, readOn, readToday, markUnread, undoUnread, canUndoUnread,
     pages, page, kind, sub, parts, setParts, furthest: visit.furthest, dir: visit.dir,
     step, lastStep, picked: visit.picks[step], pick: (option: number) => setVisit(v => ({ ...v, picks: { ...v.picks, [step]: option } })),
     spotShown: visit.spot, sayShown, recall: visit.recall, setRecall: (text: string) => setVisit(v => ({ ...v, recall: text })),

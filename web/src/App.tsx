@@ -267,7 +267,7 @@ export default function App() {
         : studying ? <Dock session={session} evidenceShown={evidenceShown} onEvidence={toggleEvidence} onRestart={() => changeTrack(trackId)}
             back={studyFrom ? { label: SCREENS.find(x => x.id === studyFrom)?.label ?? '', on: () => { setScreen(studyFrom); setStudyFrom(null); } } : undefined} />
         : onLabs ? <HandsOnDock bench={bench} /> : onGuide ? <GuideDock guide={guide} /> : onToday ? <TodayDock today={today} actions={actions} />
-          : onReview ? <ReviewDock review={review} onStudy={studyTrack} onGoStudy={() => studyTrack(trackId)} /> : <JobPrepDock jobprep={jobs} onStudy={studyTrack} list={jobList} onList={setJobList}
+          : onReview ? <ReviewDock review={review} onStudy={studyTrack} onGoStudy={() => studyTrack(trackId)} onDueCards={studyDue} /> : <JobPrepDock jobprep={jobs} onStudy={studyTrack} list={jobList} onList={setJobList}
               practice={{ pbq: () => { drills.start.pbq(); }, exam: () => { drills.start.exam('secplus8', 20); } }} />}
     />
     <ToastHost />

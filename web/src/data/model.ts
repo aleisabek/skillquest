@@ -46,6 +46,19 @@ export function generatedQuestion(d: [string, number, string, string[], number, 
   };
 }
 
+/** A question rebuilt from a SAVED journal entry (Nov 27: a mistake from a generated question has no bank index, so
+    Review could not retry it). Saved data can come from an import, so its text is never trusted as HTML: tags are
+    dropped and the rest is escaped. Option order is kept; a retry shuffles it. */
+export function savedQuestion(d: unknown, id: string): Question | undefined {
+  if (!Array.isArray(d) || typeof d[2] !== 'string' || !Array.isArray(d[3]) || typeof d[4] !== 'number' || !d[3].every(o => typeof o === 'string')) return undefined;
+  const safe = (s: unknown) => trusted(String(s ?? '').replace(/<[^>]*>/g, ' ').replace(/&(lt|gt|amp|quot|#39);/g, m => ({ '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&#39;': "'" })[m] ?? m)
+    .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c).replace(/\s+/g, ' ').trim());
+  const opts = d[3] as string[];
+  if (d[4] < 0 || d[4] >= opts.length) return undefined;
+  return { kind: 'quiz', id, track: trackOf(String(d[0] ?? '')), level: Number(d[1]) || 1, prompt: safe(d[2]), explain: safe(d[5]),
+    options: opts.map((o, n) => ({ html: safe(o), right: n === d[4] })) };
+}
+
 export function shuffle<T>(list: readonly T[]): T[] {
   const a = list.slice();
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j] as T, a[i] as T]; }
@@ -61,7 +74,7 @@ export function plain(h: Html): string {
 /* ---------- lessons: one per skill that has one. A lesson's id is its skill's id ('quiz:sec:CIA triad'). ---------- */
 export interface Lesson {
   id: string; name: string; area: string; track: Track; levels: number[];
-  why: Html; idea: Html; example: Html; mistakes: Html[]; say: Html;
+  why: Html; idea: Html; example: Html; mistakes: Html[]; say: Html; plain?: Html;
   seen?: Html; spot?: { q: Html; a: Html }; prevent?: Html; detect?: Html;
 }
 function lessonOf(id: string): Lesson | null {
@@ -72,7 +85,7 @@ function lessonOf(id: string): Lesson | null {
   const track = trackOf(skill?.tid ?? tid);
   return {
     id, name: skill?.sk ?? name, area: skill?.area ?? track.name, track, levels: skill?.lvs ?? [],
-    why: trusted(L.why), idea: trusted(L.idea), example: trusted(L.example), mistakes: L.mistakes.map(trusted), say: trusted(L.say),
+    why: trusted(L.why), idea: trusted(L.idea), example: trusted(L.example), mistakes: L.mistakes.map(trusted), say: trusted(L.say), plain: L.plain ? trusted(L.plain) : undefined,
     seen: L.seen ? trusted(L.seen) : undefined, spot: L.spot ? { q: trusted(L.spot.q), a: trusted(L.spot.a) } : undefined,
     prevent: L.prevent ? trusted(L.prevent) : undefined, detect: L.detect ? trusted(L.detect) : undefined,
   };

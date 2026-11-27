@@ -3,9 +3,11 @@ LEVEL="L2 · Files & archives"
 GOAL="Cleaning up by a written policy: picking files by age, archiving them, and deleting only what the policy says."
 LESSON="find with -mtime, tar -czf, and checking before you delete."
 HINTS=(
-  "List files older than 7 days: find logs -name '*.log' -mtime +7"
-  "Archive exactly those: tar -czf old-logs.tar.gz \$(find logs -name '*.log' -mtime +7)"
-  "Check the archive (tar -tzf old-logs.tar.gz), THEN delete the originals: find logs -name '*.log' -mtime +7 -delete"
+  "First list what counts as old: \".log\" files in \"logs\" last changed more than 7 days ago. find can select by name and by age (\"-mtime +7\")."
+  "Run:  find \"logs\" -name '*.log' -mtime +7   It should list only the \"app-old-...\" files, not the recent ones or \"README.txt\"."
+  "Archive exactly that list into one file: tar with \"-czf\" creates a compressed archive. Feed it the same find command."
+  "Run:  tar -czf \"old-logs.tar.gz\" \$(find \"logs\" -name '*.log' -mtime +7)   then check what is inside:  tar -tzf \"old-logs.tar.gz\""
+  "Only after the archive checks out, delete the originals:  find \"logs\" -name '*.log' -mtime +7 -delete   then  ls \"logs\"  should show only the recent logs and \"README.txt\"."
 )
 lab_setup() {
   mkdir -p "$DIR/logs"
@@ -14,10 +16,10 @@ lab_setup() {
   echo "keep me" > "$DIR/logs/README.txt"; touch -d "60 days ago" "$DIR/logs/README.txt"
 }
 lab_mission() {
-  echo "The logs folder is growing forever. Company policy:"
-  echo "  • Put every .log file older than 7 days into a single archive: old-logs.tar.gz (in this folder)"
-  echo "  • Then delete those old .log files"
-  echo "  • Keep the recent logs and anything that isn't a .log file"
+  echo "The \"logs\" folder is growing forever. Company policy:"
+  echo "  • Put every \".log\" file older than 7 days into a single archive: \"old-logs.tar.gz\" (in this folder)"
+  echo "  • Then delete those old \".log\" files"
+  echo "  • Keep the recent logs and anything that isn't a \".log\" file"
 }
 lab_check() {
   a="$DIR/old-logs.tar.gz"

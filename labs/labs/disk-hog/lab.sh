@@ -3,9 +3,11 @@ LEVEL="L2 · Disk & logs"
 GOAL="Finding what is filling a disk, and freeing space safely while a running program still uses the file."
 LESSON="du to find space hogs, why rm on an open log doesn't free space, truncating safely."
 HINTS=(
-  "Find what's big: du -sh var/* | sort -h   then go deeper into the biggest folder."
-  "Something still has the big file open: check with  ls -l /proc/\$(cat .pid)/fd  (or lsof if you have it). Deleting it would NOT free the space."
-  "Empty the file in place without deleting it: truncate -s 0 PATH/TO/FILE  (or  : > PATH/TO/FILE)"
+  "First find what is big. du shows how much space each folder takes:  du -sh var/* | sort -h"
+  "Go into the biggest folder and repeat until you reach one file:  du -ah \"var/log\" | sort -h | tail"
+  "The biggest file is \"var/log/app/payments.log\". The payment app (its process number is in \".pid\") still has it open, so deleting it would NOT free the space: the app keeps the deleted file alive."
+  "Empty the file in place, so it stays the same file but holds nothing: truncate can set its size to 0. Leave \"var/backups\" alone."
+  "Run:  truncate -s 0 \"var/log/app/payments.log\"   (or  : > \"var/log/app/payments.log\")   then  du -sh var/*  to confirm the space is back."
 )
 lab_setup() {
   mkdir -p "$DIR/var/log/app" "$DIR/var/log/nginx" "$DIR/var/cache" "$DIR/var/backups"
@@ -19,10 +21,10 @@ lab_setup() {
   du -sb "$DIR/var/backups" | cut -f1 > "$DIR/.backups_size"
 }
 lab_mission() {
-  echo "Monitoring says the server's disk is almost full. In ./var, find the single biggest file."
+  echo "Monitoring says the server's disk is almost full. In \"./var\", find the single biggest file."
   echo "It's a log that the running payment app is still writing to (pid $(cat "$DIR/.pid" 2>/dev/null))."
   echo "Free its space WITHOUT deleting the file and without stopping the app."
-  echo "Leave the database backup alone."
+  echo "Leave the database backup (\"var/backups\") alone."
 }
 lab_check() {
   f="$DIR/var/log/app/payments.log"

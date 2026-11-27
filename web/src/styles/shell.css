@@ -577,6 +577,10 @@
 .sq-wb-goal { flex: none; margin: 0; font-size: .86em; line-height: 1.45; color: var(--sq-text-muted); }
 /* the run sheet takes the room that is left and scrolls inside itself */
 .sq-wb-lab > .sq-term { flex: 1 1 8rem; min-width: 0; max-width: 100%; min-height: 6.5rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+/* Nov 27 (Alei): with the access-bits preview on (the Permissions lab's inspector) the run sheet was squeezed to its
+   minimum and scrolled inside itself. There it never shrinks below its own lines (up to a cap), and the bench scrolls
+   as a whole instead, so the whole run sheet is readable at once. */
+.sq-wb-lab:has(> .sq-perm) > .sq-term { flex: 1 0 auto; max-height: 26rem; }
 /* A long line of the run sheet wraps inside the well, at any character if it has to (a path, a pipeline): it is never
    cut off at the right edge and never scrolls sideways. The line keeps its own spaces (pre-wrap), as a terminal does. */
 .sq-wb-lab > .sq-term > span { min-width: 0; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
@@ -635,7 +639,12 @@
 .sq-ls-group { display: grid; gap: .4rem; min-width: 0; }
 /* the pane: its size comes from the card's grid, never from the lesson, so it can be a size container */
 .sq-ls { overflow: hidden; container: sq-lesson / size; }
-.sq-ls > .sq-wb-head > .sq-zone { min-width: 0; }
+.sq-ls > .sq-wb-head > .sq-zone { min-width: 0; flex: 1 1 auto; }
+/* the interview line under the newcomer answer (Nov 27): quieter, set apart by a rule */
+.sq-ls-interview { display: grid; gap: .2rem; padding-top: .5rem; border-top: 1px solid var(--sq-border); }
+.sq-ls-interview > b { font-weight: 600; color: var(--sq-text-muted); }
+/* Mark unread (Nov 27): a small quiet button beside the read pill */
+.sq-btn.sq-ls-unread { flex: none; min-height: 2rem; padding: .2rem .7rem; font-size: .8rem; }
 .sq-ls > .sq-wb-head .sq-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the route: one numbered stop per section. It never grows past a comfortable stop size, however few stops there are. */
 .sq-ls-route { flex: none; max-width: min(100%, calc(var(--n, 8) * 2.6rem)); max-height: 1.6rem; }   /* its height follows its width: on a wide, short card it took the page's room */

@@ -3,9 +3,11 @@ LEVEL="L2 · Cloud IAM"
 GOAL="Least privilege in cloud access policies: giving an app exactly the access it needs, and keeping data from being public."
 LESSON="Least privilege in IAM: exact actions on exact resources (bucket ARN for ListBucket, bucket/* for objects), an explicit Deny always wins, and no public bucket policies."
 HINTS=(
-  "The app needs two things only: s3:GetObject on arn:aws:s3:::reports/* (the files) and s3:ListBucket on arn:aws:s3:::reports (the bucket itself). Note the two different resource formats."
-  "In policy.json, replace the s3:* on * statement with statements that list those exact actions and resources, with no wildcards in the actions. Check the JSON with:  python3 -m json.tool policy.json"
-  "In bucket-policy.json, the statement with \"Principal\": \"*\" makes the bucket public. Remove that statement and keep the one for the report-app role."
+  "Read \"NEEDS.txt\" first: it says exactly what the app must still be able to do. Then read  \"policy.json\"  and  \"bucket-policy.json\"."
+  "The app needs two things only: \"s3:GetObject\" on the files and \"s3:ListBucket\" on the bucket itself. Note the two resource formats: the files are \"arn:aws:s3:::reports/*\", the bucket is \"arn:aws:s3:::reports\"."
+  "In \"policy.json\", the statement allowing \"s3:*\" on \"*\" is the problem. Replace it with statements that name those exact actions and resources, with no wildcard in the actions."
+  "In \"bucket-policy.json\", the statement with \"Principal\": \"*\" makes the bucket public. Remove that whole statement and keep the one for the \"report-app\" role."
+  "Write \"policy.json\" with two Allow statements: \"s3:GetObject\" on \"arn:aws:s3:::reports/*\" and \"s3:ListBucket\" on \"arn:aws:s3:::reports\". Check both files are valid JSON:  python3 -m json.tool \"policy.json\"  (and the same for \"bucket-policy.json\")."
 )
 lab_setup() {
   cat > "$DIR/policy.json" <<'JSON'
@@ -34,9 +36,9 @@ TXT
 }
 lab_mission() {
   echo "A review found two problems with the reporting app's access (example account 111122223333):"
-  echo "  - policy.json, the app role's policy, allows every storage action on every resource."
-  echo "  - bucket-policy.json makes the reports bucket readable by anyone on the internet."
-  echo "Read NEEDS.txt, then fix both files: least privilege (exact actions, no wildcards), nothing public, and the app must still do its job."
+  echo "  - \"policy.json\", the app role's policy, allows every storage action on every resource."
+  echo "  - \"bucket-policy.json\" makes the \"reports\" bucket readable by anyone on the internet."
+  echo "Read \"NEEDS.txt\", then fix both files: least privilege (exact actions, no wildcards), nothing public, and the app must still do its job."
 }
 lab_check() {
   local out

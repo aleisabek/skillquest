@@ -77,15 +77,15 @@ function termLine(l: TermLine): ReactNode {
 }
 
 /**
- * What a hint is for, by its place in the lab's own list.
- *
- * TODO(Alei): these three words are yours to tune. The lab scripts order their hints from "where to look" to "the
- * command that fixes it", so the first is labelled as the diagnostic one and the last as the fix. If a lab's hints
- * do not follow that order, the honest fix is in its lab.sh (reorder HINTS), not a special case here.
+ * What a hint is for, by its place in the lab's own list. Since Nov 27 (Alei) every lab with hints has five levels,
+ * each more specific: where to look, what it means, the narrowed-down cause, the shape of the fix, the exact fix. A
+ * lab with fewer keeps the ends (first = where to look, last = the exact fix). The order lives in each lab.sh (HINTS).
  */
 export function hintStage(i: number, total: number): string {
-  if (i === 0) return 'Diagnose';
-  if (i === total - 1) return 'Fix';
+  if (i === 0) return 'Where to look';
+  if (i === total - 1) return 'The exact fix';
+  if (i === total - 2 && total >= 4) return 'How to fix it';
+  if (i === 1) return 'What it means';
   return 'Narrow it down';
 }
 

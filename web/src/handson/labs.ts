@@ -73,7 +73,7 @@ const sheet = (lab: Lab): TermLine[] => [
   { kind: 'note', text: `# Run these in Ubuntu (WSL). The lab runs there, not in this app.` },
   { kind: 'cmd', text: `sq-lab start ${lab.id}` },
   ...(lab.mission.length ? lab.mission : [`(the mission prints here; show it again with: sq-lab mission ${lab.id})`]).map((text): TermLine => ({ kind: 'out', text })),
-  { kind: 'note', text: `# work in ~/sq-labs/${lab.id}   stuck: sq-lab hint ${lab.id}   start over: sq-lab reset ${lab.id}` },
+  { kind: 'note', text: `# work in "~/sq-labs/${lab.id}"   stuck: sq-lab hint ${lab.id}   start over: sq-lab reset ${lab.id}` },
   { kind: 'cmd', text: `sq-lab check ${lab.id}` },
 ];
 const standing = (passed: string | undefined): TermLine =>

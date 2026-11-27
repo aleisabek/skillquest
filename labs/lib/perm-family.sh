@@ -52,8 +52,8 @@ pf_setup() {
 
 pf_mission() {
   pf_vars
-  echo "The $APP app can't read its config:"
-  echo "    cat $REL   ->   Permission denied"
+  echo "The \"$APP\" app can't read its config, \"$REL\":"
+  echo "    cat \"$REL\"   ->   Permission denied"
   echo "You (the current user) own every file and folder in this lab. Make the config readable by you again."
   echo "Rules: don't give the group or others any more access than they have now, and don't move, copy or delete anything."
   echo "Check as often as you like: sq-lab check $LAB  (checking awards nothing)."

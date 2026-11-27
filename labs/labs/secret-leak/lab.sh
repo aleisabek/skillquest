@@ -3,9 +3,11 @@ LEVEL="L2 · Secrets & Git"
 GOAL="Responding to a leaked password or key in code: removing it everywhere, stopping it happening again, and replacing the key."
 LESSON="Deleting a leaked secret in a new commit leaves it in history: rewrite history to remove it, ignore the file so it can't come back, and rotate the key, because copies may already exist."
 HINTS=(
-  "The 'Remove .env' commit didn't erase the earlier one. See where it lives:  cd ~/sq-labs/secret-leak/app && git log --all --stat && git log --all -p -- .env"
-  "Rewrite every commit without the file (run it inside app/):  cd ~/sq-labs/secret-leak/app && FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --force --index-filter 'git rm --cached --ignore-unmatch .env' --prune-empty -- --all"
-  "filter-branch keeps a backup under refs/original, the reflog points at old commits, and old objects stay until garbage collection. Clean up:  cd ~/sq-labs/secret-leak/app && git for-each-ref --format='delete %(refname)' refs/original | git update-ref --stdin && git reflog expire --expire=now --all && git gc --prune=now   Then add .env to .gitignore, and write ROTATION.md with the key ID and the word deactivated."
+  "The \"Remove .env\" commit did not erase the earlier commit that added it. See every commit that touched the file:  cd ~/sq-labs/secret-leak/app && git log --all --stat -- .env"
+  "Look at the key itself in the old commit:  git log --all -p -- .env   Note its key ID (the \"REPORT_API_KEY_ID\" line): you will need it for \"ROTATION.md\"."
+  "To remove a file from every commit, rewrite the history. Run this inside \"app/\":  FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --force --index-filter 'git rm --cached --ignore-unmatch .env' --prune-empty -- --all"
+  "git still keeps the old commits in three places: a backup under \"refs/original\", the reflog, and loose objects. Clean all three:  git for-each-ref --format='delete %(refname)' refs/original | git update-ref --stdin && git reflog expire --expire=now --all && git gc --prune=now"
+  "Last: stop \".env\" being committed again ( echo .env >> \".gitignore\" ), and write \"ROTATION.md\" with the key ID and the word \"deactivated\". Confirm with  git log --all -p | grep REPORT_API_KEY=  (no output) and  REPORT_API_KEY=test python3 app.py"
 )
 lab_setup() {
   local keyid secret
@@ -33,11 +35,11 @@ PY
   cd - >/dev/null || true
 }
 lab_mission() {
-  echo "Secret scanning flagged the repository in app/: an API key was committed in .env."
-  echo "A developer 'fixed' it with a commit that deletes .env, but the key is still in the history."
+  echo "Secret scanning flagged the repository in \"app/\": an API key was committed in \".env\"."
+  echo "A developer \"fixed\" it with a commit that deletes \".env\", but the key is still in the history."
   echo "  1. Remove the key from every commit (and the leftovers git keeps), keeping the rest of the history."
-  echo "  2. Make sure .env can't be committed again."
-  echo "  3. Write app/ROTATION.md saying which key ID was deactivated and replaced (the key itself must be rotated: copies may exist)."
+  echo "  2. Make sure \".env\" can't be committed again."
+  echo "  3. Write \"app/ROTATION.md\" saying which key ID was deactivated and replaced (the key itself must be rotated: copies may exist)."
   echo "The app must still work:  cd app && REPORT_API_KEY=test python3 app.py"
 }
 lab_check() {

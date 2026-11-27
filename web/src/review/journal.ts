@@ -8,7 +8,7 @@
    Content shown here is first-party: a journal entry is matched back to its question in the content (by qi), and only
    that question's HTML reaches <Rich>. An entry whose question cannot be found shows its saved text as text. */
 import { useCallback, useMemo, useState } from 'react';
-import { plain, questions, shuffle, tracks, type Question, type QuizOption, type Track } from '../data/model';
+import { plain, questions, savedQuestion, shuffle, tracks, type Question, type QuizOption, type Track } from '../data/model';
 import { engine, type JournalEntry } from '../engine/engine';
 import { recordQuiz, recordRetry } from '../state/record';
 import { useProgress } from '../state/store';
@@ -35,7 +35,9 @@ const trackOf = (id: string | undefined) => tracks.find(t => t.id === id);
 const text = (s: string | undefined) => (s ?? '').replace(/<[^>]+>/g, ' ').replace(/&(lt|gt|amp|quot|#39);/g, m => ({ '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&#39;': "'" })[m] ?? m).replace(/\s+/g, ' ').trim();
 
 function journalRow(e: JournalEntry, today: string): Row {
-  const q = e.qi != null ? questions[e.qi] : undefined;
+  /* a mistake from a generated question (mixed practice, a lesson's exercises) has no bank index: rebuild it from the
+     saved copy, so it can be retried like any other (Nov 27, Alei: due reviews could not be gone through) */
+  const q = e.qi != null ? questions[e.qi] : e.kind === 'quiz' ? savedQuestion(e.d, e.id) : undefined;
   const due = engine.isDue(e);
   const badge: Badge = e.done ? { text: `✓ cleared ${e.doneAt ?? ''}`.trim(), tone: 'ok' }
     : e.kind !== 'quiz' ? { text: 'note · clears with practice' }

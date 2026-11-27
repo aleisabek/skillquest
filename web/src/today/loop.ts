@@ -34,7 +34,8 @@ function dayStrip(): { day: string; cell: DayCell }[] {
   return out;
 }
 
-/** Should Next up send you to REVIEWS before today's PRACTICE and APPLY? `due`: reviews due now; `cap`: how many
+/** Is the review queue big enough to mention while Practice is next? (Until Nov 27 this moved Reviews ahead of
+    Practice and Apply; Alei asked for the loop's own order, so now it only adds a note.) `due`: reviews due now; `cap`: how many
     reviews a day counts (engine.REVIEW_CAP); `examDays`: days to the exam date, or null when none is set.
     The trade-off: reviews are on a forgetting clock (an overdue card is decaying while you do something else), while
     practice is new learning that is best done while the lesson is fresh. Lessons always come first either way.
@@ -109,25 +110,33 @@ export function useToday(active: boolean) {
   const weak = tracks.filter(studyable).map(t => { const ls = engine.levelStats(t.id, 1); return { track: t, retained: engine.mastery(t.id, 1), tried: ls.total - ls.new > 0 }; })
     .sort((a, b) => a.retained - b.retained || a.track.name.localeCompare(b.track.name)).slice(0, 3);
 
-  /* NEXT UP, in the loop's own order (app.js vToday): every lesson first, then one mixed set, the Apply rep, reviews.
-     Once the loop is done, a Study session on the weakest track. */
+  /* REREAD (Nov 27, Alei: mark as unread): a lesson marked unread on a path day that is already done. That day stays
+     done (the path never moves back), so Today brings the lesson back itself, after the loop. A lesson on the day being
+     worked on needs nothing: its day already shows it as to do. On the adaptive plan the engine assigns it again. */
+  const c = st ? engine.courseInfo() : null;
+  const reread = c ? c.days.filter(d => d.done && d.k !== c.view).flatMap(d => d.lessons.filter(l => l.state === 'todo' || l.state === 'partly done').map(l => l.id))
+    .filter((id, i, all) => all.indexOf(id) === i && lessons.some(l => l.id === id)) : [];
+
+  /* NEXT UP, in the loop's own order, the order the dial shows: every lesson first, then one mixed set, the Apply rep,
+     reviews. Once the loop is done, a Study session on the weakest track. Nov 27 (Alei): reviews no longer jump ahead of
+     Practice and Apply (reviewsFirst is kept for the note it gives, never to reorder), so Reviews can never block
+     Practice. Every step can still be opened from its node on the dial. */
   const firstLesson = todo[0];
   const next: NextUp = firstLesson ? { kind: 'lesson', id: firstLesson.id, label: `Start lesson: ${lessonName(firstLesson.id)}` }
-    : st && !st.reviewed && due > 0 && reviewsFirst(due, engine.REVIEW_CAP, engine.examDays()) ? { kind: 'review', label: `Reviews first (${due} due)` }
     : st && pLeft ? { kind: 'practice', label: `Mixed practice (${pLeft * engine.PRACTICE_N} + older skills)` }
       : st && !st.applied ? { kind: 'apply', label: rep?.kind === 'ticket' ? 'Apply: ticket' : 'Apply: interview rep' }
         : st && !st.reviewed && due > 0 ? { kind: 'review', label: `Reviews (${due} due)` }
+          : reread[0] ? { kind: 'lesson', id: reread[0], label: `Reread: ${lessonName(reread[0])}` }
           : { kind: 'study', trackId: weak[0]?.track.id ?? 'sec', label: `Study ${weak[0]?.track.name ?? 'Security'}` };
 
   /* ONE RECOMMENDATION (Codex review 04): the highlighted step, the hero and the dock's main button all come from
      next, so they can never disagree. The reason says why this task is first, in particular when reviews jump the queue. */
   const STEP_OF = { lesson: 'learn', practice: 'practice', apply: 'apply', review: 'reviews', study: null } as const;
-  const nextStep: StepId | null = STEP_OF[next.kind];
+  const nextStep: StepId | null = next.kind === 'lesson' && !firstLesson ? null : STEP_OF[next.kind];   // a reread is outside the loop
   const ex = engine.examDays();
-  const reason = next.kind === 'lesson' ? (todo.length > 1 ? `Lesson 1 of ${todo.length} today. Lessons come before practice.` : 'Today’s lesson. Practice comes after it.')
-    : next.kind === 'review' && (pLeft > 0 || !st?.applied)
-      ? (due >= engine.REVIEW_CAP ? `${due} cards are due, a full day’s worth, so they come before practice.` : `Your exam is ${ex} day${ex === 1 ? '' : 's'} away, so due cards come before new practice.`)
-    : next.kind === 'practice' ? 'One mixed set covers every skill from today’s lessons.'
+  const reason = next.kind === 'lesson' && !firstLesson ? `You marked this lesson unread. It comes back now that today’s loop is done${reread.length > 1 ? ` (${reread.length} to reread)` : ''}.`
+    : next.kind === 'lesson' ? (todo.length > 1 ? `Lesson 1 of ${todo.length} today. Lessons come before practice.` : 'Today’s lesson. Practice comes after it.')
+    : next.kind === 'practice' ? (st && !st.reviewed && reviewsFirst(due, engine.REVIEW_CAP, ex) ? `One mixed set covers today’s lessons. ${due} reviews are waiting after Apply.` : 'One mixed set covers every skill from today’s lessons.')
     : next.kind === 'apply' ? (rep?.kind === 'ticket' ? `Use today’s skills on a support ticket: ${SCEN[rep.i]?.title ?? ''}` : 'Say it out loud as an interview answer.')
     : next.kind === 'review' ? `${due} due. Clearing them finishes today’s loop.`
     : full ? 'Today’s loop is done. Extra study goes to your weakest track.' : 'Extra study on your weakest track.';
@@ -146,7 +155,7 @@ export function useToday(active: boolean) {
     /* v5: the same list for the skill track in the rail, on every screen (st is only made while Today is open). It only
        reads today's plan once it exists; it never makes one. */
     track: (st ?? (planned ? engine.todaySteps() : null))?.lessons.map(l => ({ ...l, name: lessonName(l.id) })) ?? [],
-    weak, lab, strip, streak: liveStreak, best: S.best || 0,
+    weak, lab, strip, streak: liveStreak, reread: reread.map(id => ({ id, name: lessonName(id) })), best: S.best || 0,
     examDate: goal?.exam || '', examDays: engine.examDays(),
     /* the exam-focus card: only while a date is set and not past */
     focus: (() => { const n = engine.examDays(); return n !== null && n >= 0 && st ? focusStops() : null; })(),
