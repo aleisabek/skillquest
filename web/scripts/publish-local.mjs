@@ -17,7 +17,7 @@ fs.mkdirSync(dest, { recursive: true });
 const app = path.join(dest, 'SkillQuest.html');
 if (fs.existsSync(app)) fs.copyFileSync(app, path.join(dest, 'SkillQuest.previous.html'));
 fs.copyFileSync(built, app);
-for (const f of ['SkillQuest.ico', 'SkillQuest-icon.png']) {
+for (const f of ['SkillQuest.ico', 'SkillQuest-icon.png', 'SkillQuest-Beta.ico']) {   // Beta's icon is the SkillQuest Beta shortcut's (Nov 27)
   const icon = path.join(web, '..', 'assets', f);
   fs.copyFileSync(icon, path.join(dest, f));
 }

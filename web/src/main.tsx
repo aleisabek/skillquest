@@ -10,6 +10,7 @@ import { resolveEdition } from './edition';
    reset included) never reach Beta and Beta's never reach Stable. See edition.ts. */
 import stableCss from './styles/index.css?inline';
 import betaCss from './beta/beta.css?inline';
+import betaIcon from '../../assets/SkillQuest-Beta-icon-32.png?inline';
 
 const edition = resolveEdition();
 document.documentElement.dataset.edition = edition;
@@ -17,6 +18,8 @@ const style = document.createElement('style');
 style.dataset.edition = edition;
 style.textContent = edition === 'beta' ? betaCss : stableCss;
 document.head.appendChild(style);
+/* Beta has its own icon (Nov 27): the same Circuit Folio, in dark glass and brass, so its tab and shortcut read apart */
+if (edition === 'beta') { const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]'); if (icon) icon.href = betaIcon; }
 
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
