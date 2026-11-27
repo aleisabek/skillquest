@@ -160,7 +160,7 @@ export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Re
   );
 }
 
-export function BetaReviewDock({ review: r, onStudy, onGoStudy }: { review: Review; onStudy: (trackId: string) => void; onGoStudy: () => void }) {
+export function BetaReviewDock({ review: r, onStudy, onGoStudy, onDueCards }: { review: Review; onStudy: (trackId: string) => void; onGoStudy: () => void; onDueCards?: () => void }) {
   const { row, retry } = r;
   const at = row ? r.rows.findIndex(x => x.key === row.key) : -1;
   let primary = <button className="b-btn" data-kind="main" disabled={!row?.canRetry} onClick={r.start}
@@ -169,6 +169,8 @@ export function BetaReviewDock({ review: r, onStudy, onGoStudy }: { review: Revi
   else if (retry) primary = r.hasNext
     ? <button className="b-btn" data-kind="main" onClick={r.next}>Next retry → <kbd>Enter</kbd></button>
     : <button className="b-btn" data-kind="main" onClick={r.cancel}>Done <kbd>Enter</kbd></button>;
+  /* Nov 27 (ported from Stable): due flashcards are reviews too, so with no retry left they come before Study */
+  else if (r.clear && !row?.canRetry && onDueCards && dueCardCount() > 0) primary = <button className="b-btn" data-kind="main" onClick={onDueCards}>Review due cards → <kbd>Enter</kbd></button>;
   else if (r.clear && !row?.canRetry) primary = <button className="b-btn" data-kind="main" onClick={onGoStudy}>Go to Study → <kbd>Enter</kbd></button>;
   const track = row?.track;
   return (

@@ -283,7 +283,7 @@ export function BetaApp() {
     dock = <BetaHandsOnDock bench={bench} />;
   } else {
     stage = <BetaReviewStage review={review} onStudy={() => studyTrack(trackId)} onDueCards={studyDue} />;
-    dock = <BetaReviewDock review={review} onStudy={studyTrack} onGoStudy={() => studyTrack(trackId)} />;
+    dock = <BetaReviewDock review={review} onStudy={studyTrack} onGoStudy={() => studyTrack(trackId)} onDueCards={studyDue} />;
   }
 
   return (

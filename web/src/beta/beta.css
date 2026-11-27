@@ -295,6 +295,11 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-x li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; }
 .b-x li > i { font-style: normal; color: var(--bad); }
 .b-reveal { padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(116, 211, 162, .3); background: rgba(116, 211, 162, .06); }
+/* Nov 27: under the newcomer answer, the short interview line, set apart by a hairline */
+.b-reveal .b-interview { display: grid; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 14px; }
+.b-reveal .b-interview p { margin: 0; }
+/* Mark unread sits beside the read chip, quieter than it */
+.b-head .b-unread { align-self: center; white-space: nowrap; }
 /* the bit that changed: green for correct / after, soft */
 .b-changed { color: var(--ok); background: rgba(116, 211, 162, .1); border-radius: 3px; padding: 0 .2em; }
 .b-textarea { width: 100%; min-height: 140px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line2); background: color-mix(in srgb, var(--deep) 60%, transparent); resize: vertical; }

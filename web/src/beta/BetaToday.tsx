@@ -3,7 +3,7 @@
    row, two mirrored glass cards (the next step and the loop's orbit dial), and "More for today" as a glass sheet of
    numbered tiles that comes forward from depth while the two cards swing away. Only the layout and the glass are
    Beta's own; every number and button does what Stable's does. */
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import { lessons } from '../data/model';
 import { engine } from '../engine/engine';
 import type { CourseDayStatus } from '../legacy/loadLegacy';
@@ -65,7 +65,7 @@ function goNext(t: Today, a: BetaTodayActions) {
 }
 function dockLabel(t: Today) {
   const n = t.next;
-  return n.kind === 'lesson' ? 'Start lesson' : n.kind === 'review' ? `Reviews (${t.due})` : n.kind === 'practice' ? 'Mixed practice' : n.label;
+  return n.kind === 'lesson' ? (n.label.startsWith('Reread') ? 'Reread lesson' : 'Start lesson') : n.kind === 'review' ? `Reviews (${t.due})` : n.kind === 'practice' ? 'Mixed practice' : n.label;
 }
 const taskKey = (t: Today) => t.full ? 'done' : `${t.next.kind}:${t.next.kind === 'lesson' ? t.next.id : t.next.label}`;
 /* the step you are on, 1-4 (4 when the loop is full) */
@@ -111,7 +111,7 @@ function Orbit({ t, a, size = 'l' }: { t: Today; a?: BetaTodayActions; size?: 'l
   const steps = t.steps.slice(0, 4), now = stepNo(t);
   const label = `Today’s loop: step ${now} of 4${t.full ? ', all done' : ''}. ${t.doneCount} of 4 done.`;
   return (
-    <div className="b-orbitdial" data-size={size} role={a ? 'group' : 'img'} aria-label={label}>
+    <div className="b-orbitdial" data-size={size} role={a && size === 'l' ? 'group' : 'img'} aria-label={label}>
       <svg viewBox="0 0 300 300" aria-hidden="true">
         <defs>
           {steps.map((_, i) => {
@@ -133,7 +133,10 @@ function Orbit({ t, a, size = 'l' }: { t: Today; a?: BetaTodayActions; size?: 'l
         const body = <><i className="b-node" /><span>{SHORT[s.id] ?? s.name}</span></>;
         const props = { className: 'b-station', 'data-at': P, 'data-state': s.state, 'data-now': (!t.full && s.id === t.nextStep) || undefined } as const;
         return a
-          ? <button key={s.id} {...props} onClick={() => stepGo(s, t, a)} title={s.detail} aria-label={`${s.name}: ${STEP_SAYS[s.state]} ${s.detail}`}>{body}</button>
+          ? size === 's'
+            /* the small dial sits beside the step list, which already has these buttons for keys and screen readers */
+            ? <button key={s.id} {...props} onClick={() => stepGo(s, t, a)} title={s.detail} tabIndex={-1} aria-hidden="true">{body}</button>
+            : <button key={s.id} {...props} onClick={() => stepGo(s, t, a)} title={s.detail} aria-label={`${s.name}: ${STEP_SAYS[s.state]} ${s.detail}`}>{body}</button>
           : <span key={s.id} {...props} aria-hidden="true">{body}</span>;
       })}
     </div>
@@ -158,7 +161,7 @@ function LoopTile({ t, a }: { t: Today; a: BetaTodayActions }) {
     <div className="b-glass b-tile" data-z="far" data-area="loop" style={tile(0)}>
       <span className="b-kicker">1. Today’s loop</span>
       <div className="b-looprow">
-        <Orbit t={t} size="s" />
+        <Orbit t={t} a={a} size="s" />
         <ul className="b-steplist" aria-label="Today’s loop steps">
           {t.steps.map(s => (
             <li key={s.id}>
@@ -307,7 +310,7 @@ function Focus({ t, a }: { t: Today; a: BetaTodayActions }) {
   );
 }
 
-function Path() {
+function Path({ t, a }: { t: Today; a: BetaTodayActions }) {
   const c = engine.courseInfo();
   if (!c) return null;
   const from = Math.max(0, Math.min(c.view, c.current) - 5), shown = c.days.slice(from, Math.min(c.total, Math.max(c.view, c.current) + 4));
@@ -327,6 +330,8 @@ function Path() {
         ))}
       </div>
       {v && <span className="b-small"><b>Day {v.k + 1}{v.k === c.current ? ' (current)' : ''}:</b> {v.lessons.map(l => `${LESSON_MARK[l.state]} ${lessonTitle(l.id)} (${l.state})`).join(' · ')}</span>}
+      {/* Nov 27 (ported from Stable): lessons marked unread, each one opens; they come back after today's loop */}
+      {t.reread.length > 0 && <span className="b-small"><b>Marked unread:</b> {t.reread.map((l, i) => <Fragment key={l.id}>{i > 0 && ' · '}<button type="button" className="b-link" onClick={() => a.onLesson(l.id)}>{l.name} →</button></Fragment>)}. They come back after today’s loop.</span>}
       <span className="b-small">
         {c.missed.length ? `Missed dates: ${c.missed.length}${recentMissed ? ` (latest ${recentMissed})` : ''}. ` : 'No missed dates. '}
         {c.needsWork.length ? `Needs work: ${c.needsWork.map(lessonTitle).join(', ')}.` : ''}
@@ -475,7 +480,7 @@ export function BetaTodayStage({ today: t, actions, more, setMore }: { today: To
           <ResourcesTile />
           <ExamTile t={t} />
           <Focus t={t} a={actions} />
-          <Path />
+          <Path t={t} a={actions} />
         </div>
       </section>
     </div>

@@ -201,8 +201,11 @@ function Section({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: Les
         {!guide.locked && <p className="b-small">If you use a technical term, say what it means. The spot where a sentence falls apart is exactly what to reread.</p>}
         {guide.sayShown ? (
           <div className="b-reveal">
-            <span className="b-kicker">{guide.locked ? 'Say it in an interview' : 'A model answer'}</span>
-            <Rich html={lesson.say} />
+            {/* Nov 27 (Alei, ported from Stable): the newcomer answer first (every term explained), the short
+                interview line after it */}
+            <span className="b-kicker">{guide.locked ? 'Say it in an interview' : 'A model answer, for a newcomer'}</span>
+            <Rich html={!guide.locked && lesson.plain ? lesson.plain : lesson.say} />
+            {!guide.locked && lesson.plain && <div className="b-interview"><span className="b-kicker">In an interview, shorter</span><Rich html={lesson.say} /></div>}
             {!guide.locked && <span className="b-small">Compare: what did you leave out, and where did you get stuck? Go Back to exactly that section, then say it again.</span>}
           </div>
         ) : <button className="b-face b-hidden" data-hidden onClick={guide.main}>Say it first, then compare with a model answer</button>}
@@ -231,6 +234,10 @@ function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: 
         <span className="b-chip" data-tone={guide.locked ? 'due' : read ? 'ok' : undefined}>
           {guide.locked ? <>⊘ <b>preview</b></> : read ? <>✓ read <b>{read}</b></> : <>○ <b>not read</b></>}
         </span>
+        {/* Nov 27 (Alei, ported from Stable): a read lesson can be marked unread; the same visit can undo it */}
+        {!guide.locked && (read
+          ? <button type="button" className="b-btn b-unread" data-kind="quiet" data-size="s" onClick={guide.markUnread} aria-label="Mark unread" title="Mark this lesson unread: it comes back on your day plan">↺ Mark unread</button>
+          : guide.canUndoUnread && <button type="button" className="b-btn b-unread" data-kind="quiet" data-size="s" onClick={guide.undoUnread} title="Undo: mark it read again, with its old date">Undo</button>)}
       </div>
       <hr className="b-rule" />
       <Chapters guide={guide} />
