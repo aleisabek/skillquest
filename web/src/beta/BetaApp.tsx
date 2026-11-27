@@ -22,6 +22,7 @@ import { BetaTodayDock, BetaTodayStage, ICON } from './BetaToday';
 import { BetaGuideDock, BetaGuideStage } from './BetaGuide';
 import { BetaHandsOnDock, BetaHandsOnStage } from './BetaHandsOn';
 import { BetaReviewDock, BetaReviewStage } from './BetaReview';
+import { BetaOpening, REPLAY_OPENING } from './BetaOpening';
 
 export type Page = 'today' | 'study' | 'guide' | 'handson' | 'review';
 /* the five pages, in Stable's rail order (Stable's Job prep has no Beta page), with Stable's own line icons */
@@ -370,6 +371,8 @@ export function BetaApp() {
               <button className="b-btn" aria-pressed={!calm} disabled={osCalm()} onClick={() => setCalm(false)}>Full</button>
               <button className="b-btn" aria-pressed={calm} onClick={() => setCalm(true)}>Calm</button>
             </div>
+            <button className="b-btn" data-size="s" data-kind="quiet" popoverTarget="b-settings" popoverTargetAction="hide"
+              onClick={() => window.dispatchEvent(new Event(REPLAY_OPENING))}>↻ Replay intro</button>
           </section>
         </div>
 
@@ -388,6 +391,7 @@ export function BetaApp() {
         <footer className="b-dock">{dock}</footer>
       </div>
       <ToastHost />
+      <BetaOpening calm={calm} />
     </>
   );
 }
