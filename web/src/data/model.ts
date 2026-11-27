@@ -74,7 +74,7 @@ export function plain(h: Html): string {
 /* ---------- lessons: one per skill that has one. A lesson's id is its skill's id ('quiz:sec:CIA triad'). ---------- */
 export interface Lesson {
   id: string; name: string; area: string; track: Track; levels: number[];
-  why: Html; idea: Html; example: Html; mistakes: Html[]; say: Html;
+  why: Html; idea: Html; example: Html; mistakes: Html[]; say: Html; plain?: Html;
   seen?: Html; spot?: { q: Html; a: Html }; prevent?: Html; detect?: Html;
 }
 function lessonOf(id: string): Lesson | null {
@@ -85,7 +85,7 @@ function lessonOf(id: string): Lesson | null {
   const track = trackOf(skill?.tid ?? tid);
   return {
     id, name: skill?.sk ?? name, area: skill?.area ?? track.name, track, levels: skill?.lvs ?? [],
-    why: trusted(L.why), idea: trusted(L.idea), example: trusted(L.example), mistakes: L.mistakes.map(trusted), say: trusted(L.say),
+    why: trusted(L.why), idea: trusted(L.idea), example: trusted(L.example), mistakes: L.mistakes.map(trusted), say: trusted(L.say), plain: L.plain ? trusted(L.plain) : undefined,
     seen: L.seen ? trusted(L.seen) : undefined, spot: L.spot ? { q: trusted(L.spot.q), a: trusted(L.spot.a) } : undefined,
     prevent: L.prevent ? trusted(L.prevent) : undefined, detect: L.detect ? trusted(L.detect) : undefined,
   };

@@ -636,6 +636,9 @@
 /* the pane: its size comes from the card's grid, never from the lesson, so it can be a size container */
 .sq-ls { overflow: hidden; container: sq-lesson / size; }
 .sq-ls > .sq-wb-head > .sq-zone { min-width: 0; flex: 1 1 auto; }
+/* the interview line under the newcomer answer (Nov 27): quieter, set apart by a rule */
+.sq-ls-interview { display: grid; gap: .2rem; padding-top: .5rem; border-top: 1px solid var(--sq-border); }
+.sq-ls-interview > b { font-weight: 600; color: var(--sq-text-muted); }
 /* Mark unread (Nov 27): a small quiet button beside the read pill */
 .sq-btn.sq-ls-unread { flex: none; min-height: 2rem; padding: .2rem .7rem; font-size: .8rem; }
 .sq-ls > .sq-wb-head .sq-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

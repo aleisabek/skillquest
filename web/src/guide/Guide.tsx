@@ -280,8 +280,11 @@ function Section({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide; l
         {!guide.locked && <p className="sq-ls-small">If you use a technical term, say what it means. The spot where a sentence falls apart is exactly what to reread.</p>}
         {guide.sayShown ? (
           <div className="sq-answer sq-m-rise" data-state="shown">
-            <span className="sq-label">{guide.locked ? 'Say it in an interview' : 'A model answer'}</span>
-            <Rich html={lesson.say} className="sq-ls-quote" />
+            {/* Nov 27 (Alei): the model answer matches the task, for someone who has never heard of it, every term
+                explained (lesson.plain); the short interview line follows it, for later */}
+            <span className="sq-label">{guide.locked ? 'Say it in an interview' : 'A model answer, for a newcomer'}</span>
+            <Rich html={!guide.locked && lesson.plain ? lesson.plain : lesson.say} className="sq-ls-quote" />
+            {!guide.locked && lesson.plain && <div className="sq-ls-small sq-ls-interview"><b>In an interview, shorter</b><Rich html={lesson.say} /></div>}
             {!guide.locked && <span className="sq-ls-small">Compare: what did you leave out, and where did you get stuck? Go Back to exactly that section, then say it again.</span>}
           </div>
         ) : <button className="sq-answer" data-state="hidden" onClick={guide.main}>Say it first, then compare with a model answer</button>}

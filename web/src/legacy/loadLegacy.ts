@@ -35,6 +35,8 @@ export type LegacyCard = [track: string, level: number, front: string, back: str
 export type LegacyQuiz = [track: string, level: number, question: string, options: string[], answer: number, explain: string, why?: string[]];
 export interface LegacyLesson {
   why: string; idea: string; example: string; mistakes: string[]; say: string;
+  /** the check-in's model answer for a true newcomer, every term explained (Nov 27); say stays the interview line */
+  plain?: string;
   seen?: string; spot?: { q: string; a: string }; prevent?: string; detect?: string;
 }
 export interface LegacyLab { id: string; title: string; level: string; code: string; skills: string[]; summary: string; lesson?: string }
