@@ -577,6 +577,10 @@
 .sq-wb-goal { flex: none; margin: 0; font-size: .86em; line-height: 1.45; color: var(--sq-text-muted); }
 /* the run sheet takes the room that is left and scrolls inside itself */
 .sq-wb-lab > .sq-term { flex: 1 1 8rem; min-width: 0; max-width: 100%; min-height: 6.5rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; }
+/* Nov 27 (Alei): with the access-bits preview on (the Permissions lab's inspector) the run sheet was squeezed to its
+   minimum and scrolled inside itself. There it never shrinks below its own lines (up to a cap), and the bench scrolls
+   as a whole instead, so the whole run sheet is readable at once. */
+.sq-wb-lab:has(> .sq-perm) > .sq-term { flex: 1 0 auto; max-height: 26rem; }
 /* A long line of the run sheet wraps inside the well, at any character if it has to (a path, a pipeline): it is never
    cut off at the right edge and never scrolls sideways. The line keeps its own spaces (pre-wrap), as a terminal does. */
 .sq-wb-lab > .sq-term > span { min-width: 0; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }

@@ -3,9 +3,11 @@ LEVEL="L2 · Vulnerability triage"
 GOAL="Deciding which security flaws to fix first, based on real-world risk, and writing them up so a client can act on them."
 LESSON="Prioritizing findings: known-exploited (CISA KEV) first, then internet-facing, then CVSS; and writing each finding so a manager can rank it and a developer can fix it."
 HINTS=(
-  "Read the table: column -s, -t findings.csv | less -S   The rule is in the mission: KEV first, then internet-facing, then higher CVSS."
-  "Filter first: which rows say yes in the in_kev column? Those go to the top no matter their score. Then the internet-facing ones, then the rest by CVSS."
-  "Let sort apply the whole rule:  (head -1 findings.csv; tail -n +2 findings.csv | sort -t, -k6,6r -k5,5r -k4,4nr) | column -s, -t   The top three rows are your findings; write each up with Asset:, Severity:, Impact: and Fix: lines."
+  "Read the table as columns:  column -s, -t \"findings.csv\" | less -S   The team rule is in the mission: KEV first, then internet-facing, then higher CVSS."
+  "\"in_kev\" = yes means criminals are known to be using that flaw right now (CISA's KEV list). Those rows go to the top, whatever their score."
+  "After KEV, rows with \"internet_facing\" = yes come next; inside each group, the higher \"cvss\" number goes first."
+  "sort can apply all three at once: sort by column 6 (\"in_kev\"), then column 5 (\"internet_facing\"), both reversed, then column 4 (\"cvss\") as a number, reversed."
+  "Run:  (head -1 \"findings.csv\"; tail -n +2 \"findings.csv\" | sort -t, -k6,6r -k5,5r -k4,4nr) | column -s, -t   The top three rows are your findings. In \"findings.md\" write \"## Executive summary\", then a \"## F-xx Title\" section for each, with \"Asset:\", \"Severity:\", \"Impact:\" and \"Fix:\" lines."
 )
 lab_setup() {
   python3 -I - "$DIR" <<'PY'
@@ -36,11 +38,11 @@ with open(os.path.join(d, '.top'), 'w') as f:
 PY
 }
 lab_mission() {
-  echo "A scan of example.com produced findings.csv (fictional findings). The team can fix three this week."
+  echo "A scan of example.com produced \"findings.csv\" (fictional findings). The team can fix three this week."
   echo "Team rule: anything in CISA's Known Exploited Vulnerabilities (KEV) catalog first, then internet-facing, then higher CVSS."
-  echo "Write findings.md for the client:"
-  echo "  - '## Executive summary' with a few plain sentences for leadership;"
-  echo "  - then exactly three findings, most urgent first, each headed '## F-xx Title' with Asset:, Severity:, Impact: and Fix: lines."
+  echo "Write \"findings.md\" for the client:"
+  echo "  - \"## Executive summary\" with a few plain sentences for leadership;"
+  echo "  - then exactly three findings, most urgent first, each headed \"## F-xx Title\" with \"Asset:\", \"Severity:\", \"Impact:\" and \"Fix:\" lines."
   echo "Severity is the CVSS rating: 9.0+ Critical, 7.0-8.9 High, 4.0-6.9 Medium, below 4.0 Low."
 }
 lab_check() {

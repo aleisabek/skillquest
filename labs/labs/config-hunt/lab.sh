@@ -3,9 +3,11 @@ LEVEL="L1 · Searching & editing"
 GOAL="Searching many files at once to find one bad setting, then changing exactly that line and nothing else."
 LESSON="grep -rn to find a setting across many files, sed -i to change it safely."
 HINTS=(
-  "Search every file for the setting, with line numbers: grep -rn max_connections config/"
-  "Only one file has the wrong value. Note its path and line."
-  "Change it in place: sed -i 's/max_connections = 5\$/max_connections = 100/' PATH/TO/FILE   then grep again to confirm."
+  "The wrong value is in one of the files under the \"config\" folder. Search all of them at once instead of opening each one."
+  "grep searches inside files: \"-r\" goes into every folder below, \"-n\" shows line numbers. Search for the setting's name, \"max_connections\"."
+  "Run:  grep -rn max_connections \"config/\"   More than one file mentions it. Only one says \"5\": note that file's path and line number."
+  "Change only that value, in place, with  sed -i  and a pattern that matches \"max_connections = 5\" at the end of the line, so no other line changes."
+  "Run:  sed -i 's/max_connections = 5\$/max_connections = 100/' \"config/db/pool.conf\"   then  grep -rn max_connections \"config/\"  again to confirm."
 )
 lab_setup() {
   mkdir -p "$DIR/config/app" "$DIR/config/db" "$DIR/config/cache" "$DIR/config/web"
@@ -17,8 +19,8 @@ lab_setup() {
   (cd "$DIR/config" && find . -type f ! -path ./db/pool.conf -exec md5sum {} + | sort) > "$DIR/.others"
 }
 lab_mission() {
-  echo "The app keeps saying \"too many connections\". Somewhere under ./config, the database pool"
-  echo "has max_connections set to 5. It should be 100."
+  echo "The app keeps saying \"too many connections\". Somewhere under \"./config\", the database pool"
+  echo "has \"max_connections\" set to \"5\". It should be \"100\"."
   echo "Find that file and change ONLY that value. Don't touch any other file."
 }
 lab_check() {

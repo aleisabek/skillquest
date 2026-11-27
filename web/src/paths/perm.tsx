@@ -74,8 +74,8 @@ export function SecBridge() {
    states of the same row: the bits that differ flip over (sq-flap, nothing in Calm), are outlined, and say in words
    whether they were added or removed, so no state rests on colour. A passed lab opens on the fix. */
 const PERM_FILES = [
-  { name: 'backup.sh', from: 0o644, to: 0o744, fix: 'chmod u+x backup.sh', fault: 'The owner has no x, so ./backup.sh says Permission denied.', fixed: 'The owner can now run it. Group and others still only read.' },
-  { name: 'secrets.conf', from: 0o666, to: 0o600, fix: 'chmod 600 secrets.conf', fault: 'Group and others can read and change the passwords.', fixed: 'Only the owner can read and write. Nobody else can do anything.' },
+  { name: 'backup.sh', from: 0o644, to: 0o744, fix: 'chmod u+x "backup.sh"', fault: 'The owner has no "x" bit, so "./backup.sh" says Permission denied.', fixed: 'The owner can now run it. Group and others still only read.' },
+  { name: 'secrets.conf', from: 0o666, to: 0o600, fix: 'chmod 600 "secrets.conf"', fault: 'Group and others can read and change the passwords in "secrets.conf".', fixed: 'Only the owner can read and write. Nobody else can do anything.' },
 ] as const;
 const WHO = ['owner', 'group', 'others'] as const;
 const bitsOf = (m: number) => Array.from({ length: 9 }, (_, i) => (m >> (8 - i)) & 1 ? 'rwx'[i % 3]! : '-');

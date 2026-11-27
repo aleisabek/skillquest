@@ -3,9 +3,11 @@ LEVEL="L2 · Linux security"
 GOAL="Securing remote sign-in (SSH): keys only, no direct root sign-in, and making sure the one account that needs access keeps it."
 LESSON="SSH hardening: keys only and no root login, sshd keeps the FIRST value it reads (drop-ins in sshd_config.d come first), and sshd ignores key files that group or others can write (700/600 is the safe standard)."
 HINTS=(
-  "Files in sshd_config.d are read first, in name order, and the first value wins. Find every place a setting is made:  grep -ri 'passwordauthentication\\|permitrootlogin' etc/ssh/"
-  "sshd ignores key files that group or others can write, which is why deploy's key broke. Look with:  ls -la home/deploy/.ssh   The team standard is  chmod 700 home/deploy/.ssh; chmod 600 home/deploy/.ssh/authorized_keys"
-  "Set PasswordAuthentication no in the drop-in that sets it (50-cloud-init.conf), or in an earlier-named drop-in, and set PermitRootLogin no. Leave PubkeyAuthentication alone so keys keep working."
+  "Find every place each setting is made:  grep -rin 'passwordauthentication\\|permitrootlogin' \"etc/ssh/\"   The main file is \"etc/ssh/sshd_config\"; extra files live in \"etc/ssh/sshd_config.d\"."
+  "sshd reads the files in \"sshd_config.d\" first (its Include line is near the top), in name order, and keeps the FIRST value it finds for each setting. So a drop-in file beats the main file."
+  "\"50-cloud-init.conf\" switches \"PasswordAuthentication\" back on, and \"PermitRootLogin\" is \"yes\" in the main file. Both must end up \"no\"."
+  "Now the real cause of the broken key: sshd ignores a key file that group or others can write. Look:  ls -la \"home/deploy/.ssh\"   The team standard is \"700\" for the folder and \"600\" for \"authorized_keys\"."
+  "Fix:  chmod 700 \"home/deploy/.ssh\"; chmod 600 \"home/deploy/.ssh/authorized_keys\"   Set  PasswordAuthentication no  in \"50-cloud-init.conf\" and  PermitRootLogin no  in \"sshd_config\". Leave \"PubkeyAuthentication\" alone so keys keep working."
 )
 lab_setup() {
   mkdir -p "$DIR/etc/ssh/sshd_config.d" "$DIR/home/deploy/.ssh"
@@ -30,13 +32,13 @@ CONF
   chmod 755 "$DIR/home/deploy"; chmod 755 "$DIR/home/deploy/.ssh"; chmod 666 "$DIR/home/deploy/.ssh/authorized_keys"
 }
 lab_mission() {
-  echo "Security review of a new Ubuntu server's SSH settings (a copy lives in etc/ssh and home/deploy):"
-  echo "  - passwords must not be accepted (no password path at all), and nobody may sign in directly as root;"
-  echo "  - the deploy account must still be able to sign in with its key;"
-  echo "  - team standard: home/deploy/.ssh is 700 and authorized_keys is 600."
+  echo "Security review of a new Ubuntu server's SSH settings (a copy lives in \"etc/ssh\" and \"home/deploy\"):"
+  echo "  - passwords must not be accepted (no password path at all), and nobody may sign in directly as \"root\";"
+  echo "  - the \"deploy\" account must still be able to sign in with its key;"
+  echo "  - team standard: \"home/deploy/.ssh\" is 700 and \"authorized_keys\" is 600."
   echo "Background: deploy's key stopped working last week, so someone switched passwords back on."
   echo "Fix the real cause and harden the config. (There's no real sshd here; the checker reads the files the way sshd does."
-  echo "Paths like /etc/ssh/... in Include lines mean this lab's etc/ssh folder.)"
+  echo "Paths like \"/etc/ssh/...\" in Include lines mean this lab's \"etc/ssh\" folder.)"
 }
 lab_check() {
   local out

@@ -3,17 +3,19 @@ LEVEL="L2 · Scheduling (cron)"
 GOAL="How Linux runs jobs on a schedule (cron), and reading a schedule line to see when it really runs."
 LESSON="Reading cron fields (minute hour day month weekday) and spotting a swapped schedule."
 HINTS=(
-  "Read the file: cat backup.cron   The five fields are minute, hour, day-of-month, month, weekday."
-  "The first field is the MINUTE. 2:30 AM is minute 30, hour 2. Monday is weekday 1."
-  "Edit the line so it starts with: 30 2 * * 1   (nano backup.cron, or sed)"
+  "Read the schedule:  cat \"backup.cron\"   A cron line is five time fields, then the command to run."
+  "The five fields, in order: minute, hour, day of the month, month, day of the week. \"*\" means \"every\"."
+  "02:30 is minute \"30\" and hour \"2\". Monday is weekday \"1\" (Sunday is \"0\"). Compare that with the first two fields in the file: they are swapped."
+  "Change only the time fields; leave the command part exactly as it is. Edit with  nano \"backup.cron\"  or with sed."
+  "The line must start with  30 2 * * 1   For example:  sed -i 's/^2 30 /30 2 /' \"backup.cron\"   then  cat \"backup.cron\"  to confirm."
 )
 lab_setup() {
   printf '# Nightly database backup (should run at 02:30 every Monday)\n2 30 * * 1 %s/backup.sh\n' "$DIR" > "$DIR/backup.cron"
   printf '#!/bin/bash\necho backup\n' > "$DIR/backup.sh"; chmod 755 "$DIR/backup.sh"
 }
 lab_mission() {
-  echo "backup.cron should run backup.sh at 02:30 every Monday, but the backup never happens."
-  echo "Fix the schedule line in backup.cron. (Practice file only: it is not installed into your real crontab.)"
+  echo "\"backup.cron\" should run \"backup.sh\" at 02:30 every Monday, but the backup never happens."
+  echo "Fix the schedule line in \"backup.cron\". (Practice file only: it is not installed into your real crontab.)"
 }
 lab_check() {
   line=$(grep -v '^\s*#' "$DIR/backup.cron" | grep -v '^\s*$' | head -1)

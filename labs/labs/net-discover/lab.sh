@@ -3,9 +3,11 @@ LEVEL="L2 · Networking & asset inventory"
 GOAL="Asset discovery: finding every device on a network and checking it against the approved list, the first step in spotting a device that shouldn't be there."
 LESSON="Device discovery on a network you're allowed to scan: a ping sweep, the neighbor (ARP) table with ip neigh, and checking what you find against an approved inventory to spot a rogue device."
 HINTS=(
-  "Open the lab network first: ./enter-lab   Then sweep it, one ping per address, all at once:  for i in \$(seq 1 254); do ping -c1 -W1 198.51.100.\$i >/dev/null & done; wait"
-  "Who answered? ip neigh   Each line is an IP address and its hardware (MAC) address after 'lladdr'. Lines marked FAILED or INCOMPLETE are addresses where nothing answered."
-  "Compare each MAC with the approved list: grep -i THE-MAC inventory.txt   The one that isn't listed is the rogue. Write its IP and MAC:  echo '198.51.100.X 02:..:..:..:..:..' > answer.txt   then type exit and run sq-lab check net-discover"
+  "Open the lab network first:  ./enter-lab   Everything else happens inside it. Then find which addresses answer: send one ping to each address in \"198.51.100.0/24\"."
+  "Sweep all 254 addresses at once, quietly:  for i in \$(seq 1 254); do ping -c1 -W1 198.51.100.\$i >/dev/null & done; wait"
+  "Now see who answered:  ip neigh   Each line is an IP address and its hardware (MAC) address after \"lladdr\". Lines marked \"FAILED\" or \"INCOMPLETE\" are addresses where nothing answered."
+  "Check each MAC address against the approved list:  grep -i THE-MAC \"inventory.txt\"   The one MAC that is not in \"inventory.txt\" is the rogue device."
+  "Write its IP and MAC on one line:  echo '198.51.100.X 02:..:..:..:..:..' > \"answer.txt\"   (the real values), then type  exit  and run  sq-lab check net-discover"
 )
 # The lab network is built only inside ./enter-lab: a throwaway private network (Linux network namespaces joined by a
 # virtual switch) with no route to the internet, the home network or Windows. It disappears when you leave the shell.
@@ -83,11 +85,11 @@ EOF
 }
 lab_mission() {
   echo "You've been asked to check the office network for devices that shouldn't be there."
-  echo "inventory.txt lists every approved device by its hardware (MAC) address. One device on the"
-  echo "network isn't on that list. Find it, and write its IP address and MAC address into answer.txt"
+  echo "\"inventory.txt\" lists every approved device by its hardware (MAC) address. One device on the"
+  echo "network isn't on that list. Find it, and write its IP address and MAC address into \"answer.txt\""
   echo "in this folder, like:  198.51.100.X 02:xx:xx:xx:xx:xx"
   echo
-  echo "Rules of engagement (scope): only the lab network, 198.51.100.0/24, and only from inside ./enter-lab."
+  echo "Rules of engagement (scope): only the lab network, 198.51.100.0/24, and only from inside \"./enter-lab\"."
   echo "Never sweep a network you don't own or aren't allowed to scan: not your home Wi-Fi, school or work."
   echo "Open the lab network with: ./enter-lab   (no sudo; it disappears when you type exit)"
 }
