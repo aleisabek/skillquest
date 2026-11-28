@@ -6,8 +6,8 @@
    (engine.allSkills, skillById). Nothing is written; what counts as a miss, clearing and retries are unchanged.
      · a LANE is one of the Terminal skills, in the app's order;
      · a PIN is a journal entry whose skill is that Terminal skill (its sid), open or cleared;
-     · its LEVEL is the saved question's level, or the skill's only level. A Terminal note doesn't save its level, so a
-       note in a skill taught at two levels says "level not saved" and is never strung to another (no guessing);
+     · its LEVEL is the saved question's level, the Terminal note's saved level (B16), or the skill's only level. A note
+       saved before B16 has no level, so in a skill taught at two levels it shows none and is never strung (no guessing);
      · a STRING joins two open pins that share a skill AND a level; three or more raise a PATTERN note, which names the
        shared skill and level only, never a cause.
    Not copied from Codex's still: no paging arrows ("Skills 1–4 of 12"), no separate pattern card beside the wall,
@@ -33,10 +33,11 @@ const text = (s: string | undefined) => (s ?? '').replace(/<[^>]+>/g, ' ').repla
 /** a small, steady lean per pin (−1.2° … 1.2°), from its id: open pins hang a little crooked, cleared ones are straight */
 const tiltOf = (id: string) => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(h) % 5) - 2) * 0.6; };
 
-/** a pin's level: the saved question's level, or its skill's only level; null when neither says (a Terminal note in a
-    skill taught at two levels) */
+/** a pin's level: the saved question's level, the note's saved level, or its skill's only level; null when none says
+    (a note saved before levels were kept, in a skill taught at two levels) */
 export function levelOf(e: JournalEntry): number | null {
   if (e.kind === 'quiz') return Number(e.d?.[1]) || null;
+  if (typeof e.lv === 'number' && e.lv > 0) return e.lv;
   const skill = e.sid ? engine.skillById(e.sid) : undefined;
   return skill && skill.lvs.length === 1 ? Number(skill.lvs[0]) || null : null;
 }

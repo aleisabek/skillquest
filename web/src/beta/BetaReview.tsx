@@ -215,7 +215,7 @@ function WallDrawer({ r, id, onClose }: { r: Review; id: string; onClose: () => 
       </header>
       <section className="b-col b-wall-dbody" aria-live="polite">
         {!row ? <p className="b-small">This miss is no longer in the journal.</p> : live ? <RetryCard r={r} /> : <Detail row={row} />}
-        {row && !live && e && levelOf(e) === null && <p className="b-small">A Terminal note keeps its skill but not its level, so the wall doesn’t string it to other misses.</p>}
+        {row && !live && e && levelOf(e) === null && <p className="b-small">This note was saved before notes kept their level, so the wall doesn’t string it to other misses.</p>}
       </section>
       <div className="b-wall-dfoot">
         {live && !live.answered && <button type="button" className="b-btn" data-kind="main" disabled={live.picked === null} onClick={r.answer}>Answer <kbd>Enter</kbd></button>}

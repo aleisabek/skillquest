@@ -28,11 +28,14 @@ function addMistake(d, info){
   if(J.length > JOURNAL_MAX) J.length = JOURNAL_MAX;
   save();
 }
-/* Terminal / SQL: keep the task and the model answer */
-function addNote(kind, task, model, your, sid){
+/* Terminal / SQL: keep the task and the model answer. lv (optional) is the generated task's level; it is saved only when
+   given, so older notes and callers that don't pass it are unchanged (the Beta Evidence Wall strings notes by it). */
+function addNote(kind, task, model, your, sid, lv){
   const J = journal(), key = kind+'|'+task;
   if(J.find(x=>x.key===key && !x.done)) return;
-  J.unshift({id:'m'+Date.now().toString(36), key, kind, at:dayStr(), count:1, hits:[], done:false, why:null, task, model, your:your||'', sid:sid||null});
+  const e = {id:'m'+Date.now().toString(36), key, kind, at:dayStr(), count:1, hits:[], done:false, why:null, task, model, your:your||'', sid:sid||null};
+  if(Number.isInteger(lv) && lv > 0) e.lv = lv;
+  J.unshift(e);
   if(J.length > JOURNAL_MAX) J.length = JOURNAL_MAX;
   save();
 }

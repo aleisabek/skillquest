@@ -129,7 +129,8 @@ export interface LegacyEngine {
   termNorm(typed: string): string | null; termSlip(typed: string, pats: RegExp[], model: string): string;
   sqlNorm(q: string): string; sqlGrade(query: string, model: string): SqlGrade;
   /** a terminal or SQL miss, for the journal: the task and the model answer */
-  addNote(kind: 'term' | 'sql', task: string, model: string, your: string, sid: string | null): void;
+  /** lv: the generated task's level, saved on the note when given (old notes have none) */
+  addNote(kind: 'term' | 'sql', task: string, model: string, your: string, sid: string | null, lv?: number): void;
   /** a step flag of today (p0-p2, apply), then the full-day check */
   completeMission(key: string): void;
   applyRep(id: string): { kind: 'ticket' | 'iv'; i: number };
@@ -171,6 +172,8 @@ export interface LevelStats { retained: number; fading: number; learning: number
 export interface JournalEntry {
   id: string; key: string; kind: 'quiz' | 'term' | 'sql' | 'lab' | string; at: string; count: number; hits: string[]; done: boolean;
   doneAt?: string; tried?: string; why?: string | null; d?: LegacyQuiz; your?: string; qi?: number | null; sid?: string | null; task?: string; model?: string;
+  /** a Terminal note's level, saved from B16 on; notes saved before it have none */
+  lv?: number;
 }
 export interface LegacyCertDomain { n: number; name: string; w: number; qs: number[]; gens: [string, string][]; tagged?: { tid: string; sk: string }[] }
 export interface LegacyCert { id: string; name: string; code: string; real: string; note: string; domains: LegacyCertDomain[] }

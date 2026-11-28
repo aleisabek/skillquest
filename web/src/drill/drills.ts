@@ -176,7 +176,10 @@ function recordSolved(ex: Extract<Ex, { kind: 'term' | 'sql' }>, w: Work): numbe
   return pts;
 }
 const noteOf = (ex: Extract<Ex, { kind: 'term' | 'sql' }>, your: string) =>
-  ex.kind === 'term' ? engine.addNote('term', ex.t[0], ex.t[2], your, ex.sid) : engine.addNote('sql', ex.t[1], ex.t[3], your, ex.sid);
+  /* a generated Terminal task carries its level at t[4] (generators.js tg / buildChain); a fixed one has no skill, so
+     its level is not saved */
+  ex.kind === 'term' ? engine.addNote('term', ex.t[0], ex.t[2], your, ex.sid, ex.sid && typeof ex.t[4] === 'number' ? ex.t[4] : undefined)
+    : engine.addNote('sql', ex.t[1], ex.t[3], your, ex.sid);
 
 const outcomeOf = (ex: Ex, w: Work): Outcome =>
   w.skipped && !w.settled ? 'skipped' : ex.kind === 'quiz' ? (w.ok ? 'right' : 'wrong') : !w.settled ? 'wrong' : w.shown ? 'shown' : w.hinted ? 'assisted' : 'right';
