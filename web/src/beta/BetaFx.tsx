@@ -1,7 +1,7 @@
 /* BETA FX: the React side of the Velotile layer. sq-motion.ts and sq-sound.ts are plain DOM; this file only wires
    them to Beta's components. */
 import { useEffect, useLayoutEffect, useRef, useState, type ElementType, type RefObject } from 'react';
-import { flash, ripple, splitText, staggerReveal } from './sq-motion';
+import { drawLine, flash, halftoneDissolve, ripple, splitText, staggerReveal } from './sq-motion';
 import { cue, setSoundPref, soundPref, SOUND_EVENT } from './sq-sound';
 
 /** the tick each word of a kinetic title lands with (brief 6.4: tick per word) */
@@ -28,6 +28,42 @@ export function useAnswerFx(box: RefObject<HTMLElement | null>, key: string, res
       cue('ding');
     }
   }, [box, key, result]);
+}
+
+/**
+ * LAB PASSED (brief 6.4): the halftone dissolve over the page, a transition beat of its own. An impact as the
+ * dots pop in, a ding as they clear. Only on the change from not passed to passed for the same lab.
+ */
+export function useLabPassedFx(page: RefObject<HTMLElement | null>, labId: string | undefined, passed: string | undefined) {
+  const last = useRef({ labId, passed });
+  useEffect(() => {
+    const was = last.current; last.current = { labId, passed };
+    if (!labId || was.labId !== labId || was.passed || !passed) return;
+    const el = page.current?.closest('.b-page') ?? page.current;
+    if (!el) return;
+    cue('impact');
+    cue('ding', halftoneDissolve(el));
+  }, [page, labId, passed]);
+}
+
+/**
+ * A LESSON FINISHED (the skill-tree unlock, brief 4.5): on the rail's lesson track, a Holo Cyan line draws itself from
+ * the station just finished to the next one (500 ms), under a whoosh, with a tick as it lands. Beta's lesson track
+ * is the skill tree it has: finishing one lesson opens the way to the next.
+ */
+export function useLessonLineFx(rail: RefObject<HTMLElement | null>, track: readonly { id: string; state: string }[]) {
+  const prev = useRef<Map<string, string> | null>(null);
+  useEffect(() => {
+    const was = prev.current; prev.current = new Map(track.map(l => [l.id, l.state]));
+    if (!was) return;
+    const i = track.findIndex(l => l.state === 'read' && was.has(l.id) && was.get(l.id) !== 'read');
+    if (i < 0) return;
+    const marks = rail.current?.querySelectorAll('.b-station2 > i');
+    const from = marks?.[i], to = marks?.[i + 1];
+    const d = from && to ? drawLine(from, to) : 0;
+    if (d) cue('whoosh');
+    cue('tick', d);
+  }, [rail, track]);
 }
 
 /** the learner's sound toggle, kept in step across every control that shows it */

@@ -4,7 +4,7 @@
    Same state (handson/labs.ts useLabs) and the same words as Stable's Hands-on (handson/HandsOn.tsx). It keeps the rwx
    readout (PermInspector: Start state / After the fix), the run sheet, the Unverified badge and the 6-character code. */
 import { Floor } from './BetaToday';
-import { Kinetic, wordTick } from './BetaFx';
+import { Kinetic, useLabPassedFx, wordTick } from './BetaFx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { hintStage } from '../handson/HandsOn';
 import { LAB_SETUP, type Lab, type Labs, type TermLine } from '../handson/labs';
@@ -232,6 +232,7 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
   const [full, setFullRaw] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => setFullRaw(false), [lab?.id]);
+  useLabPassedFx(root, lab?.id, bench.passed);
   const setFull = (v: boolean) => {
     setFullRaw(v);
     // folding back returns the page to its top, where the fitted card stands
