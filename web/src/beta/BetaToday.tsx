@@ -52,6 +52,8 @@ const LESSON_MARK = { learned: '✓', 'partly learned': '◐', 'partly done': '�
 const lessonTitle = (id: string) => lessons.find(l => l.id === id)?.name ?? engine.skillById(id)?.sk ?? id;
 const countdown = (n: number | null) => (n === null ? 'no date' : n > 0 ? `T-${n}d` : n === 0 ? 'today' : 'passed');
 const stepIcon = (id: string) => ICON[(id === 'review' ? 'reviews' : id) as 'learn'] ?? ICON.reviews;
+/* each loop step's ACTION, so it can wear its action colour (beta.css, "the action colours"); the step ids say "reviews" */
+const ACTION_OF: Record<string, string> = { learn: 'learn', practice: 'practice', apply: 'apply', reviews: 'review', review: 'review' };
 const SHORT: Record<string, string> = { learn: 'Learn', practice: 'Practice', apply: 'Apply', reviews: 'Review', review: 'Review' };
 
 function stepGo(s: LoopStep, t: Today, a: BetaTodayActions) {
@@ -132,7 +134,7 @@ function Orbit({ t, a, size = 'l' }: { t: Today; a?: BetaTodayActions; size?: 'l
       {steps.map((s, i) => {
         const P = ['top', 'right', 'bottom', 'left'][i];
         const body = <><i className="b-node" /><span>{SHORT[s.id] ?? s.name}</span></>;
-        const props = { className: 'b-station', 'data-at': P, 'data-state': s.state, 'data-now': (!t.full && s.id === t.nextStep) || undefined } as const;
+        const props = { className: 'b-station', 'data-at': P, 'data-action': ACTION_OF[s.id], 'data-state': s.state, 'data-now': (!t.full && s.id === t.nextStep) || undefined } as const;
         return a
           ? size === 's'
             /* the small dial sits beside the step list, which already has these buttons for keys and screen readers */
@@ -168,7 +170,7 @@ function LoopTile({ t, a }: { t: Today; a: BetaTodayActions }) {
         <ul className="b-steplist" aria-label="Today’s loop steps">
           {t.steps.map(s => (
             <li key={s.id}>
-              <button className="b-steprow" data-state={s.state} data-next={(!t.full && s.id === t.nextStep) || undefined} onClick={() => stepGo(s, t, a)}>
+              <button className="b-steprow" data-action={ACTION_OF[s.id]} data-state={s.state} data-next={(!t.full && s.id === t.nextStep) || undefined} onClick={() => stepGo(s, t, a)}>
                 <span className="b-stepicon"><Icon d={stepIcon(s.id)} /></span>
                 <span className="b-grow" title={s.detail}><b>{s.name}</b><small>{s.detail}</small></span>
                 {s.state !== 'todo' && <span className="b-stepmark" aria-hidden="true">✓</span>}

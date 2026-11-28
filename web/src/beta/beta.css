@@ -1961,10 +1961,47 @@ html[data-motion="calm"] .b-railpill-chev { transition: none; }
    The effects' colours follow the ACTION, not the topic: the brief's draft mapping (§6.2), still to be confirmed by
    Alei. They are used by the new effects only (ripple, flash, dots, drawn line, sparkle); the app's own role colours
    above (--learn, --practice, --apply, --review, --miss) are the same five roles in softer tones and are unchanged. */
+/* THE ACTION COLOURS, tuned to Alei's direction (Nov 28: "dark colours that have shine to them, and work together to
+   complement each other and help one of them stand out"). Cyan, green and amber are SETTLED and unchanged; Learn,
+   Apply, Wrong and Locked are PROPOSALS, tuned here (they were #9fb4c7 = Steel Mist, too weak to read as an action;
+   #f5d04a, too close to amber; #ff5c5c; #5b6b7a, under 4.5:1 on glass). Each action has THREE values of ONE hue (OKLCH):
+     edge  - the bright rim, text and icon (L .72-.89, the settled three sit at .79-.81)
+     deep  - the dark body (L .34-.36) for glows, tints and fills: the shine is the deep-to-edge gradient and a soft
+             glow, never a big flat fill
+     quiet - the edge at low chroma: how an action is worn when it is NOT the current one, so only one stands out.
+   Apply moved off amber by hue (electrum, 108° against amber's 76°), by lightness (1.34:1, was 1.30:1) and by
+   treatment (worn as a metal sheen; amber is worn as a solid glow). Every edge and quiet value clears 4.5:1 on Void,
+   on the reference glass (#20272f) and on all six looks' lightest panel (lowest: Locked 4.86:1 on glass). */
 :root {
-  --fx-learn: #9fb4c7; --fx-practice: #22d3ee; --fx-apply: #f5d04a; --fx-review: #39d98a; --fx-due: #ffb000;
-  --fx-correct: #39d98a; --fx-wrong: #ff5c5c; --fx-locked: #5b6b7a;
+  --fx-practice: #22d3ee; --fx-practice-deep: #014550; --fx-practice-quiet: #83cad8;   /* oklch(.797 .134 211.5), SETTLED */
+  --fx-review: #39d98a;   --fx-review-deep: #014a29;   --fx-review-quiet: #85cca0;     /* oklch(.786 .172 156.4), SETTLED */
+  --fx-due: #ffb000;      --fx-due-deep: #533702;      --fx-due-quiet: #e4ba7b;        /* oklch(.812 .170 76.4), SETTLED */
+  --fx-learn: #80b3fe;    --fx-learn-deep: #173c70;    --fx-learn-quiet: #9ab3d8;      /* oklch(.761 .121 257.9), tuned */
+  --fx-apply: #e2e180;    --fx-apply-deep: #414002;    --fx-apply-quiet: #dedeb1;      /* oklch(.890 .120 108.1), tuned: electrum */
+  --fx-wrong: #fe726e;    --fx-wrong-deep: #682222;    --fx-wrong-quiet: #d78e89;      /* oklch(.720 .172 24.0), tuned: a true red stays below the band */
+  --fx-locked: #8494a6;   --fx-locked-deep: #2e3945;   --fx-locked-quiet: #8494a6;     /* oklch(.660 .033 251.4), tuned: always quiet */
+  --fx-correct: var(--fx-review); --fx-correct-deep: var(--fx-review-deep); --fx-correct-quiet: var(--fx-review-quiet);
 }
+/* HOW AN ACTION IS WORN: anything with data-action gets --a (edge), --a-deep (body) and --a-quiet. The current action
+   (data-now / data-next) shows full chroma with its glow; every other one wears the quiet edge on its deep body. */
+[data-action="learn"]    { --a: var(--fx-learn);    --a-deep: var(--fx-learn-deep);    --a-quiet: var(--fx-learn-quiet); }
+[data-action="practice"] { --a: var(--fx-practice); --a-deep: var(--fx-practice-deep); --a-quiet: var(--fx-practice-quiet); }
+[data-action="apply"]    { --a: var(--fx-apply);    --a-deep: var(--fx-apply-deep);    --a-quiet: var(--fx-apply-quiet); }
+[data-action="review"]   { --a: var(--fx-review);   --a-deep: var(--fx-review-deep);   --a-quiet: var(--fx-review-quiet); }
+[data-action="due"]      { --a: var(--fx-due);      --a-deep: var(--fx-due-deep);      --a-quiet: var(--fx-due-quiet); }
+[data-action="wrong"]    { --a: var(--fx-wrong);    --a-deep: var(--fx-wrong-deep);    --a-quiet: var(--fx-wrong-quiet); }
+[data-action="locked"]   { --a: var(--fx-locked);   --a-deep: var(--fx-locked-deep);   --a-quiet: var(--fx-locked-quiet); }
+/* the shine: deep body rising into a thin lit edge, and a soft glow of the edge (the current action only) */
+[data-action] { --a-shine: linear-gradient(in oklch 180deg, color-mix(in oklch, var(--a-deep) 70%, var(--a) 30%), var(--a-deep) 60%);
+  --a-glow: 0 0 0 1px color-mix(in oklch, var(--a) 70%, transparent), 0 0 14px -2px color-mix(in oklch, var(--a) 55%, transparent); }
+/* Today's loop: each step that is not the next one wears its action, quietly (the next one keeps Beta's copper: the
+   settled main-action exception). The dial's ring and the step icons. */
+.b-station[data-action]:not([data-now]) > span { color: color-mix(in oklch, var(--a-quiet) 80%, var(--mute)); }
+.b-station[data-action]:not([data-now]) .b-node { border-color: var(--a-quiet); }
+.b-station[data-action]:is([data-state="done"], [data-state="clear"]):not([data-now]) .b-node { background: var(--a-shine); box-shadow: inset 0 1px 0 color-mix(in oklch, var(--a) 60%, transparent); }
+.b-steprow[data-action]:not([data-next]) .b-stepicon { color: var(--a-quiet); border-color: color-mix(in oklch, var(--a-quiet) 35%, transparent);
+  background: linear-gradient(in oklch 180deg, color-mix(in oklch, var(--a-deep) 45%, transparent), transparent); }
+.b-steprow[data-action]:not([data-next]) .b-stepmark { color: var(--a-quiet); }
 /* kinetic type: each word is its own box so it can rise on its own; the line wraps as before */
 .b-kw { display: inline-block; }
 /* the sound toggle sits in the top bar at every width (the gear hides beside the wide rail; this does not) */

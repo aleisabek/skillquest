@@ -391,7 +391,7 @@ export function useLoopFx(steps: readonly { id: string; state: string }[], full:
     });
     if (full && was.size < 4) {
       const c = root.querySelector('.b-orbit-c'), at = 260 + fresh.length * 200 + 120;
-      if (c) burst(c, { delay: at, n: 12, radius: 70, color: fx('apply', '#f5d04a') });
+      if (c) burst(c, { delay: at, n: 12, radius: 70, color: fx('apply', '#e2e180') });
       cue('ding', at);
     }
   }, [sig, full]);   // eslint-disable-line react-hooks/exhaustive-deps

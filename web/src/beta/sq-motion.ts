@@ -70,7 +70,7 @@ export function ripple(el: Element, { color = fx('correct', '#39d98a'), dur = 60
 }
 
 /** The wrong-answer flash: a red wash over the pick, in and out in 200 ms. Standard feedback, kept small. */
-export function flash(el: Element, { color = fx('wrong', '#ff5c5c'), dur = 200 }: { color?: string; dur?: number } = {}): void {
+export function flash(el: Element, { color = fx('wrong', '#fe726e'), dur = 200 }: { color?: string; dur?: number } = {}): void {
   if (!motionOn()) return;
   const r = el.getBoundingClientRect(), o = overlay(); place(o, r); follow(o, el);
   Object.assign(o.style, { background: color, borderRadius: getComputedStyle(el).borderRadius || '12px' });
@@ -229,7 +229,7 @@ export function popIn(els: Iterable<Element>, { stagger = 30, dur = 200, budget 
 }
 
 /** GLINT: one band of light sweeps across the element (a hint arriving, a code accepted): 520 ms, then gone. */
-export function glint(el: Element, { color = fx('apply', '#f5d04a'), dur = 520, delay = 0 }: { color?: string; dur?: number; delay?: number } = {}): void {
+export function glint(el: Element, { color = fx('apply', '#e2e180'), dur = 520, delay = 0 }: { color?: string; dur?: number; delay?: number } = {}): void {
   if (!motionOn()) return;
   const o = overlay(); place(o, el.getBoundingClientRect()); follow(o, el);
   Object.assign(o.style, { overflow: 'hidden', borderRadius: getComputedStyle(el).borderRadius || '10px' });
