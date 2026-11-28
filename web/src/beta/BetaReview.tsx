@@ -7,6 +7,7 @@ import { dueCardCount } from '../state/record';
 import { Rich } from '../study/StudyStage';
 import { FILTERS, type Counts, type Review, type Row } from '../review/journal';
 import { useFlash } from './flash';
+import { Floor } from './BetaToday';
 
 const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
 const TONE: Record<Row['progress'], string> = { open: 'bad', due: 'due', done: 'ok' };
@@ -40,6 +41,9 @@ function MasteryBar({ c }: { c: Counts }) {
 function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDueCards: () => void }) {
   const cardsDue = dueCardCount();
   return (
+    <div className="b-deck">
+    {/* two cards of different lengths stand behind the journal, staggered back and up: a deck, not a single sheet */}
+    <i className="b-deckcard" data-n="2" aria-hidden="true" /><i className="b-deckcard" data-n="1" aria-hidden="true" />
     <aside className="b-glass b-col b-rvlist" data-z="near" data-lean="right" aria-label="Mistake journal">
       <MasteryBar c={r.total} />
       {cardsDue > 0 && (
@@ -78,6 +82,7 @@ function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDu
         </div>
       )}
     </aside>
+    </div>
   );
 }
 
@@ -85,8 +90,11 @@ function NextReview({ r }: { r: Review }) {
   const cards = dueCardCount();
   return (
     <>
+      {/* round 141: an empty tray in a ring, the heading centred under it, a small rule with a diamond */}
+      <svg className="b-rvtray" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" /><path d="M19 34l5-12h16l5 12v8H19zM19 34h8l2 4h6l2-4h8" /></svg>
       <span className="b-kicker" data-tone="signal">Next review</span>
-      <p className="b-h1">{r.waiting ? 'From tomorrow' : 'Nothing scheduled'}</p>
+      <p className="b-h1">{r.waiting ? 'From tomorrow' : 'Nothing due'}</p>
+      <span className="b-rvrule" aria-hidden="true" />
       <p className="b-p">{r.waiting
         ? `${r.waiting} missed question${r.waiting === 1 ? ' comes' : 's come'} back for a retry. Clear each one with right answers on two different days.`
         : 'A question you miss in Study comes back here the next day. Nothing is lost by studying first.'}</p>
@@ -154,7 +162,8 @@ export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Re
   const answered = useFlash(!!r.retry?.answered, (_, now) => now === true);
   const cleared = useFlash(r.clear && !row && !r.rows.length, (_, now) => now === true);
   return (
-    <div className="b-review" data-view={r.view}>
+    <div className="b-review" data-view={r.view} data-empty={(!row && !r.rows.length && r.clear) || undefined}>
+      <Floor />
       <section className="b-glass b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite" data-flash={answered || cleared || undefined}>
         {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
           : r.rows.length ? <p className="b-small">Choose an item in the list to see it or retry it.</p>

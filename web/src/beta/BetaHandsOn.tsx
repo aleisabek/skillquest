@@ -3,6 +3,7 @@
    row of tabs (Labs, Task, Terminal) shows one at a time, and the Terminal tab is how the terminal is opened.
    Same state (handson/labs.ts useLabs) and the same words as Stable's Hands-on (handson/HandsOn.tsx). It keeps the rwx
    readout (PermInspector: Start state / After the fix), the run sheet, the Unverified badge and the 6-character code. */
+import { Floor } from './BetaToday';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { hintStage } from '../handson/HandsOn';
 import { LAB_SETUP, type Lab, type Labs, type TermLine } from '../handson/labs';
@@ -66,16 +67,22 @@ function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
   return (
     <div className="b-col" data-gap="s">
       <span className="b-kicker">Hints <b>{n}/{total}</b> · {n === 0 ? 'none opened. Try it cold first.' : n < total ? 'each one gives away more' : 'that was the last one'}</span>
-      {n > 0 && (
-        <ol className="b-hintlist" aria-live="polite">
-          {lab.hints.slice(0, n).map((h, i) => (
-            <li key={i} data-age={i === n - 1 ? 'new' : 'old'} data-flash={(opened && i === n - 1) || undefined}>
-              <span className="b-kicker" data-tone={i === n - 1 ? 'signal' : undefined}>{i === n - 1 ? '◐' : '·'} Hint {i + 1} · {hintStage(i, total)}</span>
-              <span>{h}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      {/* round 141: the whole ladder is on show, every rung named by its level; only opened rungs say their hint.
+          The next closed rung opens it (same as Hint / H); the ones past it stay shut, so the order still holds. */}
+      <ol className="b-hintlist" aria-live="polite">
+        {lab.hints.map((h, i) => i < n ? (
+          <li key={i} data-age={i === n - 1 ? 'new' : 'old'} data-flash={(opened && i === n - 1) || undefined}>
+            <span className="b-rung"><i aria-hidden="true">{i + 1}</i><b>{hintStage(i, total)}</b></span>
+            <span>{h}</span>
+          </li>
+        ) : (
+          <li key={i} data-age="shut">
+            {i === n
+              ? <button type="button" className="b-rung" onClick={bench.hint} aria-label={`Open hint ${i + 1}: ${hintStage(i, total)}`}><i aria-hidden="true">{i + 1}</i><b>{hintStage(i, total)}</b><span className="b-rung-open" aria-hidden="true">Open ▾</span></button>
+              : <span className="b-rung" aria-label={`Hint ${i + 1}: ${hintStage(i, total)}, opens after hint ${i}`}><i aria-hidden="true">{i + 1}</i><b>{hintStage(i, total)}</b><span className="b-rung-lock" aria-hidden="true">▾</span></span>}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -125,7 +132,7 @@ function Terminal({ bench, lab }: { bench: Labs; lab: Lab }) {
   useEffect(() => { const el = term.current; if (el) el.scrollTop = from > 0 ? el.scrollHeight : 0; }, [lab.id, lines.length, from]);
   return (
     <section className="b-glass b-term" data-z="front" data-settle aria-label="Terminal">
-      <div className="b-term-head" aria-hidden="true"><i /><i /><i /><span>sq-lab · {lab.id}</span></div>
+      <div className="b-term-head" aria-hidden="true"><span className="b-term-name">Terminal</span><span>sq-lab · {lab.id}</span><span className="b-grow" /><i /><i /><i /></div>
       <TermLines key={lab.id} ref={term} lines={lines.map(termLine)} from={from} label={`Run sheet for ${lab.title}`} />
       {bench.passed ? (
         <p className="b-verdict b-term-entry" data-tone="ok" data-code="accepted">
@@ -160,6 +167,7 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
   const show = (t: Tab) => { setTab(t); bench.setView(t === 'labs' ? 'list' : 'lab'); };
   return (
     <div className="b-hands" data-tab={tab}>
+      <Floor />
       <div className="b-hands-tabs b-seg" role="group" aria-label="Show">
         <button className="b-btn" data-size="s" aria-pressed={tab === 'labs'} onClick={() => show('labs')}>Labs</button>
         <button className="b-btn" data-size="s" aria-pressed={tab === 'task'} disabled={!lab} onClick={() => show('task')}>Task</button>

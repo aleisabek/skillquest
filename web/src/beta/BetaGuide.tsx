@@ -3,6 +3,7 @@
    Hands-on: owner / group / others, the changed bit marked, a Start state / After the fix toggle).
    Same state (guide/lessons.ts useGuide) and the same words as Stable's Guide (guide/Guide.tsx). Beta does not page a
    long section into columns: it never calls setParts, so a section is one page and scrolls inside its glass. */
+import { Floor } from './BetaToday';
 import { useEffect, useRef, useState } from 'react';
 import { PATHS, type PathId } from '../drill/drills';
 import type { Lesson } from '../data/model';
@@ -267,6 +268,7 @@ export function BetaGuideStage({ guide, onLab, onStable }: { guide: Guide; onLab
   const tab = guide.view === 'list' ? 'list' : 'read';
   return (
     <div className="b-guide" data-tab={tab} data-card={card || undefined}>
+      <Floor />
       <div className="b-guide-tabs b-seg" role="group" aria-label="Show">
         <button className="b-btn" data-size="s" aria-pressed={tab === 'list'} onClick={() => guide.setView('list')}>☰ Lessons</button>
         <button className="b-btn" data-size="s" aria-pressed={tab === 'read'} disabled={!lesson} onClick={() => guide.setView('lesson')}>Lesson</button>

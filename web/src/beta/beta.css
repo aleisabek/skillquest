@@ -796,7 +796,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-segs i[data-now] { border-color: var(--actInk); background: color-mix(in srgb, var(--actInk) 14%, transparent); box-shadow: 0 0 12px -2px color-mix(in srgb, var(--actHi) 70%, transparent); }
 
 /* ---------- a wide sidebar on a mid-size window: the Guide and Hands-on third column moves under the second ---------- */
-@media (max-width: 1480px) and (min-width: 1100px) {
+@media (max-width: 1300px) and (min-width: 1100px) {
   .b-app[data-rail="wide"] :is(.b-hands, .b-guide[data-card]) { grid-template-columns: 220px minmax(0, 1fr); }
   .b-app[data-rail="wide"] :is(.b-hands .b-term, .b-guide[data-card] .b-filecard) { grid-column: 2; position: static; }
   .b-app[data-rail="wide"] :is(.b-hands .b-task, .b-guide[data-card] .b-reader) { max-height: none; }
@@ -1627,3 +1627,123 @@ html[data-motion="calm"] .b-ic * { transform: none !important; }
 html[data-motion="calm"] .b-ic[data-ic="today"] .rays { opacity: 1; }
 html[data-motion="calm"] .b-ic[data-ic="handson"] .typed { stroke-dashoffset: 0; }
 html[data-motion="calm"] .b-plate-sheen { display: none; }
+
+/* =====================================================================================================================
+   ROUND 141 (Nov 27, from the approved gpt-image-2 previews of Review, Guide and Hands-on): each page stands in its
+   own dark room (BetaRoom.tsx), on the glass floor, with the glass cut and lit like Today's. Built as an original
+   version of the previews, in the app's own fonts and tokens. Nothing here moves, so Calm has nothing to still.
+   ===================================================================================================================== */
+/* THE ROOM: fixed behind the app, a hair out of focus so it reads as far away */
+.b-room { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; filter: blur(.7px); }
+.b-rm-block { fill: color-mix(in srgb, var(--panel2) 85%, var(--rim) 3%); stroke: color-mix(in srgb, var(--rim) 13%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.b-rm-line { stroke: color-mix(in srgb, var(--rim) 9%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.b-rm-led { fill: var(--signal); opacity: .85; }
+.b-rm-amber { fill: #e0a84e; opacity: .85; }
+.b-rm-spine { fill: color-mix(in srgb, var(--panel2) 70%, #000); stroke: rgba(0, 0, 0, .55); stroke-width: .6; }
+.b-rm-warm { fill: color-mix(in srgb, #8a6a3a 16%, var(--panel)); }
+.b-rm-screen { fill: color-mix(in srgb, var(--signal) 16%, #020504); stroke: color-mix(in srgb, var(--signal) 22%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.b-rm-text { fill: color-mix(in srgb, var(--signal) 65%, transparent); }
+.b-rm-cursor { fill: var(--signal); opacity: .55; }
+.b-rm-glow { fill: color-mix(in srgb, var(--signal) 14%, transparent); }
+.b-rm-edge { stroke: color-mix(in srgb, var(--rim) 14%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.b-rm-lamp { opacity: .45; }
+@media (max-width: 760px) { .b-room { opacity: .55; } }
+
+/* the glass floor under every page, not only Today and Study */
+:is(.b-review, .b-guide, .b-hands) { position: relative; }
+:is(.b-review, .b-guide, .b-hands) > .b-floor { top: auto; bottom: -30px; height: 150px; opacity: .8; }
+/* and the cut glass of Today: a lit top rim and a faint reflection on the floor */
+:is(.b-rvitem, .b-rvlist, .b-reader, .b-task, .b-term) { border-color: color-mix(in srgb, var(--rim) 15%, transparent); }
+:is(.b-rvitem, .b-rvlist, .b-reader, .b-task, .b-term)::before { content: ""; position: absolute; left: 8%; right: 8%; top: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rim) 45%, transparent), transparent); }
+@media (min-width: 761px) {
+  :is(.b-rvitem, .b-rvlist, .b-term) { -webkit-box-reflect: below 3px linear-gradient(transparent 86%, rgba(255, 255, 255, .16)); }
+}
+
+/* REVIEW: with nothing due, one slab with an empty tray at its centre */
+.b-review { align-items: center; min-height: min(100%, calc(var(--room) - 20px)); padding: 30px clamp(6px, 2vw, 30px) 40px; gap: clamp(26px, 4vw, 64px); }
+.b-review[data-empty] .b-rvitem { min-height: clamp(280px, calc(var(--room) - 140px), 420px); align-content: center; justify-items: center; text-align: center; gap: 12px; }
+.b-review[data-empty] .b-rvitem .b-h1 { font-weight: 300; letter-spacing: .06em; font-size: clamp(26px, 2.6vw, 34px); }
+.b-review[data-empty] .b-rvitem .b-p { max-width: 34ch; color: var(--ink2); }
+.b-rvtray { width: 60px; height: 60px; fill: none; stroke: color-mix(in srgb, var(--rim) 50%, transparent); stroke-width: 1.3; stroke-linejoin: round; margin-bottom: 4px; }
+.b-rvrule { position: relative; width: 120px; height: 9px;
+  background: linear-gradient(var(--line2), var(--line2)) 0 50% / 44% 1px no-repeat, linear-gradient(var(--line2), var(--line2)) 100% 50% / 44% 1px no-repeat; }
+.b-rvrule::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border: 1px solid var(--actDim); translate: -50% -50%; rotate: 45deg; }
+/* the journal is the front card of a short deck: two cards of different lengths behind it, staggered back and up */
+.b-deck { position: relative; display: grid; min-width: 0; }
+.b-deck > .b-rvlist { position: relative; }
+.b-deckcard { position: absolute; pointer-events: none; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--rim) 12%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--hover) 40%, transparent), color-mix(in srgb, var(--deep) 75%, transparent));
+  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .8), inset 0 1px 0 color-mix(in srgb, var(--rim) 10%, transparent);
+  transform-origin: right center; transform: perspective(1300px) translateZ(var(--dz)) rotateY(calc(-7deg * var(--k, 1))); }
+.b-deckcard[data-n="1"] { --dz: 10px; inset: -22px -20px 30px 26px; }
+.b-deckcard[data-n="2"] { --dz: -6px; inset: -44px -40px 90px 52px; opacity: .7; }
+/* the mastery numbers as a column of readings: the label left, a large light figure right */
+.b-review .b-legend { display: grid; gap: 0; }
+.b-review .b-legend span { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 2px;
+  border-bottom: 1px solid var(--line); font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
+.b-review .b-legend span b { margin-left: auto; font: 300 26px/1 var(--mono); letter-spacing: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .b-deckcard { display: none; } .b-review { padding: 0; min-height: 0; } .b-review .b-deck { order: -1; } .b-review[data-empty] .b-rvitem { min-height: 0; padding-block: 26px; } .b-review .b-legend span b { font-size: 20px; } }
+
+/* GUIDE: the list becomes a glass column; each lesson carries a dot (lit brass while open, green once read) */
+.b-guide > .b-lessons { background: linear-gradient(160deg, color-mix(in srgb, var(--hover) 40%, transparent), color-mix(in srgb, var(--bg2) 70%, transparent));
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid color-mix(in srgb, var(--rim) 11%, transparent); border-radius: 10px; }
+.b-guide .b-lesson { position: relative; padding-right: 26px; }
+.b-guide .b-lesson::after { content: ""; position: absolute; right: 10px; top: 14px; width: 7px; height: 7px; border-radius: 50%; background: var(--line2); }
+.b-guide .b-lesson[data-read]::after { background: var(--ok); }
+.b-guide .b-lesson[aria-current="true"]::after { background: var(--actHi); box-shadow: 0 0 8px color-mix(in srgb, var(--actHi) 60%, transparent); }
+.b-guide .b-lesson[aria-current="true"] { border-color: color-mix(in srgb, var(--rim) 22%, transparent); background: color-mix(in srgb, var(--hover) 55%, transparent); }
+/* the reader: a large title, and the eight sections as a row of cut tabs, each pointing on to the next */
+.b-reader .b-h1 { font-size: clamp(28px, 2.8vw, 40px); font-weight: 500; letter-spacing: .01em; }
+.b-reader .b-unread { border: 1px solid var(--line2); }
+.b-chapters { gap: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.b-chap + .b-chap::before { display: none; }
+.b-chap { flex: 1 1 0; min-width: 76px; justify-content: center; flex-direction: column; gap: 3px; padding: 8px 14px 7px 18px; margin-left: -6px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%);
+  background: color-mix(in srgb, var(--line) 55%, transparent); font-size: 10px; letter-spacing: .1em; }
+.b-chap:first-child { margin-left: 0; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%); }
+.b-chap i { width: auto; height: auto; border: 0; border-radius: 0; background: none !important; font: 400 16px/1 var(--mono); }
+.b-chap[data-s="now"] { background: color-mix(in srgb, var(--signal) 16%, var(--panel)); color: var(--ink); }
+.b-chap[data-s="now"] i { color: var(--signal); }
+.b-chap[data-s="done"] { background: color-mix(in srgb, var(--ok) 9%, var(--panel)); }
+
+/* HANDS-ON: the labs as a glass column with a ring per lab, numbered setup steps, a hint ladder, a named terminal */
+.b-hands > .b-labs { background: linear-gradient(160deg, color-mix(in srgb, var(--hover) 40%, transparent), color-mix(in srgb, var(--bg2) 70%, transparent));
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid color-mix(in srgb, var(--rim) 11%, transparent); border-radius: 10px; }
+.b-labs .b-lesson { position: relative; padding-left: 30px; }
+.b-labs .b-lesson::before { content: ""; position: absolute; left: 10px; top: 12px; width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--line2); }
+.b-labs .b-lesson[aria-current="true"]::before { border-color: var(--actHi); background: radial-gradient(circle, var(--actHi) 38%, transparent 44%); }
+.b-labs .b-lesson[data-state="done"]::before { border-color: var(--ok); background: radial-gradient(circle, var(--ok) 38%, transparent 44%); }
+.b-labs .b-lesson[aria-current="true"] { border-color: color-mix(in srgb, var(--rim) 22%, transparent); background: color-mix(in srgb, var(--hover) 55%, transparent); }
+.b-labsteps { list-style: none; padding: 0; counter-reset: b-step; gap: 10px; }
+.b-labsteps > li { counter-increment: b-step; position: relative; padding-left: 36px; min-height: 24px; }
+.b-labsteps > li::before { content: counter(b-step); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; display: grid; place-items: center;
+  border: 1px solid var(--line2); border-radius: 50%; font: 500 11.5px var(--mono); color: var(--ink2); }
+/* the hint ladder: five rungs, each named; opened rungs show their hint, the next one opens on a click */
+.b-hintlist { gap: 6px; }
+.b-hintlist li { padding: 0; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--deep) 40%, transparent); overflow: hidden; }
+.b-hintlist li > span:last-child:not(.b-rung) { padding: 0 14px 12px 48px; }
+.b-hintlist li[data-age="new"] { border-color: color-mix(in srgb, var(--signal) 40%, transparent); background: color-mix(in srgb, var(--signal) 6%, transparent); }
+.b-hintlist li[data-age="shut"] { background: none; }
+.b-rung { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 14px; border: 0; background: none; color: var(--ink2); font: inherit; text-align: left; }
+button.b-rung { cursor: pointer; } button.b-rung:hover { color: var(--ink); background: rgba(255, 255, 255, .025); }
+.b-rung i { flex: none; width: 22px; height: 22px; display: grid; place-items: center; font: 500 11px var(--mono); font-style: normal; border: 1px solid var(--line2); border-radius: 50%; }
+.b-rung b { font-weight: 500; font-size: 13.5px; }
+.b-rung-open, .b-rung-lock { margin-left: auto; font: 600 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.b-rung-lock { opacity: .5; }
+li[data-age="shut"] .b-rung { color: var(--mute); }
+li:not([data-age="shut"]) .b-rung i { border-color: var(--signal); color: var(--signal); }
+.b-term-head { padding: 11px 14px; }
+.b-term-name { font: 600 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink2); }
+.b-term-head i:first-child { background: var(--line2); }
+.b-term-head i { width: 8px; height: 8px; }
+
+/* round 141: with the wide sidebar, the three Hands-on columns stay side by side from 1300 px up (the preview's
+   layout): a narrower lab list and tighter gaps give the task and the terminal about 450 px each at 1440 */
+@media (min-width: 1301px) {
+  .b-app[data-rail="wide"] .b-hands { grid-template-columns: 190px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .b-app[data-rail="wide"] .b-guide[data-card] { grid-template-columns: 200px minmax(0, 1.25fr) minmax(0, .8fr); gap: 16px; }
+}
+/* a started lab: its ring is half lit, so the extra half-circle mark is not needed */
+.b-labs .b-half { display: none; }
+.b-labs .b-lesson[data-state="started"]::before { border-color: var(--due); background: linear-gradient(90deg, var(--due) 50%, transparent 50%) center / 5px 5px no-repeat; }

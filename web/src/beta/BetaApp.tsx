@@ -1,6 +1,7 @@
 /* SKILLQUEST BETA: the 3D glass edition. Its own shell, pages and styles (beta.css); it shares only the data with
    Stable: the saved progress, the questions, lessons and labs, and the review schedule. Features that live only in
    Stable (drills, job prep, practice paths) hand over to Stable with switchEdition('stable'). */
+import { BetaRoom } from './BetaRoom';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { tracks } from '../data/model';
 import { engine } from '../engine/engine';
@@ -289,6 +290,7 @@ export function BetaApp() {
   return (
     <>
       <div className="b-haze" aria-hidden="true" />
+      <BetaRoom page={page} />
       <div className="b-light" aria-hidden="true" />
       <div ref={app} className="b-app" data-page={page} data-rail={rail} data-more={(page === 'today' && more) || undefined}>
         {/* Stable's Watchfloor rail, in Beta's materials: full height, the outer edge bowing out, the SQ monogram,
