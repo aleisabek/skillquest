@@ -2,14 +2,16 @@
    mirror on the right: the mastery bar, the due flashcards, the Due / Fading / Open / Cleared filter and the list.
    Same state (review/journal.ts useReview) and the same words as Stable's Review (review/Review.tsx).
    One change from Stable, from the review: the mastery bar is always on the page, also when it is empty or all zero. */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { pad } from '../shell/AppShell';
+import { engine } from '../engine/engine';
 import { dueCardCount } from '../state/record';
 import { Rich } from '../study/StudyStage';
-import { FILTERS, type Counts, type Review, type Row } from '../review/journal';
+import { FILTERS, journalRow, type Counts, type Review, type Row } from '../review/journal';
 import { useFlash } from './flash';
 import { Floor } from './BetaToday';
-import { Flap, Milestones, useAnswerFx } from './BetaFx';
+import { Flap, Milestones, useAnswerFx, useTrialOn } from './BetaFx';
+import { EvidenceWall, levelOf, WALL, wallEntry } from './BetaWall';
 import { lineReveal } from './sq-motion';
 
 const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
@@ -43,17 +45,20 @@ function MasteryBar({ c }: { c: Counts }) {
   );
 }
 
-function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDueCards: () => void }) {
+function List({ r, onStudy, onDueCards, pin, onPin }: { r: Review; onStudy: () => void; onDueCards: () => void; pin: string | null; onPin: ((id: string) => void) | null }) {
   const cardsDue = dueCardCount();
   const strip = r.rows.filter(x => x.progress !== 'done').slice(0, 8).map(x => ({ k: x.badge.text, v: x.title }));
   return (
     <div className="b-deck">
     <aside className="b-glass b-deep b-col b-rvlist" data-z="near" data-lean="right" aria-label="Mistake journal">
+      {/* B12 · with the Evidence Wall trial on, the wall is the journal's view: it leads the panel, in place of the
+          strip, and the mastery bar follows it */}
+      {onPin && <EvidenceWall current={pin} onOpen={onPin} />}
       <MasteryBar c={r.total} />
       {/* B4 · THE MISTAKE-JOURNAL STRIP (§3.1 filmstrip): the items still to clear in this list run sideways, slowly,
           pausing on hover or focus, with its Pause control; a still row you scroll by hand under Calm. A glance at
           what is waiting; the list below is where you pick one. Only with three or more to show. */}
-      {strip.length >= 3 && <Milestones items={strip} on axis="x" label="Waiting to clear" />}
+      {!onPin && strip.length >= 3 && <Milestones items={strip} on axis="x" label="Waiting to clear" />}
       {cardsDue > 0 && (
         <div className="b-note" data-cards-due={cardsDue}>
           <span><b>{cardsDue}</b> flashcard{cardsDue === 1 ? '' : 's'} due, from every track. Retries and fading questions are below.</span>
@@ -165,8 +170,69 @@ function RetryCard({ r }: { r: Review }) {
   );
 }
 
+/* B12 · THE WALL'S DRAWER: a pin opens at the side, with the wall still behind it. A missed question that is due
+   retries through Review's own flow (start, pick, answer: recorded exactly as from the list, keys 1–9 pick); any other
+   pin shows as the item card shows it, with how it clears. Esc or Close shuts it, and focus goes back to the pin. */
+function WallDrawer({ r, id, onClose }: { r: Review; id: string; onClose: () => void }) {
+  const dlg = useRef<HTMLDialogElement>(null);
+  const [want, setWant] = useState(false);
+  /* opens as a modal (focus is held inside, Esc closes it); focus starts on Retry when there is one */
+  useEffect(() => {
+    const d = dlg.current;
+    if (d && !d.open) { d.showModal(); d.querySelector<HTMLElement>('.b-wall-dfoot [data-kind="main"]:not(:disabled)')?.focus(); }
+  }, []);
+  const e = wallEntry(id);
+  const row = e ? journalRow(e, engine.dayStr()) : null;
+  const skill = e?.sid ? engine.skillById(e.sid)?.sk : undefined;
+  const live = r.retry?.key === id ? r.retry : null;
+  /* the retry starts once its row is the one Review has selected (the Due list, this item) */
+  useEffect(() => {
+    if (want && r.row?.key === id && !r.retry) { setWant(false); r.start(); }
+  }, [want, r, id]);
+  /* focus stays in the drawer: the first option when a retry starts (the Retry button it replaces is gone), the main
+     button once it is answered */
+  const started = !!live, answered = !!live?.answered;
+  useEffect(() => {
+    if (!started) return;
+    dlg.current?.querySelector<HTMLElement>(answered ? '.b-wall-dfoot [data-kind="main"]' : '.b-opt')?.focus();
+  }, [started, answered]);
+  const close = () => dlg.current?.close();
+  const onKey = (ev: React.KeyboardEvent) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || !live || live.answered) return;
+    if (ev.key >= '1' && ev.key <= '9') r.pick(Number(ev.key) - 1);
+    /* Enter answers: anywhere but a button, or on the option already picked (Enter on another option picks it) */
+    else if (ev.key === 'Enter' && live.picked !== null) {
+      const t = ev.target as HTMLElement;
+      if (!t.closest('button') || t.closest('.b-opt')?.getAttribute('aria-checked') === 'true') { ev.preventDefault(); r.answer(); }
+    }
+  };
+  return (
+    <dialog ref={dlg} className="b-wall-drawer" aria-labelledby="b-wall-d-t" onKeyDown={onKey}
+      onClose={() => { if (r.retry) r.cancel(); onClose(); }}>
+      <header className="b-orb-head">
+        <h2 id="b-wall-d-t">{skill ?? 'Evidence wall'} <span className="b-chip">{row?.progress === 'done' || (e && !engine.isOpen(e)) ? 'Cleared' : 'Open'}</span></h2>
+        <button type="button" className="b-btn b-close" data-kind="quiet" onClick={close} aria-label="Close the drawer" title="Close (Esc)">✕</button>
+      </header>
+      <section className="b-col b-wall-dbody" aria-live="polite">
+        {!row ? <p className="b-small">This miss is no longer in the journal.</p> : live ? <RetryCard r={r} /> : <Detail row={row} />}
+        {row && !live && e && levelOf(e) === null && <p className="b-small">A Terminal note keeps its skill but not its level, so the wall doesn’t string it to other misses.</p>}
+      </section>
+      <div className="b-wall-dfoot">
+        {live && !live.answered && <button type="button" className="b-btn" data-kind="main" disabled={live.picked === null} onClick={r.answer}>Answer <kbd>Enter</kbd></button>}
+        {live?.answered && <button type="button" className="b-btn" data-kind="main" onClick={close}>Done</button>}
+        {!live && row?.canRetry && <button type="button" className="b-btn" data-kind="main" onClick={() => { r.setFilter('due'); r.select(id); setWant(true); }}>Retry</button>}
+      </div>
+    </dialog>
+  );
+}
+
 export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Review; onStudy: () => void; onDueCards: () => void }) {
   const { row } = r;
+  /* B12 · the Evidence Wall trial: the pin whose drawer is open. While the drawer runs a retry, the item card shows
+     the item, not a second copy of the retry (one answer, one sound) */
+  const wallOn = useTrialOn(WALL);
+  const [pin, setPin] = useState<string | null>(null);
+  const wallRetry = !!pin && r.retry?.key === pin;
   /* the object that explains what just happened: the item card, when a retry is answered (it says what was recorded)
      and when the last due item has just cleared (it says when the next review is) */
   const answered = useFlash(!!r.retry?.answered, (_, now) => now === true);
@@ -197,12 +263,13 @@ export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Re
         );
       })}
       <section ref={item} className="b-glass b-deep b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite" data-flash={answered || cleared || undefined}>
-        {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
+        {row ? (r.retry && !wallRetry ? <RetryCard r={r} /> : <Detail row={row} />)
           : r.rows.length ? <p className="b-small">Choose an item in the list to see it or retry it.</p>
             : r.clear ? <NextReview r={r} /> : <p className="b-small">{EMPTY[r.filter]}</p>}
       </section>
       </div>
-      <List r={r} onStudy={onStudy} onDueCards={onDueCards} />
+      <List r={r} onStudy={onStudy} onDueCards={onDueCards} pin={pin} onPin={wallOn ? setPin : null} />
+      {wallOn && pin && <WallDrawer key={pin} r={r} id={pin} onClose={() => setPin(null)} />}
     </div>
   );
 }

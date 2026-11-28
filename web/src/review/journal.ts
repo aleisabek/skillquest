@@ -34,7 +34,7 @@ export interface Row {
 const trackOf = (id: string | undefined) => tracks.find(t => t.id === id);
 const text = (s: string | undefined) => (s ?? '').replace(/<[^>]+>/g, ' ').replace(/&(lt|gt|amp|quot|#39);/g, m => ({ '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&#39;': "'" })[m] ?? m).replace(/\s+/g, ' ').trim();
 
-function journalRow(e: JournalEntry, today: string): Row {
+export function journalRow(e: JournalEntry, today: string): Row {
   /* a mistake from a generated question (mixed practice, a lesson's exercises) has no bank index: rebuild it from the
      saved copy, so it can be retried like any other (Nov 27, Alei: due reviews could not be gone through) */
   const q = e.qi != null ? questions[e.qi] : e.kind === 'quiz' ? savedQuestion(e.d, e.id) : undefined;

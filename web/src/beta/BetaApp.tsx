@@ -255,7 +255,8 @@ export function BetaApp() {
         if ((e.key === 'Enter' || e.key === ' ') && !el?.closest('input, textarea, select, [contenteditable]')) e.preventDefault();
         return;
       }
-      if (el?.closest('input, textarea, select, [contenteditable], [popover]')) return;
+      /* B12: keys inside an open dialog (the wall's drawer, the skills map) belong to it; Esc closes it natively */
+      if (el?.closest('input, textarea, select, [contenteditable], [popover], dialog[open]')) return;
       const k = e.key.toLowerCase();
       if (k === 'escape') {
         /* Esc steps back one level: the sheet or the retry first, then the page you came from */
