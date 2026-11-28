@@ -2401,3 +2401,12 @@ html[data-motion="calm"] .b-film[data-axis="x"] { overflow-x: auto; overflow-y: 
 @media (prefers-reduced-motion: reduce) { .b-film[data-axis="x"] { overflow-x: auto; mask-image: none; } }
 /* the Review strip sits under the mastery bar, inside the list's glass */
 .b-rvlist .b-filmbox { margin-top: -2px; }
+/* a split-flap number never breaks between its digits (its digits are inline-blocks; in a squeezed flex row they
+   wrapped one per line) */
+.b-flap { white-space: nowrap; flex: none; }
+/* the legend styles its own spans (a flex row, padding, a rule, a colour square); a flap's digits are spans too, so
+   they are reset here to plain characters */
+.b-legend .b-flap [data-c] { display: inline-block; padding: 0; border: 0; margin: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; }
+.b-legend .b-flap [data-c]::before { content: none; }
+.b-film[data-axis="x"] .b-film-card { align-items: center; }
+.b-film[data-axis="x"] .b-film-card > span { flex: none; white-space: nowrap; }
