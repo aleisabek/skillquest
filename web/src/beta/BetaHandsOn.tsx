@@ -98,39 +98,47 @@ function PermBits({ passed, labId }: { passed: string | undefined; labId: string
   );
 }
 
-/* THE TRAY on the task card (round 145, Nov 28. Alei: Hands-on must fit one screen, and grow only when something opens).
-   The brief is always there; the extras sit in one row of cut tabs at its foot (the Guide's chapter tabs, in small),
-   each naming what is inside and how far along it is. One opens at a time, below the row, and the card and the page
-   grow to hold it; pressing the open tab again folds it away. */
-type TrayId = 'bits' | 'hints' | 'path';
+/* THE TASK CARD, ONE VIEW (round 147, Nov 28. Alei: Hands-on must sit on one screen with the floor where every other
+   page has it, however long the lab is; a glowing glass tab opens the whole lab for reading, and nothing opens long by
+   itself). The card is the room's height. Under its title, cut tabs pick what it shows: the Brief, the Access bits, the
+   Hints, the Path; one at a time. If what is shown runs past the card's foot it fades out there, and the glass tab at the
+   foot lights: "Read the whole lab" lays every part out one under another and lets the page scroll (the list and the
+   terminal stay put beside it); "Fit to screen" folds it back. A hint opened from the dock only turns to the Hints tab. */
+type Sec = 'brief' | 'bits' | 'hints' | 'path';
 function Copy({ text, what, bench }: { text: string; what: string; bench: Labs }) {
   return <button type="button" className="b-copy" onClick={() => bench.copy(text)} aria-label={`Copy ${what}`} title={`Copy ${what}`}>⧉</button>;
 }
 
-function Task({ bench, lab, onStudy, onStable }: { bench: Labs; lab: Lab; onStudy: () => void; onStable: () => void }) {
-  const [tray, setTray] = useState<TrayId | null>(null);
-  /* a new lab starts with the tray shut; a hint opened from the dock (Hint / H) opens the hints */
-  useEffect(() => setTray(null), [lab.id]);
+function Task({ bench, lab, full, setFull, onStudy, onStable }:
+  { bench: Labs; lab: Lab; full: boolean; setFull: (v: boolean) => void; onStudy: () => void; onStable: () => void }) {
+  const [sec, setSec] = useState<Sec>('brief');
+  const [clipped, setClipped] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  /* a new lab opens on its brief */
+  useEffect(() => setSec('brief'), [lab.id]);
   const shown = bench.hintsShown, total = lab.hints.length;
   const last = useRef(shown);
-  useEffect(() => { if (shown > last.current) setTray('hints'); last.current = shown; }, [shown]);
+  useEffect(() => { if (shown > last.current) setSec('hints'); last.current = shown; }, [shown]);
   const hints = total > 0 && !(bench.passed && shown === 0);
   const perm = lab.id === PERM.lab;
-  const tabs: { id: TrayId; name: ReactNode; meta: ReactNode }[] = [];
+  const tabs: { id: Sec; name: string; meta: ReactNode }[] = [{ id: 'brief', name: 'Brief', meta: null }];
   if (perm) tabs.push({ id: 'bits', name: 'Access bits', meta: null });
   if (hints) tabs.push({ id: 'hints', name: 'Hints', meta: <><b>{shown}</b>/{total}</> });
   if (perm) tabs.push({ id: 'path', name: 'Path', meta: bench.passed ? '3/3 ✓' : '3/3' });
-  const open = tabs.some(t => t.id === tray) ? tray : null;
-  return (
-    <article className="b-glass b-deep b-col b-task" data-z="near" data-lean="left" data-tray={open || undefined} aria-label={lab.title}>
-      <div className="b-head">
-        <div className="b-col" data-gap="s">
-          <span className="b-kicker">{lab.level} · {lab.credits.join(' · ')}</span>
-          <h2 className="b-h1">{lab.title}</h2>
-        </div>
-        <span className="b-grow" />
-        <VerifyBadge state={bench.state} />
-      </div>
+  const cur = tabs.some(t => t.id === sec) ? sec : 'brief';
+  /* is anything cut off at the card's foot? (only then does the glass tab offer more) */
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const check = () => setClipped(el.scrollHeight > el.clientHeight + 2);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    for (const c of el.children) ro.observe(c);
+    return () => ro.disconnect();
+  }, [cur, full, lab.id, shown, bench.passed]);
+  const part = (id: Sec) => id === 'brief' ? (
+    <>
       <p className="b-p b-brief">{lab.summary}</p>
       <ol className="b-labsteps" aria-label="How to do this lab">
         <li><b>Windows, once</b> <span>(PowerShell in your SkillQuest folder):</span> <code>{LAB_SETUP}</code> <Copy text={LAB_SETUP} what="setup command" bench={bench} /></li>
@@ -140,23 +148,41 @@ function Task({ bench, lab, onStudy, onStable }: { bench: Labs; lab: Lab; onStud
       {lab.goal && <p className="b-p b-goal"><span className="b-kicker">You'll show</span> <span>{lab.goal}</span></p>}
       {/* (on a desktop the way to practise without WSL is in the lab list's setup note) */}
       <p className="b-small b-nowsl">No Ubuntu (WSL)? <button type="button" className="b-link" onClick={onStable}>Practice the same commands in the browser terminal ›</button></p>
-      {tabs.length > 0 && (
-        <div className="b-tray">
-          <div className="b-traytabs" role="group" aria-label="More for this lab">
-            {tabs.map(t => (
-              <button key={t.id} type="button" className="b-traytab" aria-expanded={open === t.id} aria-controls="b-traybody" onClick={() => setTray(open === t.id ? null : t.id)}>
-                <span>{t.name}</span><small>{t.meta}</small><i aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-          {open && (
-            <div id="b-traybody" className="b-traybody">
-              {open === 'bits' && <PermBits passed={bench.passed} labId={lab.id} />}
-              {open === 'hints' && <Hints bench={bench} lab={lab} />}
-              {open === 'path' && <PermLabStep passed={bench.passed} onStudy={onStudy} />}
-            </div>
-          )}
+    </>
+  ) : id === 'bits' ? <PermBits passed={bench.passed} labId={lab.id} />
+    : id === 'hints' ? <Hints bench={bench} lab={lab} />
+    : <PermLabStep passed={bench.passed} onStudy={onStudy} />;
+  return (
+    <article className="b-glass b-deep b-col b-task" data-z="near" data-lean="left" aria-label={lab.title}>
+      <div className="b-head">
+        <div className="b-col" data-gap="s">
+          <span className="b-kicker">{lab.level} · {lab.credits.join(' · ')}</span>
+          <h2 className="b-h1">{lab.title}</h2>
         </div>
+        <span className="b-grow" />
+        <VerifyBadge state={bench.state} />
+      </div>
+      {tabs.length > 1 && !full && (
+        <div className="b-traytabs" role="tablist" aria-label="Parts of this lab">
+          {tabs.map(t => (
+            <button key={t.id} type="button" role="tab" className="b-traytab" aria-selected={cur === t.id} aria-controls="b-taskbody" onClick={() => setSec(t.id)}>
+              <span>{t.name}</span>{t.meta && <small>{t.meta}</small>}
+            </button>
+          ))}
+        </div>
+      )}
+      <div ref={body} id="b-taskbody" className="b-taskbody" role={full ? undefined : 'tabpanel'} data-clipped={(clipped && !full) || undefined}>
+        {full ? tabs.map(t => (
+          <section key={t.id} className="b-tasksec" aria-label={t.name}>
+            {t.id !== 'brief' && <h3 className="b-kicker b-tasksec-h">{t.name}{t.meta && <small> · {t.meta}</small>}</h3>}
+            {part(t.id)}
+          </section>
+        )) : part(cur)}
+      </div>
+      {(clipped || full || tabs.length > 1) && (
+        <button type="button" className="b-expand" aria-expanded={full} aria-controls="b-taskbody" onClick={() => setFull(!full)}>
+          <i aria-hidden="true" /><span>{full ? 'Fit to screen' : 'Read the whole lab'}</span><i aria-hidden="true" />
+        </button>
       )}
     </article>
   );
@@ -201,9 +227,18 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
     return () => window.removeEventListener('b-open-term', open);
   }, []);
   const show = (t: Tab) => { setTab(t); bench.setView(t === 'labs' ? 'list' : 'lab'); };
+  /* the whole lab laid out (the page may scroll), or the card fitted to the room; a new lab always starts fitted */
+  const [full, setFullRaw] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => setFullRaw(false), [lab?.id]);
+  const setFull = (v: boolean) => {
+    setFullRaw(v);
+    // folding back returns the page to its top, where the fitted card stands
+    if (!v) root.current?.closest('.b-page')?.scrollTo({ top: 0 });
+  };
   return (
-    <div className="b-hands" data-tab={tab}>
-      <Floor feet />
+    <div ref={root} className="b-hands" data-tab={tab} data-full={full || undefined}>
+      <Floor />
       <div className="b-hands-tabs b-seg" role="group" aria-label="Show">
         <button className="b-btn" data-size="s" aria-pressed={tab === 'labs'} onClick={() => show('labs')}>Labs</button>
         <button className="b-btn" data-size="s" aria-pressed={tab === 'task'} disabled={!lab} onClick={() => show('task')}>Task</button>
@@ -211,7 +246,7 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
         <span className="b-chip" data-tone={bench.passedCount ? 'ok' : undefined}>{bench.passedCount ? '✓' : '○'} passed <b>{bench.passedCount}/{bench.labs.length}</b></span>
       </div>
       <LabList bench={bench} onStable={onStable} />
-      {lab && <Task bench={bench} lab={lab} onStudy={onStudy} onStable={onStable} />}
+      {lab && <Task bench={bench} lab={lab} full={full} setFull={setFull} onStudy={onStudy} onStable={onStable} />}
       {lab && <Terminal bench={bench} lab={lab} />}
     </div>
   );

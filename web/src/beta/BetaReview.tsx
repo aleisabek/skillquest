@@ -163,7 +163,7 @@ export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Re
   const queue = r.retry || at < 0 ? [] : r.rows.slice(at + 1, at + 3);
   return (
     <div className="b-review" data-view={r.view} data-empty={(!row && !r.rows.length && r.clear) || undefined}>
-      <Floor feet />
+      <Floor />
       {/* THE STACK (Nov 28, Alei: staggered cards only where they do something): the next items in the list wait
           behind the card you are on, staggered back and up, each a real card you can pull forward. It is only there
           when something is waiting, and it steps aside while a retry runs. */}

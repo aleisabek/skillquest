@@ -1674,8 +1674,12 @@ html[data-motion="calm"] .b-plate-sheen { display: none; }
    so they keep the plain room of Today and Study; depth comes from the haze, the glass floor and the cut glass */
 
 /* the glass floor under every page, not only Today and Study */
-:is(.b-review, .b-guide, .b-hands) { position: relative; }
-:is(.b-review, .b-guide, .b-hands) > .b-floor { top: var(--floor-at, calc(100% - 40px)); bottom: auto; height: var(--floor-h, 150px); opacity: .8; }
+:is(.b-review, .b-guide, .b-hands) { position: static; }
+/* (round 147, Nov 28. Alei: the floor on Review, Guide and Hands-on must match Today's and Study's, and must not move or
+   get cut off with the size of what is on the page.) The floor is laid on the page itself, not on its content: the
+   horizon sits 160 px above the page's foot, exactly as on Today, and the panels stand into it as Today's cards do. */
+.b-app:is([data-page="review"], [data-page="guide"], [data-page="handson"]) .b-page { position: relative; }
+:is(.b-review, .b-guide, .b-hands) > .b-floor { left: 0; right: 0; width: 100%; top: calc(100% - 160px); bottom: auto; height: 152px; opacity: 1; }
 /* Hands-on (Nov 28, Alei: the cards started "super turned"; facing the reader is clearer, and less motion is easier
    on the eye): the task and the terminal start square to you, and the pointer turns them at most 3 degrees */
 .b-hands .b-glass { --lean: 0; --ty: calc(clamp(-3, var(--mx) * -1.5, 3) * var(--k)); --tx: calc(clamp(-1.5, var(--my) * 1.2, 1.5) * var(--k)); }
@@ -1818,7 +1822,6 @@ li:not([data-age="shut"]) .b-rung i { border-color: var(--signal); color: var(--
 .b-brief { color: var(--ink2); }
 
 /* the tray: one row of cut tabs at the foot of the brief, and the one that is open below it */
-.b-tray { display: grid; gap: 0; margin-top: 2px; }
 .b-traytabs { display: flex; gap: 4px; }
 .b-traytabs > .b-traytab { flex: 1 1 auto; }
 .b-traytab { position: relative; display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 9px 10px 9px 12px; cursor: pointer; color: var(--ink2);
@@ -1830,19 +1833,10 @@ li:not([data-age="shut"]) .b-rung i { border-color: var(--signal); color: var(--
 .b-traytab small { margin-left: auto; flex: none; font: 500 11px var(--mono); letter-spacing: 0; text-transform: none; color: var(--mute); }
 .b-traytab small b { color: var(--signal); font-weight: 600; }
 .b-traytab small code { font-size: 11px; padding: 0 4px; }
-.b-traytab i { flex: none; align-self: center; width: 7px; height: 7px; border-right: 1.5px solid var(--mute); border-bottom: 1.5px solid var(--mute);
+.b-traytab i { display: none; flex: none; align-self: center; width: 7px; height: 7px; border-right: 1.5px solid var(--mute); border-bottom: 1.5px solid var(--mute);
   transform: translateY(-2px) rotate(45deg); transition: transform .25s var(--ease); }
 .b-traytab:hover { color: var(--ink); border-color: color-mix(in srgb, var(--rim) 24%, transparent); }
 .b-traytab:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
-/* the open tab joins the panel below it: one piece of lit glass */
-.b-traytab[aria-expanded="true"] { color: var(--ink); border-color: color-mix(in srgb, var(--signal) 34%, transparent); border-bottom-color: transparent;
-  border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--hover) 55%, transparent); z-index: 1; margin-bottom: -1px; }
-.b-traytab[aria-expanded="true"]::before { content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--signal) 80%, transparent), transparent); }
-.b-traytab[aria-expanded="true"] i { transform: translateY(2px) rotate(-135deg); border-color: var(--signal); }
-.b-traybody { display: grid; gap: 10px; padding: 14px; border-radius: 0 0 9px 9px; border: 1px solid color-mix(in srgb, var(--signal) 34%, transparent);
-  background: color-mix(in srgb, var(--hover) 55%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 8%, transparent), 0 0 26px -16px color-mix(in srgb, var(--signal) 70%, transparent); }
 /* the copy keys beside each command: a small square of glass */
 .b-copy { display: inline-grid; place-items: center; width: 24px; height: 22px; padding: 0; vertical-align: middle; cursor: pointer; color: var(--signal);
   font-size: 12px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--signal) 26%, transparent); background: color-mix(in srgb, var(--signal) 7%, transparent); }
@@ -1873,16 +1867,18 @@ html[data-motion="calm"] :is(.b-traytab, .b-traytab i) { transition: none; }
    the lists stay flat so the reading stays calm. Each page gets Today's room glow behind its glass, and a strip of
    floor under the panels about as deep as Today's.
    ===================================================================================================================== */
-:is(.b-review, .b-guide, .b-hands)::before { content: ""; position: absolute; z-index: -2; left: 0; right: 0; top: -8%; bottom: 0; pointer-events: none;
+:is(.b-review, .b-guide, .b-hands)::before { content: ""; position: absolute; z-index: -2; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none;
   background:
     radial-gradient(42% 55% at 55% 45%, color-mix(in srgb, var(--signal) 14%, transparent), transparent 72%),
     radial-gradient(30% 40% at 30% 62%, color-mix(in srgb, var(--act) 10%, transparent), transparent 70%); filter: blur(6px); }
 /* the long panels keep clear of the floor: about Today's depth of floor shows under them */
 @media (min-width: 761px) {
-  :is(.b-guide, .b-hands) { padding-bottom: 52px; }
-  :is(.b-guide, .b-hands) .b-lessons, .b-guide .b-reader { max-height: calc(var(--room) - 52px); }
-  .b-hands .sq-term { max-height: calc(var(--room) - 175px - 52px); }
+  :is(.b-guide, .b-hands) { padding-bottom: 70px; }
+  :is(.b-guide, .b-hands) .b-lessons, .b-guide .b-reader { max-height: calc(var(--room) - 74px); }
+  .b-hands .sq-term { max-height: calc(var(--room) - 175px - 74px); }
+  .b-review { padding-bottom: 70px; }
 }
+@media (max-width: 760px) { :is(.b-review, .b-guide, .b-hands) > .b-floor { top: calc(100% - 40px); height: 48px; } }
 /* the terminal's own screen stays dark and solid inside the glass, so its text reads as a terminal */
 .b-term.b-deep .sq-term { background: color-mix(in srgb, var(--deep) 72%, transparent); }
 /* the lists that sit beside the glass: flat, but lit along the top like the glass */
@@ -1892,3 +1888,71 @@ html[data-motion="calm"] :is(.b-traytab, .b-traytab i) { transition: none; }
 @media (max-width: 760px) { :is(.b-review, .b-guide, .b-hands)::before { display: none; } }
 /* Hands-on's panels stand side by side at one depth, so the terminal never grows over the brief's edge */
 .b-hands .b-glass[data-z] { --z: 14px; }
+
+/* =====================================================================================================================
+   HANDS-ON, ONE VIEW (round 147, Nov 28). The task card is the room's height on every lab, so the page never scrolls
+   and the floor stands where Today's does. Its parts sit behind cut tabs under the title; a long part fades at the
+   card's foot, and the glowing glass tab there opens the whole lab (the page then scrolls; list and terminal stay).
+   ===================================================================================================================== */
+.b-hands .b-task { display: flex; flex-direction: column; gap: 12px; }
+.b-taskbody { position: relative; display: grid; align-content: start; gap: 12px; min-height: 0; }
+.b-taskbody > *, .b-tasksec > * { min-width: 0; }
+.b-tasksec { display: grid; gap: 12px; }
+.b-tasksec + .b-tasksec { padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--rim) 12%, transparent); }
+.b-tasksec-h { color: var(--signal); }
+.b-tasksec-h small { font: inherit; color: var(--mute); }
+.b-tasksec-h small b { color: var(--signal); }
+/* the tabs: cut glass in a row; the shown one is lit along its top */
+.b-hands .b-traytabs { flex-wrap: wrap; }
+.b-hands .b-traytab { flex: 0 1 auto; padding: 8px 12px; }
+.b-traytab[aria-selected="true"] { color: var(--ink); border-color: color-mix(in srgb, var(--signal) 40%, transparent);
+  background: color-mix(in srgb, var(--signal) 9%, color-mix(in srgb, var(--hover) 55%, transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 12%, transparent), 0 0 22px -12px color-mix(in srgb, var(--signal) 80%, transparent); }
+.b-traytab[aria-selected="true"]::before { content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--signal) 85%, transparent), transparent); }
+/* the glass tab at the card's foot */
+.b-expand { position: relative; align-self: center; flex: none; display: inline-flex; align-items: center; gap: 10px; margin-top: auto;
+  padding: 8px 20px; cursor: pointer; color: var(--ink2); font: 600 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase;
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--rim) 18%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rim) 8%, transparent), color-mix(in srgb, var(--deep) 60%, transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 16%, transparent), 0 6px 18px -10px rgba(0, 0, 0, .8);
+  transition: color .25s var(--ease), border-color .25s var(--ease), box-shadow .25s var(--ease); }
+.b-expand i { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.b-expand[aria-expanded="true"] i { transform: translateY(2px) rotate(-135deg); }
+.b-expand::before { content: ""; position: absolute; left: 18%; right: 18%; top: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rim) 70%, transparent), transparent); }
+.b-expand:hover, .b-expand:focus-visible { color: var(--ink); border-color: color-mix(in srgb, var(--signal) 50%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 20%, transparent), 0 0 26px -8px color-mix(in srgb, var(--signal) 85%, transparent); }
+.b-expand:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+/* lit when there is more than the card shows */
+.b-taskbody[data-clipped] ~ .b-expand { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 42%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 18%, transparent), 0 0 24px -9px color-mix(in srgb, var(--signal) 90%, transparent); }
+html:not([data-motion="calm"]) .b-taskbody[data-clipped] ~ .b-expand::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 18px -4px color-mix(in srgb, var(--signal) 70%, transparent); opacity: 0; animation: b-expand-breathe 3.2s var(--ease) infinite; }
+@keyframes b-expand-breathe { 50% { opacity: 1; } }
+html[data-motion="calm"] .b-expand { transition: none; }
+@media (min-width: 761px) {
+  /* fitted: the room's height, whatever the lab; the part shown fades out at the foot if it runs on */
+  .b-hands:not([data-full]) .b-task { height: calc(var(--room) - 74px); max-height: none; overflow: hidden; }
+  .b-hands:not([data-full]) .b-taskbody { flex: 1 1 auto; overflow: hidden; }
+  .b-taskbody[data-clipped] { -webkit-mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }
+  .b-hands[data-full] .b-task { height: auto; overflow: visible; }
+  /* the list and the terminal stay beside the open lab while it scrolls (round 146 set the list relative for its lit top) */
+  .b-hands > .b-labs { position: sticky; top: 0; }
+}
+/* a tablet shows the Task/Terminal switch above the card: the card is shorter by that row */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .b-hands:not([data-full]) .b-task { height: calc(var(--room) - 74px - 46px); }
+}
+
+/* THE RAIL'S PILL, A SWITCH (round 147): its own hit area (invisible), a small chevron beside the tick that says which
+   way it goes, and the tick brightening under the pointer or the keyboard */
+.b-railpill { pointer-events: auto; cursor: pointer; outline: none; }
+.b-railpill-hit { fill: transparent; stroke: none; }
+.b-railpill-chev { stroke: var(--actHi); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .2s var(--ease); }
+.b-railpill:hover .b-railpill-chev, .b-railpill:focus-visible .b-railpill-chev { opacity: .9; }
+.b-railpill:hover .b-railpill-tick, .b-railpill:focus-visible .b-railpill-tick { stroke-width: 3.5;
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--actHi) 95%, transparent)); }
+.b-railpill:focus-visible .b-railpill-hit { stroke: var(--signal); stroke-width: 1.5; }
+html[data-motion="calm"] .b-railpill-chev { transition: none; }

@@ -86,7 +86,10 @@ function useMedia(q: string) {
 /* THE RAIL'S SHAPE, drawn to its real size so the steps stay at 45 degrees at any height: the panel and its lit
    edge are one SVG behind the rail. The edge runs straight, steps out, bows through the middle to a notch at its
    widest point, and steps back in at the foot; a fainter line follows just inside it. */
-function RailShape({ rail }: { rail: RefObject<HTMLElement | null> }) {
+/* THE PILL IS THE SWITCH (round 147, Nov 28, Alei): the glowing tick at the bow's widest point folds the sidebar to its
+   icons and opens it again. It is drawn in the same SVG, with a wider invisible hit area around it, and works from the
+   keyboard (Tab, then Enter or Space). */
+function RailShape({ rail, wide, onToggle }: { rail: RefObject<HTMLElement | null>; wide: boolean; onToggle?: () => void }) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   /* an effect, not a layout effect: the rail is a later sibling, so its ref is only attached once this commit is done */
   useEffect(() => {
@@ -110,7 +113,16 @@ function RailShape({ rail }: { rail: RefObject<HTMLElement | null> }) {
       <path className="b-railshape-fill" d={`M0 0 L${e} 0 ${run} L0 ${h} Z`} fill="url(#b-railfill)" />
       <path className="b-railshape-inner" d={`M${e} 0 ${run}`} transform="translate(-6 0)" fill="none" />
       <path className="b-railshape-line" d={`M${e} 0 ${run}`} fill="none" />
-      <path className="b-railshape-tick" d={`M${b + 6} ${m - 10} V${m + 10} M${o + 5} ${top + step + 10} V${top + step + 34} M${o + 5} ${h - top - step - 34} V${h - top - step - 10}`} fill="none" />
+      <path className="b-railshape-tick" d={`M${o + 5} ${top + step + 10} V${top + step + 34} M${o + 5} ${h - top - step - 34} V${h - top - step - 10}`} fill="none" />
+      {onToggle ? (
+        <g className="b-railpill" role="button" tabIndex={0} aria-label={wide ? 'Collapse sidebar' : 'Expand sidebar'} aria-expanded={wide}
+          onClick={onToggle} onKeyDown={ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onToggle(); } }}>
+          <title>{wide ? 'Collapse sidebar' : 'Expand sidebar'}</title>
+          <rect className="b-railpill-hit" x={b - 8} y={m - 30} width={28} height={60} rx={8} />
+          <path className="b-railshape-tick b-railpill-tick" d={`M${b + 6} ${m - 10} V${m + 10}`} fill="none" />
+          <path className="b-railpill-chev" d={wide ? `M${b + 14} ${m - 4} L${b + 11} ${m} L${b + 14} ${m + 4}` : `M${b + 11} ${m - 4} L${b + 14} ${m} L${b + 11} ${m + 4}`} fill="none" />
+        </g>
+      ) : <path className="b-railshape-tick" d={`M${b + 6} ${m - 10} V${m + 10}`} fill="none" />}
     </svg>
   );
 }
@@ -149,7 +161,16 @@ export function BetaApp() {
      re-laid out the whole page on every frame, which made the sheet and the doors stutter at about 30 fps, and the
      tiles fit just as well beside the wide rail (77-100% at every checked size, against 78-99% before). */
   const roomy = useMedia('(min-width: 1100px)');
-  const rail = roomy ? 'wide' : 'narrow';
+  /* the rail's glowing pill folds or opens the sidebar by hand; the choice is kept on this device. Folded is always
+     allowed; opened only from 1024px, where the pages still have room beside the wide rail. */
+  const [railPref, setRailPref] = useState<'wide' | 'narrow' | null>(() => { const r = readPrefs().rail; return r === 'wide' || r === 'narrow' ? r : null; });
+  const canWide = useMedia('(min-width: 1024px)');
+  const rail = railPref === 'narrow' ? 'narrow' : railPref === 'wide' && canWide ? 'wide' : roomy ? 'wide' : 'narrow';
+  const toggleRail = () => {
+    const next = rail === 'wide' ? 'narrow' : 'wide';
+    setRailPref(next);
+    try { localStorage.setItem(PREFS, JSON.stringify({ ...readPrefs(), rail: next })); } catch { /* this visit only */ }
+  };
   /* today's lessons as Stable's skill track builds them: the lesson open in the Guide is the one you are on, otherwise
      the first one still to read */
   const openIn = page === 'guide' && guide.view !== 'list' && guide.lesson ? guide.lesson.id : null;
@@ -301,7 +322,7 @@ export function BetaApp() {
       <div ref={app} className="b-app" data-page={page} data-rail={rail} data-more={(page === 'today' && more) || undefined}>
         {/* Stable's Watchfloor rail, in Beta's materials: full height, the outer edge bowing out, the SQ monogram,
             Stable's line icons over small mono labels, and one marker that glides to the current page */}
-        <RailShape rail={railEl} />
+        <RailShape rail={railEl} wide={rail === 'wide'} onToggle={rail === 'wide' || canWide ? toggleRail : undefined} />
         <nav ref={railEl} className="b-rail" aria-label="Pages">
           <Nameplate calm={calm} />
           <div className="b-navlist" ref={navlist}>
