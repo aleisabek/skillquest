@@ -278,7 +278,7 @@ export function useRankUpFx(xp: number) {
  * middle line, once per card each time the sheet opens. It runs only while `on` (the sheet is open). A list for
  * screen readers says the same once; under Calm the cards simply stand in a column that scrolls by hand.
  */
-export function Milestones({ items, on }: { items: readonly { k: string; v: string }[]; on: boolean }) {
+export function Milestones({ items, on, axis = 'y', label = 'Milestones' }: { items: readonly { k: string; v: string }[]; on: boolean; axis?: 'x' | 'y'; label?: string }) {
   const win = useRef<HTMLDivElement>(null), strip = useRef<HTMLDivElement>(null);
   const film = useRef<Film | null>(null);
   /* B2: the auto-looping strip has a visible pause control (WCAG 2.2.2; reduced motion does not replace it).
@@ -288,14 +288,14 @@ export function Milestones({ items, on }: { items: readonly { k: string; v: stri
   const sig = items.map(i => i.k + i.v).join('|');
   useEffect(() => {
     if (!on || !win.current || !strip.current) return;
-    const f = filmstrip(win.current, strip.current, { onCross: () => cue('tick'), held });
+    const f = filmstrip(win.current, strip.current, { onCross: () => cue('tick'), held, axis, loop: axis === 'x' ? 4500 * items.length : 24000 });
     film.current = f;
     return () => { f(); film.current = null; };
   }, [on, sig, moving]);   // eslint-disable-line react-hooks/exhaustive-deps
   const flip = () => { const next = !held; setHeld(next); film.current?.hold(next); };
   return (
     <div className="b-filmbox">
-      <div ref={win} className="b-film" tabIndex={0} role="group" aria-label="Milestones">
+      <div ref={win} className="b-film" data-axis={axis} tabIndex={0} role="group" aria-label={label}>
         <ul className="b-sr">{items.map(i => <li key={i.k}>{i.k}: {i.v}</li>)}</ul>
         <div ref={strip} className="b-film-strip" aria-hidden="true">
           {[...items, ...items].map((c, n) => (
@@ -306,7 +306,7 @@ export function Milestones({ items, on }: { items: readonly { k: string; v: stri
         </div>
       </div>
       {moving && (
-        <button type="button" className="b-filmhold" aria-pressed={held} onClick={flip} aria-label={held ? 'Play the milestones strip' : 'Pause the milestones strip'}>
+        <button type="button" className="b-filmhold" aria-pressed={held} onClick={flip} aria-label={`${held ? 'Play' : 'Pause'} the ${label.toLowerCase()} strip`}>
           <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">{held ? <path d="M3 2l7 4-7 4z" fill="currentColor" /> : <path d="M3 2h2v8H3zM7 2h2v8H7z" fill="currentColor" />}</svg>
           <span>{held ? 'Play' : 'Pause'}</span>
         </button>
@@ -325,6 +325,41 @@ export function useMotionOn() {
     return () => { mo.disconnect(); mq.removeEventListener('change', f); };
   }, []);
   return on;
+}
+
+/**
+ * B4 · THE MAIN PAGE'S ONE INTERACTION (§3.4, §3.6 Holo Deck: mouse parallax): over `el`, a mouse sets --mx / --my
+ * (-1..1, from the centre) on it, eased toward the pointer (a 0.12 lerp a frame) and eased back to 0 when it leaves.
+ * beta.css turns them into a few pixels of `translate` per layer, nearer layers moving more and against the cursor, so
+ * the cards' own transform (their lean, the doors) is untouched. A mouse only: touch and pen leave it still. Calm
+ * and reduced motion: no listener, nothing moves. While `paused` (the sheet is in front) it rests at 0.
+ */
+export function useParallax(el: RefObject<HTMLElement | null>, paused = false) {
+  const moving = useMotionOn();
+  useEffect(() => {
+    const box = el.current;
+    if (!box || !moving || paused) return;
+    let tx = 0, ty = 0, x = 0, y = 0, raf = 0;
+    const tick = () => {
+      x += (tx - x) * 0.12; y += (ty - y) * 0.12;
+      box.style.setProperty('--mx', x.toFixed(3)); box.style.setProperty('--my', y.toFixed(3));
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.002 ? requestAnimationFrame(tick) : 0;
+    };
+    const go = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = box.getBoundingClientRect();
+      tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+      go();
+    };
+    const leave = () => { tx = 0; ty = 0; go(); };
+    box.addEventListener('pointermove', move); box.addEventListener('pointerleave', leave);
+    return () => {
+      box.removeEventListener('pointermove', move); box.removeEventListener('pointerleave', leave);
+      cancelAnimationFrame(raf); box.style.removeProperty('--mx'); box.style.removeProperty('--my');
+    };
+  }, [el, moving, paused]);
 }
 
 /** the learner's sound toggle, kept in step across every control that shows it */

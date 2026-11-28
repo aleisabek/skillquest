@@ -6,7 +6,8 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import { lessons } from '../data/model';
 import { engine } from '../engine/engine';
-import { MissionPill, Milestones, useLoopFx, useStack } from './BetaFx';
+import { Flap, MissionPill, Milestones, useLoopFx, useParallax, useStack } from './BetaFx';
+import { lineReveal, popIn } from './sq-motion';
 import type { CourseDayStatus } from '../legacy/loadLegacy';
 import { Icon, pad } from '../shell/AppShell';
 import { selectCourseDay, setExamDate, startCourse } from '../state/record';
@@ -140,7 +141,8 @@ function Orbit({ t, a, size = 'l' }: { t: Today; a?: BetaTodayActions; size?: 'l
           ? <path key={s.id} d={arc(i)} fill="none" stroke="var(--signal)" strokeWidth="2.4" strokeLinecap="round" className="b-orbit-arc" />
           : s.id === t.nextStep ? <path key={s.id} d={arc(i)} fill="none" stroke={`url(#b-fade-${size}-${i})`} strokeWidth="2.6" strokeLinecap="round" className="b-orbit-arc" data-now /> : null)}
       </svg>
-      <span className="b-orbit-c" aria-hidden="true"><b>{now}</b><i>/4</i></span>
+      {/* B4 · progress as a moving number (B14): the step flips over like a departures board when it changes */}
+      <span className="b-orbit-c" aria-hidden="true"><Flap value={String(now)} /><i>/4</i></span>
       {steps.map((s, i) => {
         const P = ['top', 'right', 'bottom', 'left'][i];
         const body = <><i className="b-node" /><span>{SHORT[s.id] ?? s.name}</span></>;
@@ -225,12 +227,13 @@ function StreakTile({ t, more }: { t: Today; more: boolean }) {
   return (
     <div className="b-glass b-tile b-tile-c" data-z="far" data-area="streak" style={tile(1)}>
       <span className="b-kicker">2. Streak · last 14 days</span>
-      <span className="b-num">{t.streak} day{t.streak === 1 ? '' : 's'} <small>· best {t.best}</small></span>
+      <span className="b-num"><Flap value={String(t.streak)} /> day{t.streak === 1 ? '' : 's'} <small>· best {t.best}</small></span>
       <div className="b-strip" role="img" aria-label={`Last 14 days: ${n.full} full, ${n.part} partly done, ${n.miss} with nothing done`}>
         {t.strip.map(c => <i key={c.day} data-s={CELL[c.cell]} data-now={c.cell === 'today' || undefined} title={`${c.day}: ${CELL_SAYS[c.cell]}`} />)}
       </div>
       <span className="b-small">A streak day needs the whole loop.</span>
-      <Milestones items={milestones(t)} on={more} />
+      {/* B4 · sideways achievements (A16): the milestones run as a journey, left to right */}
+      <Milestones items={milestones(t)} on={more} axis="x" />
     </div>
   );
 }
@@ -466,7 +469,20 @@ export function BetaTodayStage({ today: t, actions, more, setMore }: { today: To
   /* THE SWITCH: the two cards and the sheet stay in the page; data-view says which is in front and beta.css moves
      them. Focus follows: into the sheet as it opens, back to "More for today" as it closes. */
   const moreBtn = useRef<HTMLButtonElement>(null), close = useRef<HTMLButtonElement>(null), first = useRef(true);
-  const scene = useRef<HTMLDivElement>(null), tiles = useRef<HTMLDivElement>(null);
+  const scene = useRef<HTMLDivElement>(null), tiles = useRef<HTMLDivElement>(null), pair = useRef<HTMLDivElement>(null);
+  /* B4 · the page's one interaction (§3.4): the two cards drift a few pixels against the mouse, by depth */
+  useParallax(pair, more || !t.ready);
+  /* B4 · TALKING HERO (A14) and REVEAL, DON'T DISPLAY (B15): when Today opens, the room says where you are first (the
+     loop's current station lights on the dial), then the words arrive a line at a time (240 ms on, 50 ms apart).
+     Silent: opening a page is the tabs' sound. Calm: everything is simply there. */
+  useEffect(() => {
+    const el = scene.current;
+    if (!t.ready || more || !el) return;
+    const node = el.querySelector('.b-station[data-now] .b-node');
+    if (node) popIn([node], { dur: 260 });
+    const hero = el.querySelector('.b-hero');
+    if (hero) lineReveal([...hero.children].filter(c => !c.matches('.b-track')), { delay: 240 });
+  }, [t.ready]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     (more ? close.current : moreBtn.current)?.focus({ preventScroll: true });
@@ -491,7 +507,7 @@ export function BetaTodayStage({ today: t, actions, more, setMore }: { today: To
           <span className="b-badge">Streak {t.streak}</span>
           <span className="b-badge">SY0-801 {countdown(t.examDays)}</span>
         </div>
-        <div className="b-pair">
+        <div ref={pair} className="b-pair">
           <Floor />
           {/* each card hangs in a hinge (b-swing) that opens outward like a door when the sheet comes through */}
           <div className="b-swing" data-side="left"><Hero t={t} a={actions} more={more} onMore={() => setMore(true)} moreBtn={moreBtn} /></div>

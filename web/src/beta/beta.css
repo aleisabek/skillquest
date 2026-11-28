@@ -2377,3 +2377,27 @@ html[data-motion="calm"] .b-world > i::after { transition: none; }
 /* found in B3: on a short screen (805x525) Settings ran past the bottom with no way to reach Sound. The panel now
    stops 12 px above the bottom edge and scrolls inside itself. */
 .b-pop { max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   B4 · TODAY AND REVIEW (night build, design reference §3.4, §3.6 Holo Deck, §5 A14, A16, B14, B15). Colours come from
+   B1's data-action and the existing tokens only; no new tints. Transform/translate and opacity only.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* the page's one interaction: the two cards drift against the mouse, a few pixels, the step card (the one you act on)
+   a little more than the dial. `translate` composes with the cards' own transform (lean, doors), so neither moves the
+   other. useParallax sets --mx / --my; Calm and touch leave them unset, so nothing moves. */
+.b-pair .b-swing { --par: 0px; translate: calc(var(--mx, 0) * var(--par)) calc(var(--my, 0) * var(--par) * .6); }
+.b-pair .b-swing[data-side="left"] { --par: -7px; }
+.b-pair .b-swing[data-side="right"] { --par: -4px; }
+.b-scene[data-view="more"] .b-pair .b-swing { translate: none; }
+
+/* sideways filmstrip (A16 achievements, the mistake-journal strip): a window one card tall, the strip loops leftward,
+   the edges fade sideways. Each card carries its own gap (margin), so the halfway point is exactly one full set. */
+.b-film[data-axis="x"] { height: 32px; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.b-film[data-axis="x"] .b-film-strip { display: flex; width: max-content; }
+.b-film[data-axis="x"] .b-film-card { flex: none; width: 190px; height: 30px; margin: 0 6px 0 0; }
+.b-film[data-axis="x"] .b-film-card > b { min-width: 0; }
+html[data-motion="calm"] .b-film[data-axis="x"] { overflow-x: auto; overflow-y: hidden; mask-image: none; }
+@media (prefers-reduced-motion: reduce) { .b-film[data-axis="x"] { overflow-x: auto; mask-image: none; } }
+/* the Review strip sits under the mastery bar, inside the list's glass */
+.b-rvlist .b-filmbox { margin-top: -2px; }

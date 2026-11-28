@@ -152,9 +152,11 @@ export function drawLine(from: Element, to: Element, { dur = 500, color = fx('pr
  * window's centre line. Returns a stop function. Under reduced motion it never moves (the first cards stay in view).
  */
 export type Film = (() => void) & { hold: (on: boolean) => void };
-export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, onCross, held = false }: { loop?: number; onCross?: (i: number) => void; held?: boolean } = {}): Film {
+export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, onCross, held = false, axis = 'y' }: { loop?: number; onCross?: (i: number) => void; held?: boolean; axis?: 'x' | 'y' } = {}): Film {
   if (!motionOn()) return Object.assign(() => {}, { hold: () => {} });
-  const anim = strip.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-50%)' }], { duration: loop, iterations: Infinity, easing: 'linear' });
+  /* B4 · axis 'x': the strip runs sideways (A16, sideways achievements: a journey, not a vertical list) */
+  const T = axis === 'x' ? 'translateX' : 'translateY';
+  const anim = strip.animate([{ transform: `${T}(0)` }, { transform: `${T}(-50%)` }], { duration: loop, iterations: Infinity, easing: 'linear' });
   /* the visible pause control (WCAG 2.2.2) holds it until it is pressed again; hover and focus only pause it a while */
   const pause = () => anim.pause(), play = () => { if (!held && !win.matches(':hover') && !win.contains(document.activeElement)) anim.play(); };
   if (held) anim.pause();
@@ -162,10 +164,11 @@ export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, 
   win.addEventListener('focusin', pause); win.addEventListener('focusout', () => setTimeout(play));
   let raf = 0; const crossed = new Set<number>();
   const watch = () => {
-    const w = win.getBoundingClientRect(), mid = w.top + w.height / 2;
+    const w = win.getBoundingClientRect(), mid = axis === 'x' ? w.left + w.width / 2 : w.top + w.height / 2;
     strip.querySelectorAll<HTMLElement>('[data-card]').forEach(card => {
       const k = Number(card.dataset.card), r = card.getBoundingClientRect();
-      if (!crossed.has(k) && r.top <= mid && r.bottom >= mid && anim.playState === 'running') { crossed.add(k); onCross?.(k); }
+      const [a, b] = axis === 'x' ? [r.left, r.right] : [r.top, r.bottom];
+      if (!crossed.has(k) && a <= mid && b >= mid && anim.playState === 'running') { crossed.add(k); onCross?.(k); }
     });
     raf = requestAnimationFrame(watch);
   };

@@ -2,14 +2,15 @@
    mirror on the right: the mastery bar, the due flashcards, the Due / Fading / Open / Cleared filter and the list.
    Same state (review/journal.ts useReview) and the same words as Stable's Review (review/Review.tsx).
    One change from Stable, from the review: the mastery bar is always on the page, also when it is empty or all zero. */
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { pad } from '../shell/AppShell';
 import { dueCardCount } from '../state/record';
 import { Rich } from '../study/StudyStage';
 import { FILTERS, type Counts, type Review, type Row } from '../review/journal';
 import { useFlash } from './flash';
 import { Floor } from './BetaToday';
-import { useAnswerFx } from './BetaFx';
+import { Flap, Milestones, useAnswerFx } from './BetaFx';
+import { lineReveal } from './sq-motion';
 
 const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
 const TONE: Record<Row['progress'], string> = { open: 'bad', due: 'due', done: 'ok' };
@@ -34,7 +35,9 @@ function MasteryBar({ c }: { c: Counts }) {
         {PARTS.map(p => c[p.id] > 0 && <i key={p.id} data-k={p.id} style={{ flexGrow: c[p.id] }} />)}
       </div>
       <div className="b-legend">
-        {PARTS.map(p => <span key={p.id} data-k={p.id}>{p.label} <b>{c[p.id]}</b></span>)}
+        {/* B4 · progress as moving numbers (B14): each count flips when it changes. The bar itself stays (replacing it
+            is a change of state encoding: a direction, in the B4 notes) */}
+        {PARTS.map(p => <span key={p.id} data-k={p.id}>{p.label} <Flap value={String(c[p.id])} /></span>)}
       </div>
     </div>
   );
@@ -42,13 +45,18 @@ function MasteryBar({ c }: { c: Counts }) {
 
 function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDueCards: () => void }) {
   const cardsDue = dueCardCount();
+  const strip = r.rows.filter(x => x.progress !== 'done').slice(0, 8).map(x => ({ k: x.badge.text, v: x.title }));
   return (
     <div className="b-deck">
     <aside className="b-glass b-deep b-col b-rvlist" data-z="near" data-lean="right" aria-label="Mistake journal">
       <MasteryBar c={r.total} />
+      {/* B4 · THE MISTAKE-JOURNAL STRIP (§3.1 filmstrip): the items still to clear in this list run sideways, slowly,
+          pausing on hover or focus, with its Pause control; a still row you scroll by hand under Calm. A glance at
+          what is waiting; the list below is where you pick one. Only with three or more to show. */}
+      {strip.length >= 3 && <Milestones items={strip} on axis="x" label="Waiting to clear" />}
       {cardsDue > 0 && (
         <div className="b-note" data-cards-due={cardsDue}>
-          <span><b>{cardsDue}</b> flashcard{cardsDue === 1 ? '' : 's'} due, from every track. Mistake retries and fading questions are listed below.</span>
+          <span><b>{cardsDue}</b> flashcard{cardsDue === 1 ? '' : 's'} due, from every track. Retries and fading questions are below.</span>
           <button type="button" className="b-btn" data-size="s" data-kind="quiet" onClick={onDueCards}>Review due cards →</button>
         </div>
       )}
@@ -165,6 +173,14 @@ export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Re
   const cleared = useFlash(r.clear && !row && !r.rows.length, (_, now) => now === true);
   const at = row ? r.rows.findIndex(x => x.key === row.key) : -1;
   const queue = r.retry || at < 0 ? [] : r.rows.slice(at + 1, at + 3);
+  /* B4 · REVEAL, DON'T DISPLAY (B15): choosing an item, or starting its retry, brings the card's parts in one after
+     another (the question, then your answer, the right one, why), 50 ms apart. Silent: the press is the sound. Not on
+     the page opening, and Calm shows it all at once. */
+  const item = useRef<HTMLElement>(null), seen = useRef(false);
+  useEffect(() => {
+    if (!seen.current) { seen.current = true; return; }
+    if (item.current) lineReveal(item.current.children);
+  }, [row?.key, !!r.retry]);   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="b-review" data-view={r.view} data-empty={(!row && !r.rows.length && r.clear) || undefined}>
       <Floor />
@@ -180,7 +196,7 @@ export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Re
           </button>
         );
       })}
-      <section className="b-glass b-deep b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite" data-flash={answered || cleared || undefined}>
+      <section ref={item} className="b-glass b-deep b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite" data-flash={answered || cleared || undefined}>
         {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
           : r.rows.length ? <p className="b-small">Choose an item in the list to see it or retry it.</p>
             : r.clear ? <NextReview r={r} /> : <p className="b-small">{EMPTY[r.filter]}</p>}
