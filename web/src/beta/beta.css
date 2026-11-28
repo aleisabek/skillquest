@@ -1672,7 +1672,7 @@ html[data-motion="calm"] .b-plate-sheen { display: none; }
 
 /* the glass floor under every page, not only Today and Study */
 :is(.b-review, .b-guide, .b-hands) { position: relative; }
-:is(.b-review, .b-guide, .b-hands) > .b-floor { top: var(--floor-at, calc(100% - 40px)); bottom: auto; height: 150px; opacity: .8; }
+:is(.b-review, .b-guide, .b-hands) > .b-floor { top: var(--floor-at, calc(100% - 40px)); bottom: auto; height: var(--floor-h, 150px); opacity: .8; }
 /* Hands-on (Nov 28, Alei: the cards started "super turned"; facing the reader is clearer, and less motion is easier
    on the eye): the task and the terminal start square to you, and the pointer turns them at most 3 degrees */
 .b-hands .b-glass { --lean: 0; --ty: calc(clamp(-3, var(--mx) * -1.5, 3) * var(--k)); --tx: calc(clamp(-1.5, var(--my) * 1.2, 1.5) * var(--k)); }
@@ -1788,3 +1788,78 @@ li:not([data-age="shut"]) .b-rung i { border-color: var(--signal); color: var(--
 /* a started lab: its ring is half lit, so the extra half-circle mark is not needed */
 .b-labs .b-half { display: none; }
 .b-labs .b-lesson[data-state="started"]::before { border-color: var(--due); background: linear-gradient(90deg, var(--due) 50%, transparent 50%) center / 5px 5px no-repeat; }
+
+/* =====================================================================================================================
+   HANDS-ON ON ONE SCREEN (round 145, Nov 28. Alei: "it stretches way too far down … order the panels in a one-page
+   way, and if something opens that needs space, the page can extend"). The lab list, the task and the terminal stand
+   side by side at every desktop width; the task card is a short brief (what, the three steps, what you'll show), and
+   the access bits, the hints and the path note fold into cut-glass drawers. Shut, the page fits the window; open one
+   and the card grows and the page scrolls, while the terminal stays in view beside it (it is sticky).
+   ===================================================================================================================== */
+.b-hands .b-task { max-height: none; overflow: visible; gap: 12px; }
+.b-hands .b-term { position: sticky; top: 0; }
+.b-hands .sq-term { max-height: calc(var(--room) - 175px); }
+.b-hands > .b-labs { position: sticky; top: 0; }
+@media (min-width: 1024px) {
+  /* (the stage prefix outranks the older mid-width rules that moved the terminal under the task) */
+  .b-app[data-rail] .b-stage .b-hands { grid-template-columns: clamp(170px, 15vw, 200px) minmax(0, 1fr) minmax(0, 1fr); gap: clamp(12px, 1.2vw, 18px); }
+  .b-app[data-rail] .b-stage .b-hands .b-term { grid-column: auto; position: sticky; }
+}
+/* a tablet-width window: the list, and beside it the task or the terminal, one at a time, picked by the tabs */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .b-hands { grid-template-columns: 190px minmax(0, 1fr); gap: 14px; }
+  .b-hands .b-hands-tabs { display: flex; grid-column: 2; gap: 4px; align-items: center; flex-wrap: wrap; }
+  .b-hands .b-hands-tabs .b-btn:first-child { display: none; }
+  .b-hands > .b-labs { grid-column: 1; grid-row: 1 / span 2; }
+  .b-hands .b-task, .b-hands .b-term { grid-column: 2; position: static; }
+  .b-hands:is([data-tab="task"], [data-tab="labs"]) .b-term, .b-hands[data-tab="term"] .b-task { display: none; }
+}
+.b-brief { color: var(--ink2); }
+
+/* the tray: one row of cut tabs at the foot of the brief, and the one that is open below it */
+.b-tray { display: grid; gap: 0; margin-top: 2px; }
+.b-traytabs { display: flex; gap: 4px; }
+.b-traytabs > .b-traytab { flex: 1 1 auto; }
+.b-traytab { position: relative; display: flex; align-items: baseline; gap: 7px; min-width: 0; padding: 9px 10px 9px 12px; cursor: pointer; color: var(--ink2);
+  font: 600 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; text-align: left;
+  border: 1px solid color-mix(in srgb, var(--rim) 12%, transparent); border-radius: 8px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--hover) 38%, transparent), color-mix(in srgb, var(--deep) 55%, transparent));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 9%, transparent); transition: border-color .25s var(--ease), color .25s var(--ease); }
+.b-traytab > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.b-traytab small { margin-left: auto; flex: none; font: 500 11px var(--mono); letter-spacing: 0; text-transform: none; color: var(--mute); }
+.b-traytab small b { color: var(--signal); font-weight: 600; }
+.b-traytab small code { font-size: 11px; padding: 0 4px; }
+.b-traytab i { flex: none; align-self: center; width: 7px; height: 7px; border-right: 1.5px solid var(--mute); border-bottom: 1.5px solid var(--mute);
+  transform: translateY(-2px) rotate(45deg); transition: transform .25s var(--ease); }
+.b-traytab:hover { color: var(--ink); border-color: color-mix(in srgb, var(--rim) 24%, transparent); }
+.b-traytab:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+/* the open tab joins the panel below it: one piece of lit glass */
+.b-traytab[aria-expanded="true"] { color: var(--ink); border-color: color-mix(in srgb, var(--signal) 34%, transparent); border-bottom-color: transparent;
+  border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--hover) 55%, transparent); z-index: 1; margin-bottom: -1px; }
+.b-traytab[aria-expanded="true"]::before { content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--signal) 80%, transparent), transparent); }
+.b-traytab[aria-expanded="true"] i { transform: translateY(2px) rotate(-135deg); border-color: var(--signal); }
+.b-traybody { display: grid; gap: 10px; padding: 14px; border-radius: 0 0 9px 9px; border: 1px solid color-mix(in srgb, var(--signal) 34%, transparent);
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 8%, transparent), 0 0 26px -16px color-mix(in srgb, var(--signal) 70%, transparent); }
+/* the copy keys beside each command: a small square of glass */
+.b-copy { display: inline-grid; place-items: center; width: 24px; height: 22px; padding: 0; vertical-align: middle; cursor: pointer; color: var(--signal);
+  font-size: 12px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--signal) 26%, transparent); background: color-mix(in srgb, var(--signal) 7%, transparent); }
+.b-copy:hover { border-color: color-mix(in srgb, var(--signal) 60%, transparent); box-shadow: 0 0 14px -6px color-mix(in srgb, var(--signal) 80%, transparent); }
+.b-copy:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.b-goal { font-size: 13.5px; }
+html[data-motion="calm"] :is(.b-traytab, .b-traytab i) { transition: none; }
+/* nothing in the brief may push the card wider than its column (long commands wrap at their spaces) */
+.b-hands .b-task { grid-template-columns: minmax(0, 1fr); }
+.b-hands .b-task > *, .b-hands .b-task .b-head > * { min-width: 0; }
+.b-hands .b-task .b-head { flex-wrap: wrap; row-gap: 6px; }
+.b-hands .b-task code { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 1024px) {
+  /* the brief takes a little more of the width than the terminal, whose lines wrap well */
+  .b-app[data-rail] .b-stage .b-hands { grid-template-columns: clamp(170px, 14vw, 200px) minmax(0, 1.15fr) minmax(0, .85fr); }
+}
+@media (min-width: 761px) { .b-hands .b-nowsl { display: none; } }
+/* on a tablet-width window the list is always showing, so "Labs" means the task: its tab shows as the chosen one */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .b-hands[data-tab="labs"] .b-hands-tabs .b-btn:nth-child(2) { border-color: var(--signal); background: var(--signalSoft); color: var(--signal); }
+}

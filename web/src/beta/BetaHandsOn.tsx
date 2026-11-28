@@ -63,10 +63,9 @@ function LabList({ bench, onStable }: { bench: Labs; onStable: () => void }) {
 function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
   const n = bench.hintsShown, total = lab.hints.length;
   const opened = useFlash(n, (was, now) => (now as number) > (was as number));   // a hint just opened: it lights once
-  if (!total || (bench.passed && n === 0)) return null;
   return (
     <div className="b-col" data-gap="s">
-      <span className="b-kicker">Hints <b>{n}/{total}</b> · {n === 0 ? 'none opened. Try it cold first.' : n < total ? 'each one gives away more' : 'that was the last one'}</span>
+      <span className="b-small">{n === 0 ? 'None opened. Try it cold first.' : n < total ? 'Each one gives away more.' : 'That was the last one.'}</span>
       {/* round 141: the whole ladder is on show, every rung named by its level; only opened rungs say their hint.
           The next closed rung opens it (same as Hint / H); the ones past it stay shut, so the order still holds. */}
       <ol className="b-hintlist" aria-live="polite">
@@ -99,29 +98,66 @@ function PermBits({ passed, labId }: { passed: string | undefined; labId: string
   );
 }
 
+/* THE TRAY on the task card (round 145, Nov 28. Alei: Hands-on must fit one screen, and grow only when something opens).
+   The brief is always there; the extras sit in one row of cut tabs at its foot (the Guide's chapter tabs, in small),
+   each naming what is inside and how far along it is. One opens at a time, below the row, and the card and the page
+   grow to hold it; pressing the open tab again folds it away. */
+type TrayId = 'bits' | 'hints' | 'path';
+function Copy({ text, what, bench }: { text: string; what: string; bench: Labs }) {
+  return <button type="button" className="b-copy" onClick={() => bench.copy(text)} aria-label={`Copy ${what}`} title={`Copy ${what}`}>⧉</button>;
+}
+
 function Task({ bench, lab, onStudy, onStable }: { bench: Labs; lab: Lab; onStudy: () => void; onStable: () => void }) {
+  const [tray, setTray] = useState<TrayId | null>(null);
+  /* a new lab starts with the tray shut; a hint opened from the dock (Hint / H) opens the hints */
+  useEffect(() => setTray(null), [lab.id]);
+  const shown = bench.hintsShown, total = lab.hints.length;
+  const last = useRef(shown);
+  useEffect(() => { if (shown > last.current) setTray('hints'); last.current = shown; }, [shown]);
+  const hints = total > 0 && !(bench.passed && shown === 0);
+  const perm = lab.id === PERM.lab;
+  const tabs: { id: TrayId; name: ReactNode; meta: ReactNode }[] = [];
+  if (perm) tabs.push({ id: 'bits', name: 'Access bits', meta: null });
+  if (hints) tabs.push({ id: 'hints', name: 'Hints', meta: <><b>{shown}</b>/{total}</> });
+  if (perm) tabs.push({ id: 'path', name: 'Path', meta: bench.passed ? '3/3 ✓' : '3/3' });
+  const open = tabs.some(t => t.id === tray) ? tray : null;
   return (
-    <article className="b-glass b-col b-task" data-z="near" data-lean="left" aria-label={lab.title}>
+    <article className="b-glass b-col b-task" data-z="near" data-lean="left" data-tray={open || undefined} aria-label={lab.title}>
       <div className="b-head">
         <div className="b-col" data-gap="s">
-          <span className="b-kicker">{lab.level} · Requires Ubuntu (WSL) · {lab.credits.join(' · ')}</span>
+          <span className="b-kicker">{lab.level} · {lab.credits.join(' · ')}</span>
           <h2 className="b-h1">{lab.title}</h2>
         </div>
         <span className="b-grow" />
         <VerifyBadge state={bench.state} />
       </div>
-      <hr className="b-rule" />
-      <p className="b-p">{lab.summary}</p>
+      <p className="b-p b-brief">{lab.summary}</p>
       <ol className="b-labsteps" aria-label="How to do this lab">
-        <li><b>Windows, once:</b> <span>PowerShell in your SkillQuest folder,</span> <code>{LAB_SETUP}</code> <button type="button" className="b-link" onClick={() => bench.copy(LAB_SETUP)}>⧉ Copy setup command</button></li>
-        <li><b>Ubuntu (WSL):</b> <code>sq-lab start {lab.id}</code> <button type="button" className="b-link" onClick={() => bench.copy(`sq-lab start ${lab.id}`)}>⧉ Copy lab command</button></li>
-        <li><b>Pass looks like:</b> <code>sq-lab check {lab.id}</code> <span>prints <b>Lab passed!</b> and a 6-character completion code. Enter that code below.</span></li>
+        <li><b>Windows, once</b> <span>(PowerShell in your SkillQuest folder):</span> <code>{LAB_SETUP}</code> <Copy text={LAB_SETUP} what="setup command" bench={bench} /></li>
+        <li><b>Ubuntu (WSL):</b> <code>sq-lab start {lab.id}</code> <Copy text={`sq-lab start ${lab.id}`} what="lab command" bench={bench} /></li>
+        <li><b>Pass:</b> <code>sq-lab check {lab.id}</code> <span>prints <b>Lab passed!</b> and a 6-character code. Enter it in the terminal panel.</span></li>
       </ol>
-      {lab.goal && <p className="b-p"><span className="b-kicker">You'll show</span> <span>{lab.goal}</span></p>}
-      <p className="b-p"><span className="b-kicker">On a phone or without WSL</span> <button type="button" className="b-link" onClick={onStable}>Practice the same commands in the browser terminal ›</button></p>
-      {lab.id === PERM.lab && <PermBits passed={bench.passed} labId={lab.id} />}
-      <Hints bench={bench} lab={lab} />
-      {lab.id === PERM.lab && <PermLabStep passed={bench.passed} onStudy={onStudy} />}
+      {lab.goal && <p className="b-p b-goal"><span className="b-kicker">You'll show</span> <span>{lab.goal}</span></p>}
+      {/* (on a desktop the way to practise without WSL is in the lab list's setup note) */}
+      <p className="b-small b-nowsl">No Ubuntu (WSL)? <button type="button" className="b-link" onClick={onStable}>Practice the same commands in the browser terminal ›</button></p>
+      {tabs.length > 0 && (
+        <div className="b-tray">
+          <div className="b-traytabs" role="group" aria-label="More for this lab">
+            {tabs.map(t => (
+              <button key={t.id} type="button" className="b-traytab" aria-expanded={open === t.id} aria-controls="b-traybody" onClick={() => setTray(open === t.id ? null : t.id)}>
+                <span>{t.name}</span><small>{t.meta}</small><i aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          {open && (
+            <div id="b-traybody" className="b-traybody">
+              {open === 'bits' && <PermBits passed={bench.passed} labId={lab.id} />}
+              {open === 'hints' && <Hints bench={bench} lab={lab} />}
+              {open === 'path' && <PermLabStep passed={bench.passed} onStudy={onStudy} />}
+            </div>
+          )}
+        </div>
+      )}
     </article>
   );
 }

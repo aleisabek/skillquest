@@ -363,6 +363,12 @@ export function Floor({ feet }: { feet?: boolean }) {
         if (r.height > 40) low = Math.max(low, r.bottom - top);
       });
       if (low) svg.style.setProperty('--floor-at', `${Math.round(low)}px`); else svg.style.removeProperty('--floor-at');
+      /* the floor ends at the foot of the page's window, so a glow never makes the page scroll on its own */
+      const page = box.closest<HTMLElement>('.b-page');
+      if (page && low) {
+        const end = page.getBoundingClientRect().top + page.clientHeight - top;
+        svg.style.setProperty('--floor-h', `${Math.round(Math.max(8, Math.min(150, end - low - 2)))}px`);
+      }
     };
     place();
     const ro = new ResizeObserver(place);
