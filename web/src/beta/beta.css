@@ -1630,25 +1630,11 @@ html[data-motion="calm"] .b-plate-sheen { display: none; }
 
 /* =====================================================================================================================
    ROUND 141 (Nov 27, from the approved gpt-image-2 previews of Review, Guide and Hands-on): each page stands in its
-   own dark room (BetaRoom.tsx), on the glass floor, with the glass cut and lit like Today's. Built as an original
+   own place on the glass floor, with the glass cut and lit like Today's. Built as an original
    version of the previews, in the app's own fonts and tokens. Nothing here moves, so Calm has nothing to still.
    ===================================================================================================================== */
-/* THE SPACE (round 143, BetaRoom.tsx): fixed behind the app, a hair out of focus so it reads as far away. One
-   system for all three pages: hairlines in the Look's rim colour, a soft glow, one lit element in the Look's brass,
-   and a dim far light in the Look's own colour, so every Look fits without a picture to recolour */
-.b-room { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; pointer-events: none; filter: blur(.35px); }
-.b-room :is(.b-rm-grid, .b-rm-net) { fill: none; stroke: var(--rim); stroke-width: 1; stroke-linecap: round; }
-.b-rm-grid { opacity: .07; }
-.b-rm-net { opacity: .3; }
-.b-room[data-room="guide"] .b-rm-net { opacity: .17; }
-.b-rm-node { fill: var(--rim); stroke: none; }
-.b-rm-glass { fill: var(--rim); fill-opacity: .012; }
-.b-rm-lit { fill: none; stroke: var(--actHi); stroke-width: 1.4; stroke-linecap: round; opacity: .55; }
-circle.b-rm-lit, .b-rm-lit circle { fill: var(--actHi); stroke: none; }
-.b-rm-farlight { stop-color: var(--lineStrong); }
-/* Hands-on's space is itself a floor, so the app's floor grid steps back there: one floor, not two */
-.b-hands > .b-floor { display: none; }
-@media (max-width: 760px) { .b-room { opacity: .55; } }
+/* (round 143, Nov 28) no pictured or patterned room behind these pages: Alei found every version out of place,
+   so they keep the plain room of Today and Study; depth comes from the haze, the glass floor and the cut glass */
 
 /* the glass floor under every page, not only Today and Study */
 :is(.b-review, .b-guide, .b-hands) { position: relative; }
