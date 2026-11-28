@@ -16,8 +16,9 @@ import { LAB_SETUP, type Lab } from '../handson/labs';
 import { lineReveal } from './sq-motion';
 
 type Dev = 'laptop' | 'router' | 'firewall' | 'server';
-const NET = /\b(networks?|router|routes?|gateway|subnet|IPs?|IP address|address(es)?|internet|localhost|https?:\/\/\S+|ssh|remote|sweep)\b/i;
-const EDGE = /\b(firewall|ufw|iptables|nftables|ports?|public|internet|blocks?|blocked|expos\w*)\b/i;
+const NET = /\b(networks?|router|routes?|gateway|subnet|IPs?|IP address|address(es)?|internet|localhost|https?:\/\/\S+|ports?|ssh|remote|sweep)\b/i;
+/* a firewall line is about what is let in or out; a port alone is the network's business, not a rule to change */
+const EDGE = /\b(firewall|ufw|iptables|nftables|public|internet|blocked|expos\w*)\b/i;
 
 /* the line drawings: 48 × 48, one stroke weight, currentColor */
 const ART: Record<Dev, ReactNode> = {
@@ -75,7 +76,7 @@ export function Devices({ lab, copy }: { lab: Lab; copy: (text: string) => void 
     }
   };
   return (
-    <div className="b-dev" onKeyDown={onKey}>
+    <div className="b-dev" onKeyDown={onKey}><div className="b-dev-grid">
       <div className="b-dev-map" role="group" aria-label="Lab devices: choose one to open its part of the brief">
         <svg className="b-dev-wire" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <path d="M25 27H75V73H25" vectorEffect="non-scaling-stroke" />
@@ -104,6 +105,6 @@ export function Devices({ lab, copy }: { lab: Lab; copy: (text: string) => void 
         </div>
         <p className="b-small b-dev-foot">A picture of the roles, not a real network: the lab runs in Ubuntu (WSL) on this PC.</p>
       </section>
-    </div>
+    </div></div>
   );
 }

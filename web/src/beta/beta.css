@@ -2637,7 +2637,8 @@ html[data-motion="calm"] :is(.b-bb-fill, .b-bb-mark::before) { transition: none;
    The Hands-on room is the Apply room (data-action="apply" on .b-hands: --a is #e2e180), so the chosen device wears
    it. Line drawings in the app's strokes; the wire is a hairline. The brief sits beside the diagram when the card is
    wide enough and under it otherwise (a phone at 375 px). Only transform and opacity move; Calm stills them. */
-.b-dev { container-type: inline-size; display: grid; gap: 14px; }
+.b-dev { container-type: inline-size; }
+.b-dev-grid { display: grid; gap: 14px; }
 .b-dev-map { position: relative; display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "laptop router" "server firewall";
   gap: 12px 18px; padding: 14px; border: 1px solid var(--line2); border-radius: 14px; background: color-mix(in srgb, var(--deep) 55%, transparent); }
 .b-dev-wire { position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); pointer-events: none; }
@@ -2654,7 +2655,7 @@ html[data-motion="calm"] :is(.b-bb-fill, .b-bb-mark::before) { transition: none;
 .b-dev-node:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
 .b-dev-node[data-quiet]:not([aria-pressed="true"]) svg { color: var(--line2); }
 .b-dev-node[data-quiet]:not([aria-pressed="true"]) .b-dev-name { color: var(--mute); }
-.b-dev-node[aria-pressed="true"] { border-color: var(--a); background: color-mix(in oklch, var(--a-deep) 45%, var(--panel)); }
+.b-dev-node[aria-pressed="true"] { border-color: var(--a); background: color-mix(in oklch, var(--a-deep) 30%, var(--panel)); }
 .b-dev-node[aria-pressed="true"] svg { color: var(--a); }
 .b-dev-node[aria-pressed="true"] .b-dev-name { background: var(--a); border-color: var(--a); color: var(--deep); }
 .b-dev-node[aria-pressed="true"] small { color: var(--a-quiet); }
@@ -2665,6 +2666,13 @@ html[data-motion="calm"] :is(.b-bb-fill, .b-bb-mark::before) { transition: none;
 .b-dev-cmd { margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .b-dev-foot { margin-top: 2px; }
 .b-dev .b-backto { justify-self: start; }
-@container (min-width: 36rem) { .b-dev { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; } }
+/* beside: the lab card is about 470 px wide on a desktop, so the drawing goes compact (the role is said in the brief) */
+@container (min-width: 25rem) {
+  .b-dev-grid { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: start; gap: 12px; }
+  .b-dev-map { gap: 10px 12px; padding: 10px; } .b-dev-wire { inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); }
+  .b-dev-node { padding: 8px 4px; } .b-dev-node svg { width: 36px; height: 36px; } .b-dev-node small { display: none; }
+  .b-dev-name { font-size: 12px; padding: 1px 7px; }
+  .b-dev-brief { padding: 12px; }
+}
 html[data-motion="calm"] .b-dev-node { transition: none; } html[data-motion="calm"] .b-dev-node:hover { transform: none; }
 @media (prefers-reduced-motion: reduce) { .b-dev-node { transition: none; } .b-dev-node:hover { transform: none; } }
