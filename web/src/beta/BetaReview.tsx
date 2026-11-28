@@ -150,7 +150,7 @@ function RetryCard({ r }: { r: Review }) {
       {retry.answered && (
         <p className="b-verdict" data-tone={r.right ? 'ok' : 'bad'} aria-live="polite">
           <span aria-hidden="true">{r.right ? '✓' : '✕'}</span>
-          {r.right ? (row.kind === 'fading' ? 'Right. It counts as retained again.' : 'Right. Recorded: one more day toward clearing it.') : 'Not this time. Recorded: it comes back tomorrow.'}
+          <span>{r.right ? (row.kind === 'fading' ? 'Right. It counts as retained again.' : 'Right. Recorded: one more day toward clearing it.') : 'Not this time. Recorded: it comes back tomorrow.'}</span>
         </p>
       )}
     </>

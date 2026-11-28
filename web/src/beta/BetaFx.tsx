@@ -1,8 +1,8 @@
 /* BETA FX: the React side of the Velotile layer. sq-motion.ts and sq-sound.ts are plain DOM; this file only wires
    them to Beta's components. */
-import { useEffect, useLayoutEffect, useRef, useState, type ElementType, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ElementType, type ReactNode, type RefObject } from 'react';
 import { engine } from '../engine/engine';
-import { beatFreeIn, burst, drawLine, EASE_OUT, filmstrip, flap, flash, fx, glint, halftoneDissolve, heroWord, popIn, motionOn, press, ripple, shiver, splitText, staggerReveal } from './sq-motion';
+import { beatFreeIn, burst, drawLine, EASE_OUT, filmstrip, flap, flash, fx, glint, halftoneDissolve, heroWord, type Film, holdIn, knock, lineReveal, M, popIn, motionOn, press, ripple, shakeOnce, shiver, splitText, staggerReveal } from './sq-motion';
 import { claimedSince, cue, playUi, setSoundPref, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
 import type { Lab, Labs } from '../handson/labs';
 import type { Session } from '../study/useSession';
@@ -93,6 +93,7 @@ export function usePopoverOrigin() {
 const TRIALS_KEY = 'skillquest-beta:trials';
 export const TRIALS = [
   { id: 'pills', name: 'Optical pill ends', note: 'Reel 49: padding that allows for the round ends' },
+  { id: 'scanglow', name: 'Scan light: centred glow', note: 'design reference 3.1, option b: a faint round glow behind the content area that slowly breathes' },
 ] as const;
 type TrialId = (typeof TRIALS)[number]['id'];
 const readTrials = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(TRIALS_KEY) ?? '{}') ?? {}; } catch { return {}; } };
@@ -121,13 +122,51 @@ export function TrialsSection() {
   );
 }
 
+/**
+ * THE STAGGERED STACK (kinetic type, beat 5): an objective-style list (Today's loop steps, the hint ladder, a lab's
+ * checklist) pops in item by item, 50 ms apart (the settled 40-60 ms), when `when` turns true or `key` changes.
+ * `delay` lets a sheet or card land first. Under Calm the list is simply there.
+ */
+export function useStack(root: RefObject<HTMLElement | null>, selector: string, when: boolean, key: string, delay = 0) {
+  useEffect(() => {
+    if (!when || !root.current) return;
+    const items = root.current.querySelectorAll(selector);
+    popIn(items, { stagger: M.stagger, dur: M.pop, budget: M.pop + (items.length - 1) * M.stagger, delay });
+  }, [when, key]);   // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/**
+ * THE CURRENT-MISSION PILL (kinetic type, beat 2, pill scroll): one word in the action's colour scrolls up into its
+ * pill, then the pill settles with a small pop. A whoosh as it scrolls and a pop as it lands, when the mission changes
+ * on the page (opening Today is the tabs' sound, so the first showing is silent). Calm: the word is simply there.
+ */
+export function MissionPill({ action, word }: { action: string; word: string }) {
+  const pill = useRef<HTMLSpanElement>(null), w = useRef<HTMLSpanElement>(null), was = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const changed = was.current !== null && was.current !== word; was.current = word;
+    if (!pill.current || !w.current || !motionOn()) return;
+    w.current.animate([{ transform: 'translateY(110%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: EASE_OUT, fill: 'backwards' });
+    pill.current.animate([{ scale: '1' }, { scale: '1.06', offset: 0.55 }, { scale: '1' }], { duration: M.pop, delay: 240, easing: M.spring });
+    if (changed) { cue('whoosh'); cue('pop', 250); }
+  }, [word]);
+  return (
+    <span ref={pill} className="b-mission" data-action={action}>
+      <span className="b-sr">Now: </span><span ref={w} className="b-mission-word">{word}</span>
+    </span>
+  );
+}
+
 /** the tick each word of a kinetic title lands with (brief 6.4: tick per word) */
 export const wordTick = (_i: number, atMs: number): void => cue('tick', atMs);
 
 /**
- * ANSWER FEEDBACK (brief 6.4): the moment a question is answered, inside `box` (the options):
- *   right (with or without a hint): one ring pair around the right option, in Phosphor Green, and a ding;
- *   wrong: a 200 ms red flash on the pick and a low thud. Kept small, so it never feels like a punishment.
+ * ANSWER FEEDBACK, the feedback stack (§3.2, layered, never piled on). The moment a question is answered, inside `box`:
+ *   right (with or without a hint): flash in its colour is the ring pair around the right option, the ding on the
+ *     same frame, a small burst of Phosphor Green points from it, and a knockback nudge that springs back;
+ *   wrong: a 200 ms red flash on the pick, the low thud, one tiny shake of the pick, and a brief hold before the
+ *     correction (the right option and the verdict line) comes up.
+ *   Either way the verdict line then arrives line by line (its mark, then its words).
+ * Calm and reduced motion: none of it runs and nothing sounds; the state (green/red, the words) is already on the page.
  * It fires only on the change from unanswered to answered for the same question, so coming back to an answered
  * question, or opening the page on one, plays nothing.
  */
@@ -136,13 +175,18 @@ export function useAnswerFx(box: RefObject<HTMLElement | null>, key: string, res
   useLayoutEffect(() => {
     const was = last.current; last.current = { key, result };
     if (!was || was.key !== key || was.result || !result || !box.current) return;
+    const verdict = box.current.parentElement?.querySelector(':scope > .b-verdict');
+    const right = box.current.querySelectorAll('.b-opt[data-state="right"]');
     if (result === 'wrong') {
       const pick = box.current.querySelector('.b-opt[data-state="wrong"]');
-      if (pick) flash(pick);
+      if (pick) { flash(pick); shakeOnce(pick); }
       cue('thud');
+      right.forEach(o => holdIn(o));
+      if (verdict) lineReveal(verdict.children, { delay: M.hold });
     } else {
-      box.current.querySelectorAll('.b-opt[data-state="right"]').forEach(o => ripple(o));
+      right.forEach(o => { ripple(o); burst(o, { n: 6, radius: 30, dur: 480 }); knock(o); });
       cue('ding');
+      if (verdict) lineReveal(verdict.children);
     }
   }, [box, key, result]);
 }
@@ -214,23 +258,51 @@ export function useRankUpFx(xp: number) {
  */
 export function Milestones({ items, on }: { items: readonly { k: string; v: string }[]; on: boolean }) {
   const win = useRef<HTMLDivElement>(null), strip = useRef<HTMLDivElement>(null);
+  const film = useRef<Film | null>(null);
+  /* B2: the auto-looping strip has a visible pause control (WCAG 2.2.2; reduced motion does not replace it).
+     Paused stays paused for the visit, even when the sheet is closed and opened again. */
+  const [held, setHeld] = useState(false);
+  const moving = useMotionOn();
   const sig = items.map(i => i.k + i.v).join('|');
   useEffect(() => {
     if (!on || !win.current || !strip.current) return;
-    return filmstrip(win.current, strip.current, { onCross: () => cue('tick') });
-  }, [on, sig]);
+    const f = filmstrip(win.current, strip.current, { onCross: () => cue('tick'), held });
+    film.current = f;
+    return () => { f(); film.current = null; };
+  }, [on, sig, moving]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const flip = () => { const next = !held; setHeld(next); film.current?.hold(next); };
   return (
-    <div ref={win} className="b-film" tabIndex={0} role="group" aria-label="Milestones">
-      <ul className="b-sr">{items.map(i => <li key={i.k}>{i.k}: {i.v}</li>)}</ul>
-      <div ref={strip} className="b-film-strip" aria-hidden="true">
-        {[...items, ...items].map((c, n) => (
-          <div key={n} className="b-film-card" data-card={n % items.length} data-dup={n >= items.length || undefined}>
-            <span>{c.k}</span><b>{c.v}</b>
-          </div>
-        ))}
+    <div className="b-filmbox">
+      <div ref={win} className="b-film" tabIndex={0} role="group" aria-label="Milestones">
+        <ul className="b-sr">{items.map(i => <li key={i.k}>{i.k}: {i.v}</li>)}</ul>
+        <div ref={strip} className="b-film-strip" aria-hidden="true">
+          {[...items, ...items].map((c, n) => (
+            <div key={n} className="b-film-card" data-card={n % items.length} data-dup={n >= items.length || undefined}>
+              <span>{c.k}</span><b>{c.v}</b>
+            </div>
+          ))}
+        </div>
       </div>
+      {moving && (
+        <button type="button" className="b-filmhold" aria-pressed={held} onClick={flip} aria-label={held ? 'Play the milestones strip' : 'Pause the milestones strip'}>
+          <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">{held ? <path d="M3 2l7 4-7 4z" fill="currentColor" /> : <path d="M3 2h2v8H3zM7 2h2v8H7z" fill="currentColor" />}</svg>
+          <span>{held ? 'Play' : 'Pause'}</span>
+        </button>
+      )}
     </div>
   );
+}
+
+/** true while motion may run (Calm off and the system's reduced motion off), kept live */
+export function useMotionOn() {
+  const [on, setOn] = useState(motionOn);
+  useEffect(() => {
+    const f = () => setOn(motionOn());
+    const mo = new MutationObserver(f); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
+    const mq = matchMedia('(prefers-reduced-motion: reduce)'); mq.addEventListener('change', f);
+    return () => { mo.disconnect(); mq.removeEventListener('change', f); };
+  }, []);
+  return on;
 }
 
 /** the learner's sound toggle, kept in step across every control that shows it */
@@ -241,35 +313,66 @@ export function useSound() {
   return [on, set] as const;
 }
 
+/* TOGGLES AS TINY WORLDS (§3.1, Reel 27): a real switch whose small scene changes with it, in 150-250 ms
+   (transform and opacity, the --m-toggle token). Under Calm the scene simply is in its new state. */
+
+/** the speaker: its sound waves spread out of it when on; a small cross takes their place when off */
+export function SoundScene({ on }: { on: boolean }) {
+  return (
+    <svg className="b-scene-sound" data-on={on || undefined} viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+      <g className="w"><path d="M15.5 9a4.2 4.2 0 0 1 0 6" /><path d="M18 6.5a7.8 7.8 0 0 1 0 11" /></g>
+      <g className="x"><path d="M16 9.5l5 5M21 9.5l-5 5" /></g>
+    </svg>
+  );
+}
+/** the sea: a swell when motion is full; under Calm it lies flat and a small moon comes up over it */
+export function CalmScene({ on }: { on: boolean }) {
+  return (
+    <svg className="b-scene-calm" data-on={on || undefined} viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+      <circle className="m" cx="17" cy="7" r="2.6" />
+      <path className="sea" d="M2 15c2.5-4 5-4 7.5 0s5 4 7.5 0 4.5-4 5 0" />
+    </svg>
+  );
+}
+/** a switch with its scene: label on the left, the scene and a knob on the right, a short line of state under it */
+export function WorldSwitch({ label, checked, onChange, scene, disabled, note }:
+  { label: string; checked: boolean; onChange: (v: boolean) => void; scene: ReactNode; disabled?: boolean; note?: string }) {
+  const id = useId();   // the name is the label; the note (which repeats the state in words) is its description
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-disabled={disabled || undefined} className="b-world"
+      aria-label={label} aria-describedby={note ? id : undefined} onClick={() => { if (!disabled) onChange(!checked); }}>
+      <span className="b-world-text"><b>{label}</b>{note && <small id={id}>{note}</small>}</span>
+      <span className="b-world-scene">{scene}</span>
+      <i aria-hidden="true" />
+    </button>
+  );
+}
+
 /** the same choice in Settings, beside Motion */
 export function SoundSection({ calm }: { calm: boolean }) {
   const [on, set] = useSound();
   return (
     <section>
       <h2 className="b-kicker">Sound</h2>
-      <div className="b-seg">
-        <button className="b-btn" aria-pressed={on} onClick={() => set(true)}>On</button>
-        <button className="b-btn" aria-pressed={!on} onClick={() => set(false)}>Off</button>
-      </div>
+      <WorldSwitch label="Sound" checked={on} onChange={set} scene={<SoundScene on={on && !calm} />} note={on ? 'On' : 'Off'} />
       <p className="b-small">{calm ? 'Calm keeps the app silent, whatever this says.' : 'Short sounds made in the app itself, no files. Saved on this device.'}</p>
     </section>
   );
 }
 
 /**
- * THE SOUND TOGGLE in the top bar: a real button (Tab, then Enter or Space), pressed = sound on. In Calm it stays
- * operable and keeps the choice, but says that Calm keeps the app silent.
+ * THE SOUND TOGGLE in the top bar: a real switch (Tab, then Enter or Space), checked = sound on. Its speaker is the
+ * tiny world: the waves spread out of it when it is on. In Calm it stays operable and keeps the choice, but says that
+ * Calm keeps the app silent (and its waves stay folded).
  */
 export function SoundToggle({ calm }: { calm: boolean }) {
   const [on, set] = useSound();
   const live = on && !calm;
   const says = calm ? `Sound: ${on ? 'on' : 'off'}, but silent while Calm is on` : on ? 'Sound on (click to switch off)' : 'Sound off (click to switch on)';
   return (
-    <button className="b-btn b-soundbtn" data-kind="quiet" aria-pressed={on} aria-label="Sound" title={says} data-live={live || undefined} onClick={() => set(!on)}>
-      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
-        {live ? <><path d="M15.5 9a4.2 4.2 0 0 1 0 6" /><path d="M18 6.5a7.8 7.8 0 0 1 0 11" /></> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}
-      </svg>
+    <button className="b-btn b-soundbtn" data-kind="quiet" role="switch" aria-checked={on} aria-label="Sound" title={says} data-live={live || undefined} onClick={() => set(!on)}>
+      <SoundScene on={live} />
     </button>
   );
 }

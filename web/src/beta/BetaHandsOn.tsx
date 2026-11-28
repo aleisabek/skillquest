@@ -4,8 +4,9 @@
    Same state (handson/labs.ts useLabs) and the same words as Stable's Hands-on (handson/HandsOn.tsx). It keeps the rwx
    readout (PermInspector: Start state / After the fix), the run sheet, the Unverified badge and the 6-character code. */
 import { Floor } from './BetaToday';
-import { Kinetic, useHandsOnFx, useLabPassedFx, wordTick } from './BetaFx';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Kinetic, useHandsOnFx, useLabPassedFx, useStack, wordTick } from './BetaFx';
+import { beatFreeIn, lineReveal } from './sq-motion';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { hintStage } from '../handson/HandsOn';
 import { LAB_SETUP, type Lab, type Labs, type TermLine } from '../handson/labs';
 import { TermLines, VerifyBadge } from '../motion/primitives';
@@ -64,8 +65,17 @@ function LabList({ bench, onStable }: { bench: Labs; onStable: () => void }) {
 function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
   const n = bench.hintsShown, total = lab.hints.length;
   const opened = useFlash(n, (was, now) => (now as number) > (was as number));   // a hint just opened: it lights once
+  const box = useRef<HTMLDivElement>(null);
+  /* B2 · the ladder's rungs arrive one after another when the Hints view opens */
+  useStack(box, '.b-hintlist > li', true, lab.id);
+  /* B2 · THE LAMP (Reel 39's pattern, not its login screen): a lamp hangs over the ladder, and its cone widens and
+     brightens with each hint opened (0 of 3: a narrow, faint cone; all of them: the whole ladder lit). The light is
+     anchored to the lamp, never to the pointer; the next rung's Open is the pull-cord. A smooth change, never a snap;
+     under Calm it simply is at its new width. */
+  const lamp = total ? n / total : 0;
   return (
-    <div className="b-col" data-gap="s">
+    <div ref={box} className="b-col b-lamped" data-gap="s" style={{ '--lamp': lamp } as CSSProperties} data-lit={n > 0 || undefined}>
+      <i className="b-lamp" aria-hidden="true"><i className="b-lamp-head" /><i className="b-lamp-cone" /></i>
       <span className="b-small">{n === 0 ? 'None opened. Try it cold first.' : n < total ? 'Each one gives away more.' : 'That was the last one.'}</span>
       {/* round 141: the whole ladder is on show, every rung named by its level; only opened rungs say their hint.
           The next closed rung opens it (same as Hint / H); the ones past it stay shut, so the order still holds. */}
@@ -127,6 +137,8 @@ function Task({ bench, lab, full, setFull, onStudy, onStable }:
   if (hints) tabs.push({ id: 'hints', name: 'Hints', meta: <><b>{shown}</b>/{total}</> });
   if (perm) tabs.push({ id: 'path', name: 'Path', meta: bench.passed ? '3/3 ✓' : '3/3' });
   const cur = tabs.some(t => t.id === sec) ? sec : 'brief';
+  /* B2 · the lab's checklist (its three steps) arrives item by item when the brief shows */
+  useStack(body, '.b-labsteps > li', cur === 'brief', lab.id + cur);
   /* is anything cut off at the card's foot? (only then does the glass tab offer more) */
   useEffect(() => {
     const el = body.current;
@@ -190,15 +202,23 @@ function Task({ bench, lab, full, setFull, onStudy, onStable }:
 }
 
 function Terminal({ bench, lab }: { bench: Labs; lab: Lab }) {
-  const term = useRef<HTMLPreElement>(null);
+  const term = useRef<HTMLPreElement>(null), head = useRef<HTMLDivElement>(null), done = useRef<HTMLParagraphElement>(null);
   const { lines, from, state } = bench;
+  /* B2 · line by line: the terminal's header sets in a part at a time when a lab opens (the output itself stays
+     still), and the "Code accepted" feedback arrives a line at a time once the pass's dissolve has cleared */
+  useEffect(() => { if (head.current) lineReveal(head.current.querySelectorAll(':scope > span:not(.b-grow)')); }, [lab.id]);
+  const passedWas = useRef(bench.passed);
+  useEffect(() => {
+    const was = passedWas.current; passedWas.current = bench.passed;
+    if (!was && bench.passed && done.current) lineReveal(done.current.children, { delay: beatFreeIn() });
+  }, [bench.passed]);
   useEffect(() => { const el = term.current; if (el) el.scrollTop = from > 0 ? el.scrollHeight : 0; }, [lab.id, lines.length, from]);
   return (
     <section className="b-glass b-deep b-term" data-z="front" data-settle aria-label="Terminal">
-      <div className="b-term-head" aria-hidden="true"><span className="b-term-name">Terminal</span><span>sq-lab · {lab.id}</span><span className="b-grow" /><i /><i /><i /></div>
+      <div ref={head} className="b-term-head" aria-hidden="true"><span className="b-term-name">Terminal</span><span>sq-lab · {lab.id}</span><span className="b-grow" /><i /><i /><i /></div>
       <TermLines key={lab.id} ref={term} lines={lines.map(termLine)} from={from} label={`Run sheet for ${lab.title}`} />
       {bench.passed ? (
-        <p className="b-verdict b-term-entry" data-tone="ok" data-code="accepted">
+        <p ref={done} className="b-verdict b-term-entry" data-tone="ok" data-code="accepted">
           <span aria-hidden="true">✓</span><span className="b-p"><b>Code accepted.</b> Passed on {bench.passed}. Saved in this app. Hints used in Ubuntu are not known here, so this is not rated Cold Solve.</span>
         </p>
       ) : (

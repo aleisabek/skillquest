@@ -151,10 +151,13 @@ export function drawLine(from: Element, to: Element, { dur = 500, color = fx('pr
  * pausing while the window is hovered or holds focus. onCross fires once per card (by index) as it crosses the
  * window's centre line. Returns a stop function. Under reduced motion it never moves (the first cards stay in view).
  */
-export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, onCross }: { loop?: number; onCross?: (i: number) => void } = {}): () => void {
-  if (!motionOn()) return () => {};
+export type Film = (() => void) & { hold: (on: boolean) => void };
+export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, onCross, held = false }: { loop?: number; onCross?: (i: number) => void; held?: boolean } = {}): Film {
+  if (!motionOn()) return Object.assign(() => {}, { hold: () => {} });
   const anim = strip.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-50%)' }], { duration: loop, iterations: Infinity, easing: 'linear' });
-  const pause = () => anim.pause(), play = () => { if (!win.matches(':hover') && !win.contains(document.activeElement)) anim.play(); };
+  /* the visible pause control (WCAG 2.2.2) holds it until it is pressed again; hover and focus only pause it a while */
+  const pause = () => anim.pause(), play = () => { if (!held && !win.matches(':hover') && !win.contains(document.activeElement)) anim.play(); };
+  if (held) anim.pause();
   win.addEventListener('pointerenter', pause); win.addEventListener('pointerleave', play);
   win.addEventListener('focusin', pause); win.addEventListener('focusout', () => setTimeout(play));
   let raf = 0; const crossed = new Set<number>();
@@ -167,7 +170,8 @@ export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, 
     raf = requestAnimationFrame(watch);
   };
   raf = requestAnimationFrame(watch);
-  return () => { anim.cancel(); cancelAnimationFrame(raf); win.removeEventListener('pointerenter', pause); win.removeEventListener('pointerleave', play); };
+  const stop = () => { anim.cancel(); cancelAnimationFrame(raf); win.removeEventListener('pointerenter', pause); win.removeEventListener('pointerleave', play); };
+  return Object.assign(stop, { hold: (on: boolean) => { held = on; if (on) pause(); else play(); } });
 }
 
 /* ── BLUR-TO-SHARP SCALE-UP (§4.1, beat 8): the one hero moment, a new rank ─────────────────────────────────── */
@@ -216,16 +220,16 @@ export function press(el: Element): void {
 
 /** POP-IN: a group arrives one after another (scale 0.94 and 6 px low to rest), stagger at most 30 ms, the whole group
     inside `budget`. onEach says when each lands. Returns the length in ms (0 when motion is off). */
-export function popIn(els: Iterable<Element>, { stagger = 30, dur = 200, budget = 320, onEach }: { stagger?: number; dur?: number; budget?: number; onEach?: (i: number, atMs: number) => void } = {}): number {
+export function popIn(els: Iterable<Element>, { stagger = 30, dur = 200, budget = 320, onEach, delay: at = 0 }: { stagger?: number; dur?: number; budget?: number; onEach?: (i: number, atMs: number) => void; delay?: number } = {}): number {
   const list = [...els].filter((e): e is HTMLElement => e instanceof HTMLElement);
   if (!list.length || !motionOn()) return 0;
   const gap = list.length > 1 ? Math.min(stagger, (budget - dur) / (list.length - 1)) : 0;
   list.forEach((e, i) => {
-    const delay = Math.round(i * gap);
+    const delay = at + Math.round(i * gap);
     e.animate([{ opacity: 0, transform: 'translateY(6px) scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: dur, delay, easing: EASE_OUT, fill: 'backwards' });
     onEach?.(i, delay);
   });
-  return Math.round((list.length - 1) * gap + dur);
+  return at + Math.round((list.length - 1) * gap + dur);
 }
 
 /** GLINT: one band of light sweeps across the element (a hint arriving, a code accepted): 520 ms, then gone. */
@@ -271,3 +275,59 @@ export function shiver(el: Element): void {
   el.animate([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '1px' }, { translate: '0' }], { duration: 260, easing: 'ease-out' });
 }
 
+
+/* ── B2 · MOTION GRAMMAR (night build, design reference §3.1-§3.3, §3.5, §10.5) ──────────────────────────────── */
+
+/**
+ * THE MOTION PARAMETERS (§10.5) in one place; beta.css carries the same values as --m-* tokens for CSS motion.
+ * Settled budgets are marked; the rest are PROPOSALS (§3.3 / gaps G6: the files give budgets, not curves).
+ */
+export const M = {
+  stagger: 50,          // staggered stack, 40-60 ms apart (settled)
+  letter: 30,           // kinetic type, per letter (settled)
+  pop: 200,             // pop, 150-250 ms (settled)
+  toggle: 200,          // toggle flip, 150-250 ms (settled)
+  flash: 200,           // wrong-answer flash (settled)
+  ripple: 600, rippleGap: 120,   // correct-answer ripple pair (settled)
+  hold: 180,            // the brief hold before a correction shows (PROPOSAL)
+  knock: 4,             // knockback nudge, px (PROPOSAL: "a few pixels")
+  shake: 3,             // one-cycle shake, px (PROPOSAL: "a few pixels")
+  tiltSettle: 250,      // tilt settle on pointer leave (PROPOSAL; Beta's glass already eases back in 250 ms)
+  tiltMax: 7,           // degrees, inside the settled 6-8°
+  tiltLerp: 0.12,       // per-frame follow factor for a pointer-driven tilt (PROPOSAL, G6.1)
+  bob: [6000, 7500, 9000] as const, bobAmp: 3,   // float bob periods (ms) and amplitude (px) per depth (PROPOSAL, G6.2)
+  spring: 'cubic-bezier(0.34, 1.56, 0.64, 1)',   // easeOutBack, the press and pop overshoot (PROPOSAL, G6.4)
+} as const;
+
+/** KNOCKBACK (§3.2 step 4): the element nudges a few pixels the way the action went and springs back. The `translate`
+    property, so the element's own transform (a glass card's lean) is untouched. */
+export function knock(el: Element, { dx = M.knock, dy = 0, dur = 320 }: { dx?: number; dy?: number; dur?: number } = {}): void {
+  if (!motionOn() || !(el instanceof HTMLElement)) return;
+  el.animate([{ translate: '0 0' }, { translate: `${dx}px ${dy}px`, offset: 0.3 }, { translate: `${-dx * 0.25}px ${-dy * 0.25}px`, offset: 0.7 }, { translate: '0 0' }],
+    { duration: dur, easing: 'ease-out' });
+}
+
+/** SHAKE (§3.2 step 5): one cycle, a few pixels, the answer card only (never the screen, never the terminal). */
+export function shakeOnce(el: Element, { px = M.shake, dur = 180 }: { px?: number; dur?: number } = {}): void {
+  if (!motionOn() || !(el instanceof HTMLElement)) return;
+  el.animate([{ translate: '0' }, { translate: `${-px}px` }, { translate: `${px}px` }, { translate: '0' }], { duration: dur, easing: 'ease-in-out' });
+}
+
+/**
+ * LINE-BY-LINE (kinetic type, beat 7): the lines arrive one after another (lift and fade, `stagger` apart), then stay
+ * still. For terminal headers and multi-line feedback, never the terminal's own output. Returns the length in ms.
+ */
+export function lineReveal(lines: Iterable<Element>, { stagger = M.stagger, dur = 220, delay = 0 }: { stagger?: number; dur?: number; delay?: number } = {}): number {
+  const list = [...lines].filter((e): e is HTMLElement => e instanceof HTMLElement);
+  if (!list.length || !motionOn()) return 0;
+  list.forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(0.6em)' }, { opacity: 1, transform: 'none' }],
+    { duration: dur, delay: delay + i * stagger, easing: EASE_OUT, fill: 'backwards' }));
+  return delay + (list.length - 1) * stagger + dur;
+}
+
+/** HOLD, then show (§3.2 step 5's freeze): the element waits faint for `hold` ms, then comes up. The terminal and
+    typing are never held: this is for a correction (the right option, the verdict line) after a wrong pick. */
+export function holdIn(el: Element | null | undefined, { hold = M.hold, dur = 160 }: { hold?: number; dur?: number } = {}): void {
+  if (!el || !motionOn() || !(el instanceof HTMLElement)) return;
+  el.animate([{ opacity: 0.25 }, { opacity: 0.25, offset: hold / (hold + dur) }, { opacity: 1 }], { duration: hold + dur, easing: 'ease-out' });
+}

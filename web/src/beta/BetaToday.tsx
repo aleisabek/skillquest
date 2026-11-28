@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import { lessons } from '../data/model';
 import { engine } from '../engine/engine';
-import { Milestones, useLoopFx } from './BetaFx';
+import { MissionPill, Milestones, useLoopFx, useStack } from './BetaFx';
 import type { CourseDayStatus } from '../legacy/loadLegacy';
 import { Icon, pad } from '../shell/AppShell';
 import { selectCourseDay, setExamDate, startCourse } from '../state/record';
@@ -84,9 +84,19 @@ function Hero({ t, a, more, onMore, moreBtn }: { t: Today; a: BetaTodayActions; 
   const also = t.lessons.filter(l => l.state === 'todo' && !(n.kind === 'lesson' && l.id === n.id)).map(l => l.name);
   const review = t.due ? `${t.due} due` : t.doneReviews ? 'caught up' : 'nothing due';
   const focusLeft = t.focus?.filter(x => !x.done) ?? [];
+  const nowStep = t.steps.find(s => s.id === t.nextStep);
+  /* the step being worked on (a reread sits outside the loop: it is Learn's, by name) */
+  const nowAction = t.full ? 'review' : t.nextStep ? ACTION_OF[t.nextStep] ?? 'practice' : 'learn';
+  const nowWord = t.full ? 'Done' : nowStep ? nowStep.name.split(' ')[0] ?? nowStep.name : 'Reread';
   return (
-    <section className="b-glass b-hero b-slab" data-z="near" data-lean="left" aria-label="Next up">
-      <span className="b-kicker" data-tone="act">{resuming ? `Continue · ${dayNo}` : dayNo}</span>
+    <section className="b-glass b-hero b-slab" data-z="near" data-lean="left" aria-label="Next up" data-action={nowAction}>
+      {/* B2 · the tracking square: a dotted frame in the current action's colour, on this card only (one colour at a
+          time). It locks on again when the task changes. */}
+      <i key={taskKey(t)} className="b-track" aria-hidden="true" />
+      <div className="b-kickrow">
+        <span className="b-kicker" data-tone="act">{resuming ? `Continue · ${dayNo}` : dayNo}</span>
+        <MissionPill action={nowAction} word={nowWord} />
+      </div>
       <h2 className="b-headline" data-task={taskKey(t)}>{head}</h2>
       <p className="b-p">{t.reason}</p>
       <div className="b-row b-hero-acts">
@@ -468,6 +478,8 @@ export function BetaTodayStage({ today: t, actions, more, setMore }: { today: To
   }, [more]);
   useFitToPage(scene, t.ready, more);
   useFitTiles(tiles, t.ready && more);
+  /* B2 · the loop's steps arrive one after another once the sheet has landed */
+  useStack(tiles, '.b-steplist > li', more && t.ready, String(more), 650);
   if (!t.ready) return <p className="b-p">Making today’s plan…</p>;
   return (
     <div ref={scene} className="b-scene" data-view={more ? 'more' : 'today'}>

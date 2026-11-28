@@ -25,7 +25,7 @@ import { BetaReviewDock, BetaReviewStage } from './BetaReview';
 import { BetaOpening, REPLAY_OPENING } from './BetaOpening';
 import { Nameplate } from './BetaNameplate';
 import { KitIcon, RailIcon } from './BetaIcons';
-import { Flap, SoundSection, SoundToggle, useLessonLineFx, useRankUpFx, useUiSound, usePopoverOrigin, TrialsSection } from './BetaFx';
+import { CalmScene, Flap, SoundSection, SoundToggle, useLessonLineFx, useRankUpFx, useUiSound, usePopoverOrigin, TrialsSection, WorldSwitch } from './BetaFx';
 
 export type Page = 'today' | 'study' | 'guide' | 'handson' | 'review';
 /* the five pages, in Stable's rail order (Stable's Job prep has no Beta page); their rail icons are Beta's own,
@@ -404,10 +404,10 @@ export function BetaApp() {
           </section>
           <section>
             <h2 className="b-kicker">Motion</h2>
-            <div className="b-seg">
-              <button className="b-btn" aria-pressed={!calm} disabled={osCalm()} onClick={() => setCalm(false)}>Full</button>
-              <button className="b-btn" aria-pressed={calm} onClick={() => setCalm(true)}>Calm</button>
-            </div>
+            {/* B2: Calm as a real switch, a tiny world (the sea lies flat and the moon comes up). While the system asks
+                for reduced motion it stays on and says why. */}
+            <WorldSwitch label="Calm" checked={calm} onChange={setCalm} scene={<CalmScene on={calm} />} disabled={osCalm()}
+              note={osCalm() ? 'On: your system asks for reduced motion' : calm ? 'On: no motion, no sound' : 'Off: full motion'} />
             <button className="b-btn" data-size="s" data-kind="quiet" popoverTarget="b-settings" popoverTargetAction="hide"
               onClick={() => window.dispatchEvent(new Event(REPLAY_OPENING))}>↻ Replay intro</button>
           </section>

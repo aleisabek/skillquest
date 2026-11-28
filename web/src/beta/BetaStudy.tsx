@@ -108,7 +108,7 @@ function Body({ item, session, shown }: { item: StudyItem; session: Session; sho
       </div>
       {verdict && (
         <p className="b-verdict b-verdictline" data-tone={verdict.tone}>
-          <span aria-hidden="true">{verdict.mark}</span>{verdict.tone === 'bad' ? `${verdict.text}. Right answer: ${answer}` : `${verdict.text}: ${answer}`}
+          <span aria-hidden="true">{verdict.mark}</span><span>{verdict.tone === 'bad' ? `${verdict.text}. Right answer: ${answer}` : `${verdict.text}: ${answer}`}</span>
         </p>
       )}
     </div>

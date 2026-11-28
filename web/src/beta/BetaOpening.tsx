@@ -140,9 +140,13 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
       { transform: home, opacity: 1, offset: 0.78, easing: GLIDE },
       { transform: target ? 'none' : `${home} scale(.96)`, opacity: target ? 1 : 0 },
     ], { duration: FULL - 300 - LAND, delay: LAND });
-    w.querySelectorAll('.b-logo-s, .b-logo-q').forEach((c, i) => play(c, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
-      { duration: 520, delay: LAND + 180 + i * 160, easing: EASE }));
-    [0, 1].forEach(i => at(LAND + 180 + i * 160 + 260, 'tick'));   // the steel and brass letters set in
+    /* B2 · the logo draws itself, once: the wordmark sets in letter by letter (30 ms a letter, the settled kinetic-type
+       stagger), steel then brass, rising out of the plate's face; then it stays still (the rail's plate never moves) */
+    const letters = [...w.querySelectorAll<HTMLElement>('.b-lt')].filter(c => c.getClientRects().length);
+    letters.forEach((c, i) => play(c, [{ opacity: 0, transform: 'translateY(.55em) scale(.9)' }, { opacity: 1, transform: 'none' }],
+      { duration: 380, delay: LAND + 180 + i * 30, easing: EASE }));
+    const brass = letters.findIndex(c => !!c.closest('.b-logo-q'));
+    [0, Math.max(0, brass)].forEach(i => at(LAND + 180 + i * 30 + 200, 'tick'));   // the steel and brass letters set in
     at(LAND + 900, 'sparkle');                                     // the sheen crossing the plate
     at(LAND + (FULL - 300 - LAND) * 0.78, 'whoosh');               // the plate flies home
     if (target) at(FULL - 300, 'select', { el: target });          // and seats on the rail
@@ -171,7 +175,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
       {/* the nameplate itself, the same component the rail carries, so the banner that lands is the banner that stays */}
       <div ref={word} className="b-open-plate" data-rail={rail}>
         <i className="b-open-halo" />
-        <Nameplate calm />
+        <Nameplate calm letters />
       </div>
     </div>
   );

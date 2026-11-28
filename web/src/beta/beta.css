@@ -1658,7 +1658,10 @@ html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data
 .b-open-art .f { fill: color-mix(in srgb, var(--actInk) 22%, transparent); stroke: var(--actInk); stroke-width: 1.5; }
 .b-open-art text { font: 600 9px var(--mono); fill: var(--ink2); stroke: none; }
 /* Calm: the plate and the icons hold still (the light, the gloss and the colours stay) */
-html[data-motion="calm"] :is(.b-plate, .b-plate *, .b-plate *::before, .b-plate *::after, .b-ic, .b-ic *) { animation: none !important; transition: none !important; }
+/* (B2 fix: a pseudo-element inside :is() is invalid and dropped this whole rule, so Calm never reached the plate;
+   the pseudo-elements now sit outside :is()) */
+html[data-motion="calm"] :is(.b-plate, .b-plate *, .b-ic, .b-ic *),
+html[data-motion="calm"] .b-plate *::before, html[data-motion="calm"] .b-plate *::after { animation: none !important; transition: none !important; }
 html[data-motion="calm"] :is(.b-plate-body, .b-plate-shadow) { transform: none !important; translate: none !important; }
 html[data-motion="calm"] .b-ic * { transform: none !important; }
 html[data-motion="calm"] .b-ic[data-ic="today"] .rays { opacity: 1; }
@@ -2255,3 +2258,108 @@ html[data-motion="calm"] .b-trial > i::after { transition: none; }
 .b-app .b-rail .sq-kitbtn::before, .b-rail .sq-kitbtn svg { translate: 0 .75px; }
 .b-app .b-btn[data-shape="pill"] { border-radius: 10px; }
 @supports (corner-shape: squircle) { .b-app .b-btn[data-shape="pill"] { border-radius: 13px; } }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   B2 · MOTION GRAMMAR (night build, design reference §3.1-§3.3, §3.5, §10.5). Transform and opacity only.
+   Calm and reduced motion: every piece below is at its end state at once, and nothing sounds.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* §10.5 · the motion parameters as tokens (the M object in sq-motion carries the same numbers for script motion).
+   Settled budgets: stagger, letter, pop, toggle, flash, ripple. PROPOSALS (gaps G6): hold, settle, bob, tilt, scan, spring. */
+:root {
+  --m-stagger: 50ms; --m-letter: 30ms; --m-pop: 200ms; --m-toggle: 200ms; --m-flash: 200ms; --m-ripple: 600ms;
+  --m-hold: 180ms; --m-settle: 250ms; --m-tilt-max: 7deg;
+  --m-bob-1: 6s; --m-bob-2: 7.5s; --m-bob-3: 9s; --m-bob-amp: 3px;
+  --m-scan: 14s; --m-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+.b-glass { transition: transform var(--m-settle) var(--ease), box-shadow var(--m-settle) var(--ease); }
+.b-trial > i::after { transition: translate var(--m-toggle) var(--ease), background var(--m-toggle); }
+
+/* the current-mission pill (pill scroll): one word in the action colour, scrolled up into its pill */
+.b-kickrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.b-mission { display: inline-flex; overflow: hidden; padding: 3px 10px; border-radius: 999px; font: 600 10.5px/1.3 var(--mono);
+  letter-spacing: .14em; text-transform: uppercase; color: var(--a); background: var(--a-shine);
+  border: 1px solid color-mix(in oklch, var(--a) 45%, transparent); box-shadow: 0 0 14px -5px color-mix(in oklch, var(--a) 60%, transparent); }
+.b-mission-word { display: inline-block; }
+
+/* the tracking square: a dotted frame in the current action colour, on the active card only; it locks on again
+   (a small settle and fade) each time the task changes */
+.b-hero[data-action] { position: relative; }
+.b-track { position: absolute; inset: 9px; z-index: 0; pointer-events: none; border-radius: calc(var(--r-card, 16px) - 5px);
+  border: 2px dotted color-mix(in oklch, var(--a) 66%, transparent); animation: b-lockon 280ms var(--ease) both; }
+@keyframes b-lockon { from { opacity: 0; scale: 1.03; } }
+.b-hero[data-action] > :not(.b-track) { position: relative; z-index: 1; }
+
+/* the filmstrip's visible pause control (WCAG 2.2.2) */
+.b-filmbox { display: grid; }
+.b-filmhold { justify-self: end; display: inline-flex; align-items: center; gap: 5px; min-height: 24px; margin-top: 4px; padding: 0 9px;
+  font: 600 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); cursor: pointer;
+  background: transparent; border: 1px solid var(--border-interactive); border-radius: 999px; }
+.b-filmhold:hover { color: var(--ink); }
+.b-filmhold[aria-pressed="true"] { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 55%, transparent); }
+
+/* toggles as tiny worlds: a real switch whose small scene changes (150-250 ms, --m-toggle) */
+.b-world { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; min-height: 42px;
+  padding: 6px 10px; text-align: left; color: var(--ink2); cursor: pointer; background: transparent;
+  border: 1px solid var(--border-subtle); border-radius: var(--r-ctl, 8px); }
+.b-world:hover { border-color: var(--border-interactive); }
+.b-world-text { display: grid; gap: 1px; min-width: 0; }
+.b-world-text b { font: 600 13px var(--mono); color: var(--ink); }
+.b-world-text small { font-size: 11px; color: var(--mute); }
+.b-world-scene { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--mute);
+  border: 1px solid var(--border-subtle); background: color-mix(in srgb, var(--deep) 50%, transparent); }
+.b-world[aria-checked="true"] .b-world-scene { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 45%, transparent); }
+.b-world > i { flex: none; position: relative; width: 30px; height: 16px; border-radius: 8px; border: 1px solid var(--border-interactive); }
+.b-world > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--mute);
+  transition: translate var(--m-toggle) var(--ease), background var(--m-toggle); }
+.b-world[aria-checked="true"] > i { border-color: var(--focus-ring); }
+.b-world[aria-checked="true"] > i::after { translate: 14px 0; background: var(--focus-ring); }
+.b-world[aria-disabled="true"] { cursor: not-allowed; opacity: .75; }
+/* the speaker: waves spread out of it when on, a cross folds in when off */
+.b-scene-sound :is(.w, .x) { transition: transform var(--m-toggle) var(--ease), opacity var(--m-toggle) var(--ease); }
+.b-scene-sound .w { transform-origin: 13px 12px; }
+.b-scene-sound .x { transform-origin: 18.5px 12px; }
+.b-scene-sound:not([data-on]) .w { opacity: 0; transform: scale(.35); }
+.b-scene-sound[data-on] .x { opacity: 0; transform: scale(.35) rotate(45deg); }
+/* the sea: a swell under full motion; under Calm it lies flat and a small moon comes up */
+.b-scene-calm .sea { transform-origin: 12px 15px; transition: transform var(--m-toggle) var(--ease); }
+.b-scene-calm[data-on] .sea { transform: scaleY(.06); }
+.b-scene-calm .m { opacity: 0; transform: translateY(5px); transition: transform var(--m-toggle) var(--ease), opacity var(--m-toggle) var(--ease); }
+.b-scene-calm[data-on] .m { opacity: 1; transform: none; }
+
+/* THE LAMP over the hint ladder (Reel 39's pattern): anchored to the lamp, its cone widens and brightens with each
+   hint opened (--lamp: 0 to 1), smoothly; the opened rungs sit in its light */
+.b-lamped { position: relative; }
+.b-lamped > :not(.b-lamp) { position: relative; z-index: 1; }
+.b-lamp { position: absolute; inset: 20px -4px 0; z-index: 0; pointer-events: none; }   /* hangs just over the ladder, under the one-line note */
+.b-lamp-head { position: absolute; top: 0; left: 50%; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px;
+  background: color-mix(in oklch, var(--fx-due) 75%, var(--ink) 10%); box-shadow: 0 0 12px color-mix(in oklch, var(--fx-due) 55%, transparent);
+  opacity: calc(.3 + .7 * var(--lamp, 0)); transition: opacity .5s var(--ease); }
+.b-lamp-cone { position: absolute; inset: 3px 0 0; transform-origin: 50% 0;
+  background: radial-gradient(ellipse 62% 90% at 50% 0, color-mix(in oklch, var(--fx-due) 13%, transparent), transparent 78%);
+  clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%);
+  transform: scaleX(calc(.22 + .78 * var(--lamp, 0))); opacity: calc(.2 + .8 * var(--lamp, 0));
+  transition: transform .5s var(--ease), opacity .5s var(--ease); }
+
+/* SCAN LIGHT, TRIAL (Look › Trials › "Scan light: centred glow", off by default; §3.1 option b, §12 OPEN): no line,
+   no edge, a faint round glow at the centre of the content area that slowly breathes (14 s). Behind the content
+   only, never on or over a card. Calm: it stops at its faintest. */
+html[data-trial-scanglow] .b-stage { isolation: isolate; }
+html[data-trial-scanglow] .b-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 46% 42% at 50% 46%, color-mix(in oklch, var(--signal) 10%, transparent), color-mix(in oklch, var(--signal) 3%, transparent) 55%, transparent 78%);
+  opacity: .45; animation: b-scanbreathe var(--m-scan) ease-in-out infinite alternate; }
+@keyframes b-scanbreathe { from { opacity: .45; transform: scale(.96); } to { opacity: 1; transform: scale(1.04); } }
+
+html[data-motion="calm"] .b-track, html[data-motion="calm"][data-trial-scanglow] .b-stage::before { animation: none; }
+html[data-motion="calm"] :is(.b-world > i, .b-scene-sound .w, .b-scene-sound .x, .b-scene-calm .sea, .b-scene-calm .m, .b-lamp-head, .b-lamp-cone),
+html[data-motion="calm"] .b-world > i::after { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .b-track, html[data-trial-scanglow] .b-stage::before { animation: none; }
+  .b-world > i::after, .b-scene-sound .w, .b-scene-sound .x, .b-scene-calm .sea, .b-scene-calm .m, .b-lamp-head, .b-lamp-cone { transition: none; }
+}
+
+/* B2 · the intro's wordmark, one box per letter: each letter carries the word's own steel or brass gradient
+   (inherited), and the word itself stops painting it, so a rising letter is never seen at rest behind itself */
+.b-logo[data-letters] :is(.b-logo-s, .b-logo-q) { background-size: 0 0; }
+.b-logo[data-letters] .b-lt { display: inline-block; font-style: normal; background-image: inherit;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }

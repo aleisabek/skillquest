@@ -20,7 +20,10 @@ function loopDone(): number {
   return [st.learn, st.practiced, st.applied, st.reviewed].filter(Boolean).length;
 }
 
-export function Nameplate({ calm }: { calm: boolean }) {
+/** a word as one box per letter (B2: the intro sets the wordmark in letter by letter); the plate is aria-hidden */
+const lt = (w: string, on?: boolean) => on ? [...w].map((c, i) => <i key={i} className="b-lt">{c}</i>) : w;
+
+export function Nameplate({ calm, letters }: { calm: boolean; letters?: boolean }) {
   useProgress();   // re-render when progress is saved, so the loop line stays current on every page
   const done = loopDone();
   const plate = useRef<HTMLDivElement>(null);   // the pointer's place goes on the plate: the body and its shadow both read it
@@ -50,9 +53,9 @@ export function Nameplate({ calm }: { calm: boolean }) {
         <i className="b-plate-gloss" />
         <i className="b-plate-spec" />
         <i className="b-plate-sheen" />
-        <span className="b-logo">
-          <span className="b-logo-full"><span className="b-logo-s">SKILL</span><span className="b-logo-q">QUEST</span></span>
-          <span className="b-logo-short"><span className="b-logo-s">S</span><span className="b-logo-q">Q</span></span>
+        <span className="b-logo" data-letters={letters || undefined}>
+          <span className="b-logo-full"><span className="b-logo-s">{lt('SKILL', letters)}</span><span className="b-logo-q">{lt('QUEST', letters)}</span></span>
+          <span className="b-logo-short"><span className="b-logo-s">{lt('S', letters)}</span><span className="b-logo-q">{lt('Q', letters)}</span></span>
         </span>
         <span className="b-plate-loop">{[0, 1, 2, 3].map(i => <i key={i} data-on={i < done || undefined} />)}</span>
       </div>
