@@ -37,7 +37,7 @@
   --display: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --body: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
-  --ease: cubic-bezier(.2, .7, .2, 1);
+  --ease: cubic-bezier(.22, 1, .36, 1);   /* strong ease-out (B1, §3.1 tactic 8): starts fast, lands soft */
   --k: 1;          /* depth scale: 1 on desktop, .6 on phone */
   --mx: 0; --my: 0;
   /* THE ROOM a tall card may use: the window minus the top bar, the dock, the gaps, the frame and the safe margin the
@@ -46,7 +46,7 @@
   /* the names Scene.tsx's pictures and motion.ts read (glow, durations), mapped to this look */
   --sq-text: var(--ink); --sq-text-muted: var(--mute); --sq-surface: var(--panel); --sq-surface-2: var(--panel2);
   --sq-border: var(--line); --sq-border-strong: var(--lineStrong); --sq-accent: var(--signal); --sq-accent-soft: color-mix(in srgb, var(--signal) 14%, transparent);
-  --sq-accent-2: var(--actInk); --sq-ok: var(--ok); --sq-ok-soft: rgba(116, 211, 162, .14); --sq-bad: var(--bad); --sq-bad-soft: rgba(239, 133, 119, .14);
+  --sq-accent-2: var(--actInk); --sq-ok: var(--ok); --sq-ok-soft: color-mix(in srgb, var(--review) 14%, transparent); --sq-bad: var(--bad); --sq-bad-soft: color-mix(in srgb, var(--miss) 14%, transparent);
   --sq-font-body: var(--body); --sq-font-mono: var(--mono);
   --sq-dur-2: 160ms; --sq-dur-3: 220ms; --sq-dur-4: 340ms; --sq-dur-5: 600ms; --sq-ease-out: var(--ease); --sq-ease-spring: var(--ease); --sq-press: .97;
 }
@@ -166,7 +166,7 @@ html[data-accent="graphite"] {
     calc(var(--ex) * .45) calc(var(--ey) * .45) 0 0 color-mix(in srgb, var(--rim) 20%, transparent),
     var(--ex) var(--ey) 0 0 color-mix(in srgb, var(--lineHi) 60%, transparent),
     calc(var(--ex) + var(--ex) * .2) calc(var(--ey) + var(--ey) * .2) 1px 0 color-mix(in srgb, var(--signal) 10%, transparent),
-    0 18px 40px -18px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .05);
+    var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, .05);
   transform: perspective(1300px) translateZ(calc(var(--z) * var(--k))) rotateY(calc(var(--ty) * 1deg)) rotateX(calc(var(--tx) * 1deg));
   transition: transform .25s var(--ease), box-shadow .25s var(--ease);
 }
@@ -207,24 +207,24 @@ html[data-accent="graphite"] {
 html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-btn[data-kind="quiet"] { background: transparent; border-color: transparent; color: var(--ink2); }
 .b-btn[data-kind="quiet"]:hover:not(:disabled) { border-color: var(--line2); background: rgba(255, 255, 255, .03); }
-.b-btn[data-tone="ok"] { border-color: rgba(116, 211, 162, .45); color: var(--ok); }
-.b-btn[data-tone="bad"] { border-color: rgba(239, 133, 119, .45); color: var(--bad); }
+.b-btn[data-tone="ok"] { border-color: color-mix(in srgb, var(--review) 45%, transparent); color: var(--ok); }
+.b-btn[data-tone="bad"] { border-color: color-mix(in srgb, var(--miss) 45%, transparent); color: var(--bad); }
 .b-btn[aria-pressed="true"] { border-color: var(--signal); background: var(--signalSoft); color: var(--signal); }
 .b-btn kbd { font-size: 11px; padding: 1px 5px; border-radius: 4px; border: 1px solid currentColor; opacity: .7; }
 .b-btn[data-kind="main"] kbd { border-color: color-mix(in srgb, var(--onAct) 40%, transparent); }
 .b-seg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .b-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line2); color: var(--ink2); background: var(--bg2); }
-.b-chip[data-tone="ok"] { color: var(--ok); border-color: rgba(116, 211, 162, .4); }
-.b-chip[data-tone="bad"] { color: var(--bad); border-color: rgba(239, 133, 119, .4); }
-.b-chip[data-tone="due"] { color: var(--due); border-color: rgba(232, 198, 106, .4); }
-.b-chip[data-tone="learn"] { color: var(--learn); border-color: rgba(169, 200, 226, .4); }
+.b-chip[data-tone="ok"] { color: var(--ok); border-color: color-mix(in srgb, var(--review) 40%, transparent); }
+.b-chip[data-tone="bad"] { color: var(--bad); border-color: color-mix(in srgb, var(--miss) 40%, transparent); }
+.b-chip[data-tone="due"] { color: var(--due); border-color: color-mix(in srgb, var(--apply) 40%, transparent); }
+.b-chip[data-tone="learn"] { color: var(--learn); border-color: color-mix(in srgb, var(--learn) 40%, transparent); }
 .b-chip[data-tone="signal"] { color: var(--signal); border-color: var(--signalDim); }
 
 /* ---------- rich lesson / question text (Rich renders .sq-rich) ---------- */
 .sq-rich { min-width: 0; overflow-wrap: anywhere; }
 .sq-rich * { min-width: 0; max-width: 100%; }
 .sq-rich code { font-family: var(--mono); font-size: .9em; color: var(--practice); background: color-mix(in srgb, var(--signal) 8%, transparent); border: 1px solid color-mix(in srgb, var(--signal) 18%, transparent); padding: .05em .36em; border-radius: 4px; }
-.sq-rich pre { font-family: var(--mono); font-size: 13px; background: #0b1019; border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; overflow-x: auto; }
+.sq-rich pre { font-family: var(--mono); font-size: 13px; background: var(--deep); border: 1px solid var(--line); border-radius: 7px; padding: 10px 12px; overflow-x: auto; }
 .sq-rich pre code { background: none; border: 0; padding: 0; }
 .sq-rich b { font-weight: 650; color: var(--ink); }
 .sq-rich p { margin: 0 0 .55em; }
@@ -244,16 +244,16 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-opt > i { font: 600 12px var(--mono); font-style: normal; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 5px; border: 1px solid var(--line2); color: var(--mute); }
 .b-opt[aria-pressed="true"] { border-color: var(--signal); background: var(--signalSoft); }
 .b-opt[aria-pressed="true"] > i { border-color: var(--signal); color: var(--signal); }
-.b-opt[data-state="right"] { border-color: var(--ok); background: rgba(116, 211, 162, .08); }
+.b-opt[data-state="right"] { border-color: var(--ok); background: color-mix(in srgb, var(--review) 8%, transparent); }
 .b-opt[data-state="right"] > i { border-color: var(--ok); color: var(--ok); }
-.b-opt[data-state="wrong"] { border-color: var(--bad); background: rgba(239, 133, 119, .08); }
+.b-opt[data-state="wrong"] { border-color: var(--bad); background: color-mix(in srgb, var(--miss) 8%, transparent); }
 .b-opt[data-state="wrong"] > i { border-color: var(--bad); color: var(--bad); }
 .b-opt[data-state="out"] { opacity: .45; } .b-opt[data-state="out"] .sq-rich { text-decoration: line-through; }
 .b-opt:disabled { cursor: default; }
 .b-why { display: block; margin-top: 6px; font-size: 13px; color: var(--ink2); }
 .b-verdict { display: flex; align-items: center; gap: 10px; font: 600 17px var(--display); }
 .b-verdict[data-tone="ok"] { color: var(--ok); } .b-verdict[data-tone="bad"] { color: var(--bad); } .b-verdict[data-tone="due"] { color: var(--due); }
-.b-hint { margin: 0; padding: 8px 12px; border-left: 2px solid var(--due); background: rgba(232, 198, 106, .06); color: var(--ink2); font-size: 14px; border-radius: 0 6px 6px 0; }
+.b-hint { margin: 0; padding: 8px 12px; border-left: 2px solid var(--due); background: color-mix(in srgb, var(--apply) 6%, transparent); color: var(--ink2); font-size: 14px; border-radius: 0 6px 6px 0; }
 .b-face { min-height: 180px; display: grid; align-content: center; gap: 10px; }
 .b-face[data-hidden] { border-style: dashed; color: var(--mute); text-align: center; justify-items: center; }
 .b-score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -274,7 +274,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-strip { display: flex; gap: 4px; flex-wrap: wrap; }
 .b-strip i { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line2); background: var(--bg2); }
 .b-strip i[data-s="done"] { background: var(--ok); border-color: var(--ok); }
-.b-strip i[data-s="part"] { background: rgba(232, 198, 106, .55); border-color: var(--due); }
+.b-strip i[data-s="part"] { background: color-mix(in srgb, var(--apply) 55%, transparent); border-color: var(--due); }
 .b-strip i[data-now] { outline: 1.5px solid var(--signal); outline-offset: 1px; }
 
 /* ---------- Guide ---------- */
@@ -292,18 +292,18 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-chap[data-s="now"] { color: var(--signal); } .b-chap[data-s="now"] i { border-color: var(--signal); background: var(--signalSoft); }
 .b-chap + .b-chap::before { content: ""; width: 18px; height: 1px; background: var(--line2); }
 .b-read { display: grid; gap: 14px; font-size: 15.5px; line-height: 1.65; }
-.b-note { padding: 12px 14px; border-radius: 8px; border-left: 2px solid var(--learn); background: rgba(169, 200, 226, .05); }
+.b-note { padding: 12px 14px; border-radius: 8px; border-left: 2px solid var(--learn); background: color-mix(in srgb, var(--learn) 5%, transparent); }
 .b-x { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .b-x li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; }
 .b-x li > i { font-style: normal; color: var(--bad); }
-.b-reveal { padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(116, 211, 162, .3); background: rgba(116, 211, 162, .06); }
+.b-reveal { padding: 12px 14px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--review) 30%, transparent); background: color-mix(in srgb, var(--review) 6%, transparent); }
 /* Nov 27: under the newcomer answer, the short interview line, set apart by a hairline */
 .b-reveal .b-interview { display: grid; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink2); font-size: 14px; }
 .b-reveal .b-interview p { margin: 0; }
 /* Mark unread sits beside the read chip, quieter than it */
 .b-head .b-unread { align-self: center; white-space: nowrap; }
 /* the bit that changed: green for correct / after, soft */
-.b-changed { color: var(--ok); background: rgba(116, 211, 162, .1); border-radius: 3px; padding: 0 .2em; }
+.b-changed { color: var(--ok); background: color-mix(in srgb, var(--review) 10%, transparent); border-radius: 3px; padding: 0 .2em; }
 .b-textarea { width: 100%; min-height: 140px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line2); background: color-mix(in srgb, var(--deep) 60%, transparent); resize: vertical; }
 .b-asks { display: flex; gap: 8px; flex-wrap: wrap; }
 .b-say { margin: 0; display: grid; gap: 4px; color: var(--ink2); min-height: 3em; }
@@ -392,8 +392,8 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-opt[data-state="right"] .b-mark { color: var(--ok); } .b-opt[data-state="wrong"] .b-mark { color: var(--bad); } .b-opt[data-state="picked"] .b-mark { color: var(--signal); }
 .b-opt[data-state="rest"] { opacity: .6; }
 .b-note { display: grid; gap: 6px; }
-.b-note[data-tone="ok"] { border-left-color: var(--ok); background: rgba(116, 211, 162, .06); }
-.b-note[data-tone="bad"] { border-left-color: var(--bad); background: rgba(239, 133, 119, .06); }
+.b-note[data-tone="ok"] { border-left-color: var(--ok); background: color-mix(in srgb, var(--review) 6%, transparent); }
+.b-note[data-tone="bad"] { border-left-color: var(--bad); background: color-mix(in srgb, var(--miss) 6%, transparent); }
 .b-note[data-tone="link"] { border-left-color: var(--line2); background: rgba(255, 255, 255, .02); }
 .b-note .b-btn { justify-self: start; }
 .b-note code, .b-labsteps code, .b-p code, .b-small code { font: 12.5px var(--mono); color: var(--practice); background: color-mix(in srgb, var(--signal) 8%, transparent); border: 1px solid color-mix(in srgb, var(--signal) 18%, transparent); padding: .05em .36em; border-radius: 4px; overflow-wrap: anywhere; }
@@ -434,8 +434,8 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .sq-perm-trio { display: inline-grid; grid-template-columns: repeat(3, 1.3ch); column-gap: 2px; row-gap: 2px; }
 .sq-perm-trio i { font-style: normal; text-align: center; color: var(--mute); }
 .sq-perm-trio i[data-on] { color: var(--ink); }
-.sq-perm-trio i[data-change="add"] { color: var(--ok); background: rgba(116, 211, 162, .1); border-radius: 2px; text-decoration: underline 2px var(--ok); text-underline-offset: 4px; }
-.sq-perm-trio i[data-change="remove"] { color: var(--bad); background: rgba(239, 133, 119, .08); border-radius: 2px; }
+.sq-perm-trio i[data-change="add"] { color: var(--ok); background: color-mix(in srgb, var(--review) 10%, transparent); border-radius: 2px; text-decoration: underline 2px var(--ok); text-underline-offset: 4px; }
+.sq-perm-trio i[data-change="remove"] { color: var(--bad); background: color-mix(in srgb, var(--miss) 8%, transparent); border-radius: 2px; }
 .sq-perm-trio small { grid-column: 1 / -1; font: 10px var(--body); color: var(--mute); letter-spacing: .04em; }
 .sq-perm-meta { color: var(--ink2); font-size: 13px; }
 .sq-perm-meta b { color: var(--ink); font-weight: 600; }
@@ -451,12 +451,12 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .sq-btn[data-kind="quiet"] { background: transparent; color: var(--ink2); }
 .sq-btn[aria-pressed="true"] { border-color: var(--signal); background: var(--signalSoft); color: var(--signal); }
 .sq-linkbtn { padding: 0; border: 0; background: none; color: var(--signal); cursor: pointer; text-decoration: underline; text-decoration-color: var(--actDim); text-underline-offset: 3px; }
-.sq-note { display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px; border-left: 2px solid var(--learn); background: rgba(169, 200, 226, .05); font-size: 14px; color: var(--ink2); }
+.sq-note { display: grid; gap: 6px; padding: 12px 14px; border-radius: 8px; border-left: 2px solid var(--learn); background: color-mix(in srgb, var(--learn) 5%, transparent); font-size: 14px; color: var(--ink2); }
 .sq-note .sq-linkbtn { justify-self: start; }
 .sq-mark { font-weight: 700; }
-.sq-verify { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 5px; font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--due); border: 1px solid rgba(232, 198, 106, .45); }
-.sq-verify[data-state="verifying"] { color: var(--learn); border-color: rgba(169, 200, 226, .45); }
-.sq-verify[data-state="verified"] { color: var(--ok); border-color: rgba(116, 211, 162, .45); }
+.sq-verify { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 5px; font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--due); border: 1px solid color-mix(in srgb, var(--apply) 45%, transparent); }
+.sq-verify[data-state="verifying"] { color: var(--learn); border-color: color-mix(in srgb, var(--learn) 45%, transparent); }
+.sq-verify[data-state="verified"] { color: var(--ok); border-color: color-mix(in srgb, var(--review) 45%, transparent); }
 .sq-term { margin: 0; padding: 6px 14px 12px; max-height: calc(var(--room) - 130px); overflow: auto; font: 13px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink2); scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .sq-term .p { color: var(--signal); } .sq-term .c { color: var(--ink); } .sq-term .m { color: var(--mute); }
 .sq-term .k { color: var(--ok); } .sq-term .e { color: var(--bad); }
@@ -474,10 +474,10 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-labsteps b { color: var(--ink); }
 .b-hintlist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .b-hintlist li { display: grid; gap: 2px; padding: 8px 12px; border-left: 2px solid var(--line2); color: var(--ink2); font-size: 14px; }
-.b-hintlist li[data-age="new"] { border-left-color: var(--due); background: rgba(232, 198, 106, .05); }
+.b-hintlist li[data-age="new"] { border-left-color: var(--due); background: color-mix(in srgb, var(--apply) 5%, transparent); }
 .b-term { display: grid; gap: 0; padding: 0; overflow: hidden; align-self: start; position: sticky; top: 0;
   background: linear-gradient(160deg, color-mix(in srgb, var(--bg) 92%, transparent), color-mix(in srgb, var(--deep) 95%, transparent)); border-color: color-mix(in srgb, var(--signal) 22%, transparent);
-  box-shadow: 0 30px 60px -24px rgba(0, 0, 0, .85), 0 0 0 1px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05); }
+  box-shadow: var(--shadow-3), 0 0 0 1px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .05); }
 .b-term:focus-within { border-color: color-mix(in srgb, var(--signal) 50%, transparent); }
 .b-term-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); font: 600 11px var(--mono); color: var(--mute); }
 .b-term-head i { width: 9px; height: 9px; border-radius: 50%; background: var(--line2); }
@@ -485,7 +485,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-term-head span { margin-left: 6px; }
 .b-term-entry { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 0; padding: 12px 14px 14px; border-top: 1px solid var(--line); }
 .b-term-entry .b-small[data-tone="bad"] { color: var(--bad); }
-.b-code { width: 9.5ch; min-height: 38px; padding: 0 10px; font: 600 16px var(--mono); letter-spacing: .18em; text-transform: uppercase; border-radius: 7px; border: 1px solid var(--line2); background: #080c13; }
+.b-code { width: 9.5ch; min-height: 38px; padding: 0 10px; font: 600 16px var(--mono); letter-spacing: .18em; text-transform: uppercase; border-radius: 7px; border: 1px solid var(--line2); background: var(--deep); }
 .b-code:focus { border-color: var(--signal); outline: none; }
 
 /* ---------- Review: the item glass and its mirror (mastery bar, filter, list) ---------- */
@@ -511,7 +511,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-rowtitle i[data-tone="ok"] { color: var(--ok); } .b-rowtitle i[data-tone="bad"] { color: var(--bad); } .b-rowtitle i[data-tone="due"] { color: var(--due); }
 
 /* ---------- settings popover, toast, recovery ---------- */
-.b-pop { position: fixed; inset: auto; top: 60px; right: 16px; margin: 0; width: min(380px, calc(100vw - 32px)); padding: 16px; border-radius: 10px; color: var(--ink); background: color-mix(in srgb, var(--panel) 97%, transparent); border: 1px solid var(--line2); box-shadow: 0 20px 50px -20px #000; display: none; gap: 14px; }
+.b-pop { position: fixed; inset: auto; top: 60px; right: 16px; margin: 0; width: min(380px, calc(100vw - 32px)); padding: 16px; border-radius: 10px; color: var(--ink); background: color-mix(in srgb, var(--panel) 97%, transparent); border: 1px solid var(--line2); box-shadow: var(--shadow-pop); display: none; gap: 14px; }
 .b-pop:popover-open { display: grid; }
 .b-pop section { display: grid; gap: 6px; }
 /* each choice shows its own colour as a dot */
@@ -583,7 +583,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 /* ---------- the Field Kit (Stable's FieldKit, drawn in Beta's materials) ---------- */
 .sq-popover { position: fixed; inset: 0; margin: auto; width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: 16px;
   color: var(--ink); background: color-mix(in srgb, var(--panel) 97%, transparent); border: 1px solid var(--line2); border-radius: 12px;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 12%, transparent), 0 30px 70px -20px #000; }
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 12%, transparent), var(--shadow-pop); }
 .sq-popover::backdrop { background: color-mix(in srgb, var(--deep) 72%, transparent); }
 .sq-kit { container: sq-kit / inline-size; width: min(48rem, calc(100vw - 1.5rem)); height: min(40rem, calc(100dvh - 1.5rem)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; overflow: hidden; }
 .sq-kit:not(:popover-open) { display: none; }
@@ -648,7 +648,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
     calc(var(--ex) * .45) calc(var(--ey) * .45) 0 0 color-mix(in srgb, var(--rim) 24%, transparent),
     var(--ex) var(--ey) 0 0 color-mix(in srgb, var(--lineHi) 60%, transparent),
     calc(var(--ex) + var(--ex) * .2) calc(var(--ey) + var(--ey) * .2) 1px 0 color-mix(in srgb, var(--signal) 12%, transparent),
-    0 30px 60px -24px rgba(0, 0, 0, .8), inset 0 1px 0 color-mix(in srgb, var(--rim) 22%, transparent), inset 0 0 40px -20px color-mix(in srgb, var(--signal) 25%, transparent); }
+    var(--shadow-3), inset 0 1px 0 color-mix(in srgb, var(--rim) 22%, transparent), inset 0 0 40px -20px color-mix(in srgb, var(--signal) 25%, transparent); }
 
 /* the hinge: each card opens outward like a door (left on its left edge, right on its right) when the sheet comes */
 .b-swing { display: grid; min-width: 0; transition: transform .8s var(--ease) .16s, opacity .6s var(--ease) .2s; }
@@ -716,7 +716,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
   border: 1px solid color-mix(in srgb, var(--rim) 16%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 26%, transparent), inset 0 0 60px -30px color-mix(in srgb, var(--signal) 30%, transparent),
-    0 0 0 1px rgba(0, 0, 0, .45), 0 50px 90px -30px rgba(0, 0, 0, .9), 0 0 70px -34px color-mix(in srgb, var(--signal) 40%, transparent);
+    0 0 0 1px rgba(0, 0, 0, .45), var(--shadow-3), 0 0 70px -34px color-mix(in srgb, var(--signal) 40%, transparent);
   transform-origin: 50% 70%;
   opacity: 0; visibility: hidden; transform: perspective(1400px) translateZ(-420px) rotateX(16deg);
   transition: transform .55s var(--ease), opacity .4s var(--ease), visibility 0s linear .55s; }
@@ -910,7 +910,7 @@ html[data-motion="calm"] .sq-scene .sc-pkring, html[data-motion="calm"] .sq-m-li
     calc(var(--ex) * .65) calc(var(--ey) * .65) 0 0 color-mix(in srgb, var(--rim) 18%, var(--lineHi)),
     var(--ex) var(--ey) 0 0 color-mix(in srgb, var(--lineHi) 75%, transparent),
     calc(var(--ex) * 1.15) calc(var(--ey) * 1.15) 2px 0 color-mix(in srgb, var(--signal) 22%, transparent),
-    0 40px 70px -30px rgba(0, 0, 0, .9), 0 0 50px -20px color-mix(in srgb, var(--signal) 22%, transparent),
+    var(--shadow-3), 0 0 50px -20px color-mix(in srgb, var(--signal) 22%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--rim) 60%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--rim) 6%, transparent),
     inset 0 -30px 60px -40px color-mix(in srgb, var(--signal) 30%, transparent); }
 /* the hard specular line along the top edge, brightest where the light hits */
@@ -1069,7 +1069,7 @@ html[data-motion="calm"] .b-floor { transition: none; }
 .b-sheet { border-color: color-mix(in srgb, var(--rim) 32%, transparent); }
 .b-sheet::before, .b-sheet .b-tile::before { content: ""; position: absolute; left: 10%; right: 10%; top: -1px; height: 1px; pointer-events: none;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rim) 85%, transparent) 35%, #fff 50%, color-mix(in srgb, var(--rim) 70%, transparent) 65%, transparent); }
-.b-sheet .b-tile { border-color: color-mix(in srgb, var(--rim) 22%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 28%, transparent), 0 18px 36px -20px rgba(0, 0, 0, .8); }
+.b-sheet .b-tile { border-color: color-mix(in srgb, var(--rim) 22%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 28%, transparent), var(--shadow-1); }
 .b-close { border: 1px solid color-mix(in srgb, var(--rim) 35%, transparent) !important; }
 
 @media (max-width: 760px) { .b-slab { -webkit-box-reflect: unset; } .b-pair::before { display: none; } }
@@ -1178,7 +1178,7 @@ html[data-motion="calm"] .b-studycard { animation: none !important; }
     calc(var(--ex) * 0.78) calc(var(--ey) * 0.78) 0 0 color-mix(in srgb, var(--signal) 28%, var(--bg2)),
     calc(var(--ex) * 0.9) calc(var(--ey) * 0.9) 0 0 color-mix(in srgb, var(--rim) 42%, var(--bg2)),
     calc(var(--ex) * 1.0) calc(var(--ey) * 1.0) 0 0 color-mix(in srgb, var(--rim) 82%, #fff),
-    0 40px 70px -30px rgba(0, 0, 0, .9), 0 0 50px -20px color-mix(in srgb, var(--signal) 22%, transparent),
+    var(--shadow-3), 0 0 50px -20px color-mix(in srgb, var(--signal) 22%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--rim) 60%, transparent), inset 0 -30px 60px -40px color-mix(in srgb, var(--signal) 30%, transparent); }
 /* the face brightens as it reaches the side, so the light runs over the corner instead of stopping at a line */
 :is(.b-pair .b-glass, .b-glass.b-deep)[data-lean="left"]::after { box-shadow: inset 1px 0 0 color-mix(in srgb, var(--rim) 45%, transparent), inset 16px 0 20px -16px color-mix(in srgb, var(--signal) 40%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--rim) 25%, transparent); }
@@ -1915,7 +1915,7 @@ html[data-motion="calm"] :is(.b-traytab, .b-traytab i) { transition: none; }
   padding: 8px 20px; cursor: pointer; color: var(--ink2); font: 600 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase;
   border-radius: 999px; border: 1px solid color-mix(in srgb, var(--rim) 18%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--rim) 8%, transparent), color-mix(in srgb, var(--deep) 60%, transparent));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 16%, transparent), 0 6px 18px -10px rgba(0, 0, 0, .8);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 16%, transparent), var(--shadow-1);
   transition: color .25s var(--ease), border-color .25s var(--ease), box-shadow .25s var(--ease); }
 .b-expand i { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
 .b-expand[aria-expanded="true"] i { transform: translateY(2px) rotate(-135deg); }
@@ -2044,3 +2044,177 @@ html[data-motion="calm"] .b-film-card[data-dup] { display: none; }
   .b-app .b-rail .b-nav { padding-top: 5px; padding-bottom: 4px; gap: 3px; }
   .b-app .b-rail > .b-railtrack { margin-top: 4px; padding-top: 8px; gap: 6px; }
 }
+
+/* =====================================================================================================================
+   B1 · SURFACE CRAFT (night build, 2026-11-28; design reference §2.4 tokens, §3.1 polish rules, §3.7, Reels 35/43/49).
+   The settled looks above are untouched: the six looks' hexes ARE the primitive layer. Everything below is derived
+   from them, so a new look only ever sets primitives. Nothing here moves under Calm.
+   ===================================================================================================================== */
+
+/* ---------- TWO LAYERS OF TOKENS ----------
+   Layer 1, primitives: each look's hexes (--deep to --rim, --act to --actInk, the four role colours, --fx-*). Nothing
+   else may write a hex. Layer 2, semantic: derived with color-mix in OKLCH (perceptually even steps, the steel cast
+   kept). Higher surfaces are LIGHTER (dark-mode depth, Reel 35 rule 8): surface-1 < surface-2 < surface-glass. */
+:root {
+  --surface-1: color-mix(in oklch, var(--bg) 92%, var(--signal) 8%);
+  --surface-2: color-mix(in oklch, var(--bg) 84%, var(--signal) 16%);
+  --surface-glass: color-mix(in oklch, var(--bg) 78%, var(--signal) 22%);
+  --text-hover: color-mix(in oklch, var(--ink) 90%, white 10%);
+  /* alpha borders (Reel 35 rule 2): they take on whatever is behind them, so an edge over the haze never looks pasted on */
+  --border-subtle: color-mix(in oklch, var(--signal) 18%, transparent);
+  --border-strong: color-mix(in oklch, var(--signal) 30%, transparent);
+  /* the ONLY boundary of a control that has no fill of its own: 50% mist, about 3:1 against the room (WCAG 1.4.11) */
+  --border-interactive: color-mix(in oklch, var(--signal) 50%, transparent);
+  --focus-ring: var(--fx-practice);                  /* Holo Cyan, the active colour: 3 px wide, 3 px clear of the control */
+  --tint-ok: color-mix(in oklch, var(--bg) 90%, var(--review) 10%);
+  --tint-due: color-mix(in oklch, var(--bg) 90%, var(--apply) 10%);
+  /* concentric radius (tactic 3): a control's corner; whatever holds it = that corner + the gap between them */
+  --r-ctl: 7px; --r-card: 12px;
+  /* LAYERED SHADOWS (tactic 5): three or four faint shadows per depth tier instead of one heavy one: a tight, darkest
+     contact shadow, a near one, then wider and fainter ones, the way a real light falls */
+  --shadow-1: 0 1px 1px rgb(0 0 0 / .16), 0 3px 6px -2px rgb(0 0 0 / .2), 0 10px 18px -10px rgb(0 0 0 / .3);
+  --shadow-2: 0 1px 2px rgb(0 0 0 / .18), 0 4px 8px -3px rgb(0 0 0 / .22), 0 12px 24px -10px rgb(0 0 0 / .3), 0 26px 44px -22px rgb(0 0 0 / .42);
+  --shadow-3: 0 2px 3px rgb(0 0 0 / .2), 0 8px 16px -6px rgb(0 0 0 / .26), 0 22px 40px -16px rgb(0 0 0 / .36), 0 46px 80px -34px rgb(0 0 0 / .55);
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / .3), 0 8px 18px -6px rgb(0 0 0 / .4), 0 24px 48px -18px rgb(0 0 0 / .55), 0 0 0 1px rgb(0 0 0 / .35);
+}
+
+/* ---------- FOCUS: one ring everywhere, Holo Cyan, 3 px wide, 3 px clear ---------- */
+:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.b-station:focus-visible .b-node, .b-film:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+/* rows that fill a scrolling list would have the ring cut off by the list's edge: theirs sits just inside them */
+:is(.b-lessons, .b-rowlist, .b-steplist, .b-opts, .sq-kit-body, .b-railtrack, .b-tiles) :is(button, [role="button"], a):focus-visible { outline-offset: -3px; }
+
+/* ---------- ALPHA BORDERS on the flat pieces (the glass already uses rim alpha) ---------- */
+.b-flat, .b-chip, .b-chipbtn, .b-steprow, .b-rvrow, .b-score > div, .sq-perm-row { border-color: var(--border-subtle); }
+/* controls whose outline is their only edge use the interactive border */
+.b-opt, .b-select, .b-input, .b-search, .b-code, .b-textarea, .sq-kit-searchrow > input, .b-phonenav button { border-color: var(--border-interactive); }
+.b-opt:hover:not(:disabled) { border-color: color-mix(in oklch, var(--signal) 70%, transparent); }
+
+/* ---------- LAYERED SHADOWS on the flat panels too (one tier below the glass) ---------- */
+.b-flat { box-shadow: var(--shadow-1); }
+
+/* ---------- CONCENTRIC CORNERS: the holder's corner = the held control's corner + the gap between them ---------- */
+.b-pop { border-radius: calc(var(--r-ctl) + 8px); }          /* settings: its close key (7 px corner) sits 8 px in */
+.b-steprow { border-radius: calc(6px + 6px); }              /* a Today step row holds its icon (6 px corner) 6 px in */
+.b-film-card { border-radius: 8px; }                         /* the filmstrip's cards run edge to edge in its 8 px window */
+.b-opt > i { border-radius: 3px; }                           /* an answer's key sits 11 px inside an 8 px corner: 8 - 11, held at 3 */
+
+/* ---------- NUMBERS THAT CHANGE keep still: tabular figures (tactic 1). JetBrains Mono's digits are already one
+   width, so this guards the fallback fonts and the Tektur face. ---------- */
+:is(.b-flap, .b-stats b, .b-count, .b-countnum, .b-num, .b-orbit-c, .b-score b, .b-station2 i, .b-chap i, .b-rung i,
+  .b-legend b, .b-summary b, .b-chip b, .b-steprow, .b-kicker, .b-hero-word, .sq-kit-n, .sq-term, .b-plate) { font-variant-numeric: tabular-nums; }
+
+/* ---------- TITLES WRAP IN BALANCE (tactic 6): no lonely last word; paragraphs avoid a one-word last line ---------- */
+:is(.b-h1, .b-h2, .b-headline, .b-sheettitle, .b-hero-word, .b-verdict, .b-q, .sq-recovery h1) { text-wrap: balance; }
+:is(.b-p, .b-small, .b-why, .b-hint, .b-note, .sq-note) { text-wrap: pretty; }
+
+/* ---------- TACTILE BUTTONS (tactic 10): on top of the press squash (sq-motion press), a lit top lip at rest; while
+   held, the lip goes dark and the shade moves to the top edge, as if the surface had sunk. A state, not a motion. ---------- */
+:is(.b-chipbtn, .sq-btn, .b-phonenav button, .b-steprow, .b-opt, .b-sheet .b-rowbtn) {
+  box-shadow: inset 0 1px 0 color-mix(in oklch, var(--rim) 9%, transparent); }
+.b-btn[data-kind="quiet"]:hover:not(:disabled) { box-shadow: inset 0 1px 0 color-mix(in oklch, var(--rim) 9%, transparent); }
+:is(.b-btn:not([data-kind="main"]), .b-chipbtn, .sq-btn, .b-phonenav button, .b-rowbtn, .b-steprow, .b-opt):active:not(:disabled) {
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / .35), inset 0 -1px 0 color-mix(in oklch, var(--rim) 10%, transparent); }
+.b-btn[data-kind="main"]:active:not(:disabled) {
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / .4), inset 0 -1px 0 rgb(255 255 255 / .25), 0 0 0 1px color-mix(in srgb, var(--actLo) 70%, transparent),
+    0 0 16px -2px color-mix(in srgb, var(--actHi) 45%, transparent); }
+
+/* ---------- GRADIENTS IN OKLCH (Reel 35 rule 4): the metal's middle stays metal, never a muddy grey ---------- */
+.b-rule { background: linear-gradient(in oklch 90deg, var(--signal), transparent 60%); }
+.b-btn[data-kind="main"]:not(:disabled):not([data-tone="smoked"]) {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .22) 0%, rgb(255 255 255 / .06) 48%, transparent 50%),
+    linear-gradient(in oklch 180deg, color-mix(in oklch, var(--actHi) 85%, white), var(--act) 55%, var(--actLo) 100%); }
+.b-btn[data-kind="main"]:hover:not(:disabled):not([data-tone="smoked"]) {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .3) 0%, rgb(255 255 255 / .08) 48%, transparent 50%),
+    linear-gradient(in oklch 180deg, color-mix(in oklch, var(--actHi) 70%, white) 0%, var(--actHi) 50%, var(--actLo) 100%); }
+
+/* ---------- MASKED SCROLL EDGES wherever content scrolls (tactic 9; Reel 35 rule 6). Round 2 faded the foot of the
+   Study card and Evidence; this fades BOTH ends, each only while there is more that way: the top edge appears once
+   the content has moved, the foot goes as the end arrives, and nothing fades when everything fits (the timeline is
+   idle). The glass never fades (it would take its own pane with it): only the scrolling content inside it. ---------- */
+@property --b-ft { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --b-fb { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes b-fadeboth { 0% { --b-ft: 0px; --b-fb: 28px; } 6% { --b-ft: 28px; } 94% { --b-fb: 28px; } 100% { --b-ft: 28px; --b-fb: 0px; } }
+@keyframes b-fadeside { 0% { --b-ft: 0px; --b-fb: 22px; } 8% { --b-ft: 22px; } 92% { --b-fb: 22px; } 100% { --b-ft: 22px; --b-fb: 0px; } }
+@supports (animation-timeline: scroll()) {
+  :is(.b-lessons, .b-read, .b-tiles, .sq-kit-body, .b-taskbody, .b-studycard > .b-col, .b-evbody, .b-railtrack ol) {
+    animation: b-fadeboth linear both; animation-timeline: scroll(self);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--b-ft), #000 calc(100% - var(--b-fb)), transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--b-ft), #000 calc(100% - var(--b-fb)), transparent); }
+  /* rows that scroll sideways: the dock on a narrow window and Guide's chapter strip */
+  :is(.b-dock, .b-chapters) {
+    animation: b-fadeside linear both; animation-timeline: scroll(self inline);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--b-ft), #000 calc(100% - var(--b-fb)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--b-ft), #000 calc(100% - var(--b-fb)), transparent); }
+}
+
+/* ---------- DARK-UI RULES (Reel 43) ---------- */
+/* light on dark glows and reads heavier, so the light strokes go a little thinner: the frame's corner brackets */
+@media (min-width: 1100px) {
+  .b-frame::before { border-width: 1.5px 0 0 1.5px; } .b-frame::after { border-width: 1.5px 1.5px 0 0; }
+  .b-frame > .b-br::before { border-width: 0 0 1.5px 1.5px; } .b-frame > .b-br::after { border-width: 0 1.5px 1.5px 0; }
+}
+/* grey-scale antialiasing (subpixel colour fringes show most on dark), and no faked bold */
+html { -moz-osx-font-smoothing: grayscale; font-synthesis-weight: none; }
+/* the dynamic viewport everywhere a height follows the window */
+.sq-recovery { margin-block: 10dvh; }
+.sq-scene { max-height: 52dvh; } .b-watch .sq-scene { max-height: 34dvh; }
+
+/* ---------- ICON SWAPS (Reel 35 rule 7, adapted): the rule blurs an icon out as it swaps; blur is a filter, and the house
+   rule allows only transform and opacity, so the new icon arrives from a slight scale and a fade instead ---------- */
+.b-soundbtn svg { animation: b-iconin .18s var(--ease) both; }
+@keyframes b-iconin { from { opacity: 0; scale: .7; } }
+html[data-motion="calm"] .b-soundbtn svg { animation: none; }
+
+/* ---------- ORIGIN-AWARE POPOVERS (tactic 7): Settings, the Field Kit and any menu grow from the button that opened
+   them. BetaFx's usePopoverOrigin sets the origin from the trigger and runs the grow (opacity + scale only, 180 ms,
+   strong ease-out); under Calm or reduced motion it does nothing and the panel is simply there. ---------- */
+:is(.b-pop, .sq-popover) { transform-origin: var(--pop-ox, 50%) var(--pop-oy, 0%); }
+
+/* ---------- SQUIRCLES, progressive enhancement only (Reel 34): where the browser draws continuous corners, cards,
+   panels and buttons get them; elsewhere the round corners stay. The radius goes up about a third, since a squircle
+   of the same radius reads tighter. ---------- */
+@supports (corner-shape: squircle) {
+  .b-app .b-glass, .b-app .b-sheet, html .sq-popover { corner-shape: squircle; border-radius: 16px; }
+  .b-pop { corner-shape: squircle; border-radius: calc((var(--r-ctl) + 8px) * 1.33); }
+  .b-app :is(.b-btn, .b-opt, .b-steprow, .b-rvrow, .b-flat, .b-tile, .b-chipbtn) { corner-shape: squircle; }
+  .b-app .b-btn:not(.b-close) { border-radius: 9px; } .b-app :is(.b-opt, .b-flat) { border-radius: 11px; } .b-app .b-steprow { border-radius: 15px; }
+}
+
+/* ---------- PILL GEOMETRY, the pi fix (Reel 49) — a TRIAL, off by default (the reference keeps it OPEN, §12.8): Look >
+   Trials > "Optical pill ends". A pill's round ends cut the corners its padding assumes, so a label looks closer to
+   the end than its padding says. The real radius is half the real height (never the clamped 999px); the area lost at
+   each end, r(1 - pi/4), is given back as end padding. Applied to Beta's true pills, at their real sizes. ---------- */
+html[data-trial-pills] .b-chip { --py: 3px; --px: 9px; --pill: calc(var(--py) + .5lh);
+  padding-inline: calc(var(--px) + var(--pill) * (1 - pi / 4)); border-radius: var(--pill); }
+html[data-trial-pills] .b-sheet .b-chip { padding: 2px 7px; border-radius: 4px; }   /* the sheet's chips are cut, not pills */
+html[data-trial-pills] .sq-kit-tls { --pill: calc(2px + .5lh); padding-inline: calc(6px + var(--pill) * (1 - pi / 4)); }
+html[data-trial-pills] .b-expand { --pill: calc(9px + .5lh); padding-inline: calc(20px + var(--pill) * (1 - pi / 4)); }
+@media (max-width: 760px) {
+  html[data-trial-pills] .b-phonenav button { --pill: 16px; padding-inline: calc(6px + var(--pill) * (1 - pi / 4)); }
+}
+/* the intro's Skip key: a label, then a key cap at the far end. The label's end gets the pi strip; the cap is pulled
+   into the round end so it sits concentric in it (its centre on the end circle's centre). */
+html[data-trial-pills] .b-open-skip { --pill: calc(9px + .5lh); padding-inline-start: calc(16px + var(--pill) * (1 - pi / 4)); padding-inline-end: 9px; }
+
+/* the Trials switches in Look */
+.b-trial { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; padding: 6px 10px;
+  border-radius: var(--r-ctl); border: 1px solid var(--border-interactive); background: transparent; color: var(--ink2); font: 500 12px var(--mono); text-align: left; cursor: pointer; }
+.b-trial > i { flex: none; position: relative; width: 30px; height: 16px; border-radius: 8px; border: 1px solid var(--border-interactive); }
+.b-trial > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--mute); transition: translate .2s var(--ease), background .2s; }
+.b-trial[aria-checked="true"] { color: var(--ink); }
+.b-trial[aria-checked="true"] > i { border-color: var(--focus-ring); }
+.b-trial[aria-checked="true"] > i::after { translate: 14px 0; background: var(--focus-ring); }
+html[data-motion="calm"] .b-trial > i::after { transition: none; }
+
+/* ---------- OPTICAL CENTRING (tactic 2), measured in the browser (B1 NOTES.md). The text glyphs (✕, ✓, digits) sit
+   within 0.15 px of their box's middle and are left alone. Three icons are not: the speaker's solid body is on its
+   left and only thin waves on its right, so a box-centred speaker reads left-heavy (moved 0.75 px right); the gear's
+   ink sits 0.47 px high and the Kit case 0.79 px high (each moved down by that much). A translate on the icon only. ---------- */
+.b-soundbtn svg { translate: .75px 0; }
+.b-gear { padding-top: 1px; }
+.b-app .b-rail .sq-kitbtn::before, .b-rail .sq-kitbtn svg { translate: 0 .75px; }
+.b-app .b-btn[data-shape="pill"] { border-radius: 10px; }
+@supports (corner-shape: squircle) { .b-app .b-btn[data-shape="pill"] { border-radius: 13px; } }

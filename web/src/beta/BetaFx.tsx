@@ -2,7 +2,7 @@
    them to Beta's components. */
 import { useEffect, useLayoutEffect, useRef, useState, type ElementType, type RefObject } from 'react';
 import { engine } from '../engine/engine';
-import { beatFreeIn, burst, drawLine, filmstrip, flap, flash, fx, glint, halftoneDissolve, heroWord, popIn, press, ripple, shiver, splitText, staggerReveal } from './sq-motion';
+import { beatFreeIn, burst, drawLine, EASE_OUT, filmstrip, flap, flash, fx, glint, halftoneDissolve, heroWord, popIn, motionOn, press, ripple, shiver, splitText, staggerReveal } from './sq-motion';
 import { claimedSince, cue, playUi, setSoundPref, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
 import type { Lab, Labs } from '../handson/labs';
 import type { Session } from '../study/useSession';
@@ -49,6 +49,76 @@ export function useUiSound() {
     addEventListener('click', onClick, true);
     return () => removeEventListener('click', onClick, true);
   }, []);
+}
+
+/**
+ * ORIGIN-AWARE POPOVERS (reference §3.1, tactic 7): a popover grows from the button that opened it, never out of thin
+ * air. The last [popovertarget] pressed is the trigger; when its popover opens, the grow's origin is set to the
+ * trigger's centre (in the popover's own box, clamped to its edges) and the panel scales up from 0.94 with a fade,
+ * 180 ms, strong ease-out. Opacity and transform only. Under Calm or reduced motion nothing runs: it is simply there.
+ * The panel is hidden for the instant between opening and the first measured frame, so it never flashes at full size.
+ */
+export function usePopoverOrigin() {
+  useEffect(() => {
+    let trigger: Element | null = null;
+    const onPress = (e: Event) => { const t = (e.target as Element | null)?.closest?.('[popovertarget]'); if (t) trigger = t; };
+    const onBefore = (e: Event) => {
+      const pop = e.target as HTMLElement, te = e as ToggleEvent;
+      if (te.newState !== 'open' || !motionOn() || !trigger || trigger.getAttribute('popovertarget') !== pop.id) return;
+      pop.style.opacity = '0';
+    };
+    const onToggle = (e: Event) => {
+      const pop = e.target as HTMLElement, te = e as ToggleEvent;
+      if (te.newState !== 'open' || pop.style.opacity !== '0') return;
+      const t = trigger!.getBoundingClientRect(), p = pop.getBoundingClientRect();
+      const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
+      pop.style.setProperty('--pop-ox', `${clamp(t.left + t.width / 2 - p.left, p.width)}px`);
+      pop.style.setProperty('--pop-oy', `${clamp(t.top + t.height / 2 - p.top, p.height)}px`);
+      pop.style.opacity = '';
+      pop.animate([{ opacity: 0, scale: '0.94' }, { opacity: 1, scale: '1' }], { duration: 180, easing: EASE_OUT });
+    };
+    addEventListener('pointerdown', onPress, true); addEventListener('keydown', onPress, true);
+    document.addEventListener('beforetoggle', onBefore, true); document.addEventListener('toggle', onToggle, true);
+    return () => {
+      removeEventListener('pointerdown', onPress, true); removeEventListener('keydown', onPress, true);
+      document.removeEventListener('beforetoggle', onBefore, true); document.removeEventListener('toggle', onToggle, true);
+    };
+  }, []);
+}
+
+/**
+ * TRIALS (proposals from the design reference, built OFF by default so Alei can switch them on and judge them live).
+ * Each is a flag on <html> (data-trial-<id>) that beta.css keys on; the choice is kept on this device, Beta only.
+ */
+const TRIALS_KEY = 'skillquest-beta:trials';
+export const TRIALS = [
+  { id: 'pills', name: 'Optical pill ends', note: 'Reel 49: padding that allows for the round ends' },
+] as const;
+type TrialId = (typeof TRIALS)[number]['id'];
+const readTrials = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(TRIALS_KEY) ?? '{}') ?? {}; } catch { return {}; } };
+export function TrialsSection() {
+  const [on, setOn] = useState(readTrials);
+  useEffect(() => {
+    for (const t of TRIALS) {
+      if (on[t.id]) document.documentElement.setAttribute(`data-trial-${t.id}`, ''); else document.documentElement.removeAttribute(`data-trial-${t.id}`);
+    }
+  }, [on]);
+  const flip = (id: TrialId) => {
+    const next = { ...on, [id]: !on[id] };
+    try { localStorage.setItem(TRIALS_KEY, JSON.stringify(next)); } catch { /* this visit only */ }
+    setOn(next);
+  };
+  return (
+    <section>
+      <h2 className="b-kicker">Trials</h2>
+      {TRIALS.map(t => (
+        <button key={t.id} type="button" role="switch" aria-checked={!!on[t.id]} className="b-trial" onClick={() => flip(t.id)}>
+          <span>{t.name}<span className="b-sr">, {t.note}</span></span><i aria-hidden="true" />
+        </button>
+      ))}
+      <p className="b-small">Proposals from the design notes, off until you try them. Saved on this device.</p>
+    </section>
+  );
 }
 
 /** the tick each word of a kinetic title lands with (brief 6.4: tick per word) */
