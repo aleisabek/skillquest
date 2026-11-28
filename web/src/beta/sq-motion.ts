@@ -47,13 +47,18 @@ function overlay(tag: 'div' | 'canvas' = 'div'): HTMLElement {
   return o;
 }
 const place = (o: HTMLElement, r: DOMRect) => Object.assign(o.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+/** keeps an overlay on its element while the page moves under it (a card gliding as its verdict opens) */
+function follow(o: HTMLElement, el: Element): void {
+  const step = () => { if (!o.isConnected) return; place(o, el.getBoundingClientRect()); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
 
 /** One ring pair around the element: scale 0.9 to 1.4 and fade 0.7 to 0 over 600 ms, the second ring 120 ms later. */
 export function ripple(el: Element, { color = fx('correct', '#39d98a'), dur = 600 }: { color?: string; dur?: number } = {}): void {
   if (!motionOn()) return;
   const r = el.getBoundingClientRect(), radius = getComputedStyle(el).borderRadius || '12px';
   [0, 120].forEach(delay => {
-    const ring = overlay(); place(ring, r);
+    const ring = overlay(); place(ring, r); follow(ring, el);
     Object.assign(ring.style, { border: `1.5px solid ${color}`, borderRadius: radius, boxShadow: `0 0 12px ${color}` });
     ring.animate([{ opacity: 0.7, transform: 'scale(0.9)' }, { opacity: 0, transform: 'scale(1.4)' }],
       { duration: dur, delay, easing: EASE_OUT, fill: 'backwards' }).finished.finally(() => ring.remove());
@@ -63,7 +68,7 @@ export function ripple(el: Element, { color = fx('correct', '#39d98a'), dur = 60
 /** The wrong-answer flash: a red wash over the pick, in and out in 200 ms. Standard feedback, kept small. */
 export function flash(el: Element, { color = fx('wrong', '#ff5c5c'), dur = 200 }: { color?: string; dur?: number } = {}): void {
   if (!motionOn()) return;
-  const r = el.getBoundingClientRect(), o = overlay(); place(o, r);
+  const r = el.getBoundingClientRect(), o = overlay(); place(o, r); follow(o, el);
   Object.assign(o.style, { background: color, borderRadius: getComputedStyle(el).borderRadius || '12px' });
   o.animate([{ opacity: 0 }, { opacity: 0.32, offset: 0.35 }, { opacity: 0 }], { duration: dur, easing: 'ease-out' })
     .finished.finally(() => o.remove());

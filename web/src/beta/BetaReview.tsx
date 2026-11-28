@@ -2,12 +2,14 @@
    mirror on the right: the mastery bar, the due flashcards, the Due / Fading / Open / Cleared filter and the list.
    Same state (review/journal.ts useReview) and the same words as Stable's Review (review/Review.tsx).
    One change from Stable, from the review: the mastery bar is always on the page, also when it is empty or all zero. */
+import { useRef } from 'react';
 import { pad } from '../shell/AppShell';
 import { dueCardCount } from '../state/record';
 import { Rich } from '../study/StudyStage';
 import { FILTERS, type Counts, type Review, type Row } from '../review/journal';
 import { useFlash } from './flash';
 import { Floor } from './BetaToday';
+import { useAnswerFx } from './BetaFx';
 
 const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
 const TONE: Record<Row['progress'], string> = { open: 'bad', due: 'due', done: 'ok' };
@@ -124,12 +126,14 @@ function Detail({ row }: { row: Row }) {
 
 function RetryCard({ r }: { r: Review }) {
   const { retry, row } = r;
+  const opts = useRef<HTMLDivElement>(null);
+  useAnswerFx(opts, row?.key ?? '', retry?.answered ? (r.right ? 'right' : 'wrong') : null);
   if (!retry || !row?.question) return null;
   return (
     <>
       <span className="b-kicker" data-tone="signal">{row.kind === 'fading' ? 'Fading · answer again' : 'Retry'}</span>
       <Rich html={row.question.prompt} className="b-q" />
-      <div className="b-opts" role="radiogroup" aria-label="Answer options">
+      <div ref={opts} className="b-opts" role="radiogroup" aria-label="Answer options">
         {retry.options.map((o, n) => {
           const st = !retry.answered ? (n === retry.picked ? 'picked' : 'idle') : o.right ? 'right' : n === retry.picked ? 'wrong' : 'rest';
           return (

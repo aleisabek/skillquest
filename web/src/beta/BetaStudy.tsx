@@ -5,6 +5,7 @@
    underlined. The same session, recording and words as Stable's study screen; only the layout and glass are Beta's. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Floor } from './BetaToday';
+import { useAnswerFx } from './BetaFx';
 import type { DomainTag, StudyItem } from '../data/model';
 import { plain } from '../data/model';
 import { cardFacts, quizFacts } from '../engine/engine';
@@ -54,6 +55,8 @@ function Head({ session }: { session: Session }) {
 
 function Body({ item, session, shown }: { item: StudyItem; session: Session; shown: boolean }) {
   const { state: s, dispatch } = session;
+  const opts = useRef<HTMLDivElement>(null);
+  useAnswerFx(opts, `${s.i}:${item.id}`, item.kind !== 'card' && s.revealed ? (s.results[s.i] ?? 'right') : null);
   if (item.kind === 'card') {
     if (shown) return (
       <div className="b-col">
@@ -90,7 +93,7 @@ function Body({ item, session, shown }: { item: StudyItem; session: Session; sho
     <div className="b-col">
       <span className="b-kicker" data-tone="signal">Question</span>
       <Rich html={item.prompt} className="b-q" />
-      <div className="b-opts" role="radiogroup" aria-label="Answer options">
+      <div ref={opts} className="b-opts" role="radiogroup" aria-label="Answer options">
         {item.options.map((o, n) => {
           const st = optionState(s, n, o.right);
           return (
