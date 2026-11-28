@@ -4,7 +4,8 @@
    Same state (guide/lessons.ts useGuide) and the same words as Stable's Guide (guide/Guide.tsx). Beta does not page a
    long section into columns: it never calls setParts, so a section is one page and scrolls inside its glass. */
 import { Floor } from './BetaToday';
-import { Kinetic, wordTick } from './BetaFx';
+import { Kinetic, PermSwitch, wordTick } from './BetaFx';
+import { lineReveal } from './sq-motion';
 import { useEffect, useRef, useState } from 'react';
 import { PATHS, type PathId } from '../drill/drills';
 import type { Lesson } from '../data/model';
@@ -12,7 +13,7 @@ import { engine } from '../engine/engine';
 import { CHAPTERS, CHAPTER_OF, chaptersOf } from '../guide/chapters';
 import { PAGE_TITLE, SCENE_REPLY, type Guide } from '../guide/lessons';
 import { SceneCaption, ScenePicture } from '../guide/Scene';
-import { PERM, PermInspector } from '../paths/perm';
+import { PERM } from '../paths/perm';
 import { pad } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
 
@@ -225,6 +226,24 @@ function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: 
   const [status] = engine.skillStatus(lesson.id);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.scrollTo?.({ top: 0 }); }, [lesson.id, page]);
+  /* B5 · B15 reveal, don't display, in the lesson's own order: prediction, then what happens, then the outcome. On a
+     Watch step the caption comes first and your choices after it; once you pick, the verdict arrives on its own. When
+     Spot or Say shows its answer, the answer's parts arrive one after another. Only the existing parts move (nothing
+     is added or reworded); no sound, because the press is the sound; never on first open; Calm shows it all at once. */
+  const was = useRef<{ key: string; step: number; picked: number | undefined; spot: boolean; say: boolean } | null>(null);
+  useEffect(() => {
+    const el = body.current, key = `${lesson.id}:${page}`;
+    const now = { key, step: guide.step, picked: guide.picked, spot: guide.spotShown, say: guide.sayShown };
+    const prev = was.current; was.current = now;
+    if (!el || !prev) return;
+    if (kind === 'watch' && (prev.key !== key || prev.step !== now.step)) {
+      lineReveal(el.querySelectorAll('.b-watch > :not(.b-asks):not(:first-child), .b-asks > .b-btn'), { delay: 60 });
+    } else if (kind === 'watch' && prev.picked === undefined && now.picked !== undefined) {
+      lineReveal(el.querySelectorAll('.b-watch > .b-verdict'));
+    } else if (prev.key === key && ((kind === 'spot' && !prev.spot && now.spot) || (kind === 'say' && !prev.say && now.say))) {
+      lineReveal(el.querySelectorAll('.b-reveal > *'));
+    }
+  }, [lesson.id, page, kind, guide.step, guide.picked, guide.spotShown, guide.sayShown]);
   return (
     <article className="b-glass b-deep b-col b-reader" data-z="near" data-lean="left" data-kind={kind} aria-label={lesson.name}>
       <div className="b-head">
@@ -258,7 +277,7 @@ function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: 
 function FileCard({ guide }: { guide: Guide }) {
   return (
     <aside className="b-glass b-deep b-col b-filecard" data-z="mid" data-lean="right" aria-label="File card">
-      <PermInspector key={guide.lesson?.id} passed={false} />
+      <PermSwitch key={guide.lesson?.id} passed={false} />
     </aside>
   );
 }

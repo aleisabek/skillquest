@@ -303,7 +303,7 @@ export function BetaApp() {
   const toStable = () => switchEdition('stable');
   let stage: ReactNode, dock: ReactNode;
   if (page === 'study') {
-    stage = <BetaStudyStage session={session} />;
+    stage = <BetaStudyStage session={session} onToday={() => go('today')} />;
     dock = <BetaStudyDock session={session} onRestart={() => changeTrack(trackId)} back={back} />;
   } else if (page === 'today') {
     const actions = { onLesson: openLesson, onReview: () => go('review'), onStudy: studyTrack, onLab: openLab, onStable: toStable };

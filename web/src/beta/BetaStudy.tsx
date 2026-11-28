@@ -115,16 +115,34 @@ function Body({ item, session, shown }: { item: StudyItem; session: Session; sho
   );
 }
 
-function Summary({ session }: { session: Session }) {
+/* B5 · B17 a diagnostic at the end, not a score screen: one line that reads the three counts as a verdict (the
+   session's own numbers, nothing new is worked out), then one next action. The recommendation itself is Today's (its
+   one next step, today/loop.ts); it is only made while Today is open, so the debrief hands you there rather than
+   working out a second one that could disagree. */
+function diagnose({ right, assisted, wrong }: Session): string {
+  const total = right + assisted + wrong;
+  if (!total) return 'Nothing was answered this time.';
+  if (!assisted && !wrong) return `All ${total} unaided. This set is holding.`;
+  if (wrong >= right + assisted) return `${wrong} of ${total} missed. This set needs another pass before it moves on.`;
+  return [wrong && `${wrong} missed`, assisted && `${assisted} needed a hint`].filter(Boolean).join(' and ') + `, out of ${total}. Those are the ones to look at again.`;
+}
+function Summary({ session, onToday }: { session: Session; onToday?: () => void }) {
   return (
-    <div className="b-col">
+    <div className="b-col b-debrief">
       <span className="b-kicker" data-tone="signal">Debrief</span>
       <p className="b-h1">Session done</p>
+      <p className="b-diagnosis">{diagnose(session)}</p>
       <div className="b-score">
         <div data-tone="ok"><b>{session.right}</b><span className="b-small">✓ right</span></div>
         <div data-tone="due"><b>{session.assisted}</b><span className="b-small">◐ with a hint</span></div>
         <div data-tone="bad"><b>{session.wrong}</b><span className="b-small">✕ missed</span></div>
       </div>
+      {onToday && (
+        <div className="b-nextact">
+          <span className="b-kicker">Next</span>
+          <button type="button" className="b-btn" onClick={onToday}>See your next step on Today →</button>
+        </div>
+      )}
       <p className="b-small">Recorded in this app's own save (<code>{STORAGE_KEY}</code>). A right answer after a hint is practice only. The current app's progress is not touched.</p>
     </div>
   );
@@ -234,18 +252,18 @@ function useFlip(revealed: boolean, flips: boolean) {
 }
 
 /* one card per item (the key), so a new card always starts face up without turning */
-function StudyCard({ session }: { session: Session }) {
+function StudyCard({ session, onToday }: { session: Session; onToday?: () => void }) {
   const { item, done, state: s } = session;
   const [shown, phase] = useFlip(s.revealed, item?.kind === 'card' && !done);
   return (
     <section className="b-glass b-col b-studycard" data-z="near" data-lean="left" data-flip={phase ?? undefined} aria-label="Study card">
       <Head session={session} />
-      {done || !item ? <Summary session={session} /> : <Body item={item} session={session} shown={item.kind === 'card' ? shown : s.revealed} />}
+      {done || !item ? <Summary session={session} onToday={onToday} /> : <Body item={item} session={session} shown={item.kind === 'card' ? shown : s.revealed} />}
     </section>
   );
 }
 
-export function BetaStudyStage({ session }: { session: Session }) {
+export function BetaStudyStage({ session, onToday }: { session: Session; onToday?: () => void }) {
   const { item, state: s, done } = session;
   // peek: you opened the tab yourself before answering. A new item folds it away again.
   const [peek, setPeek] = useState<boolean | null>(null);
@@ -276,7 +294,7 @@ export function BetaStudyStage({ session }: { session: Session }) {
   return (
     <div ref={stage} className="b-study b-pair" data-evidence={open ? 'open' : 'closed'}>
       <Floor />
-      <StudyCard key={`${item?.id ?? 'done'}:${s.i}`} session={session} />
+      <StudyCard key={`${item?.id ?? 'done'}:${s.i}`} session={session} onToday={onToday} />
       <Evidence session={session} open={open} onOpen={() => setPeek(true)} onClose={() => setPeek(false)} />
     </div>
   );

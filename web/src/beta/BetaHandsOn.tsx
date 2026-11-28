@@ -4,13 +4,13 @@
    Same state (handson/labs.ts useLabs) and the same words as Stable's Hands-on (handson/HandsOn.tsx). It keeps the rwx
    readout (PermInspector: Start state / After the fix), the run sheet, the Unverified badge and the 6-character code. */
 import { Floor } from './BetaToday';
-import { Kinetic, revealLines, useHandsOnFx, useLabPassedFx, useStack, wordTick } from './BetaFx';
+import { Kinetic, PermSwitch, revealLines, useHandsOnFx, useLabPassedFx, useParallax, useStack, wordTick } from './BetaFx';
 import { beatFreeIn, lineReveal } from './sq-motion';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { hintStage } from '../handson/HandsOn';
 import { LAB_SETUP, type Lab, type Labs, type TermLine } from '../handson/labs';
 import { TermLines, VerifyBadge } from '../motion/primitives';
-import { PERM, PermInspector, PermLabStep } from '../paths/perm';
+import { PERM, PermLabStep } from '../paths/perm';
 import { pad } from '../shell/AppShell';
 import { useFlash } from './flash';
 
@@ -104,7 +104,7 @@ function PermBits({ passed, labId }: { passed: string | undefined; labId: string
   const flash = useFlash(switched);
   return (
     <div className="b-permbits" data-flash={flash || undefined} onClickCapture={e => { const b = (e.target as HTMLElement).closest('.sq-seg button'); if (b && b.getAttribute('aria-pressed') !== 'true') setSwitched(n => n + 1); }}>
-      <PermInspector key={labId + (passed ? ':done' : '')} passed={!!passed} />
+      <PermSwitch key={labId + (passed ? ':done' : '')} passed={!!passed} />
     </div>
   );
 }
@@ -254,6 +254,7 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
   /* the whole lab laid out (the page may scroll), or the card fitted to the room; a new lab always starts fitted */
   const [full, setFullRaw] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  useParallax(root, full);
   useEffect(() => setFullRaw(false), [lab?.id]);
   useLabPassedFx(root, lab?.id, bench.passed);
   useHandsOnFx(bench, lab, root);
@@ -263,7 +264,10 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
     if (!v) root.current?.closest('.b-page')?.scrollTo({ top: 0 });
   };
   return (
-    <div ref={root} className="b-hands" data-tab={tab} data-full={full || undefined}>
+    /* B5 · §3.6 Stacked Depth: the three layers drift against the mouse by depth (the list least, the terminal most;
+       beta.css "B5"), paused while the whole lab is laid out to read. The room is the Apply room (data-action), so
+       the open lab's row wears the doing colour. */
+    <div ref={root} className="b-hands" data-tab={tab} data-full={full || undefined} data-action="apply">
       <Floor />
       <div className="b-hands-tabs b-seg" role="group" aria-label="Show">
         <button className="b-btn" data-size="s" aria-pressed={tab === 'labs'} onClick={() => show('labs')}>Labs</button>

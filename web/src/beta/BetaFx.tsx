@@ -5,6 +5,7 @@ import { engine } from '../engine/engine';
 import { beatFreeIn, burst, drawLine, EASE_OUT, filmstrip, flap, flash, fx, glint, halftoneDissolve, heroWord, type Film, holdIn, knock, lineReveal, M, popIn, motionOn, press, ripple, shakeOnce, shiver, sparkMark, splitText, staggerReveal } from './sq-motion';
 import { claimedSince, cue, playUi, refreshSoundLevel, runClaimed, setSoundLevel, setSoundPref, soundLevel, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
 import type { Lab, Labs } from '../handson/labs';
+import { PermInspector } from '../paths/perm';
 import type { Session } from '../study/useSession';
 
 /**
@@ -390,6 +391,36 @@ export function CalmScene({ on }: { on: boolean }) {
       <circle className="m" cx="17" cy="7" r="2.6" />
       <path className="sea" d="M2 15c2.5-4 5-4 7.5 0s5 4 7.5 0 4.5-4 5 0" />
     </svg>
+  );
+}
+/** B5 · the file: its access bits are wrong (a small cross at its corner) or fixed (a tick takes the cross's place) */
+export function FixScene({ on }: { on: boolean }) {
+  return (
+    <svg className="b-scene-fix" data-on={on || undefined} viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3.5h7l4 4v13H6z" /><path d="M13 3.5v4h4" />
+      <g className="k"><path d="M9 14.5l2 2 4-4.5" /></g>
+      <g className="x"><path d="M9.5 12l4.5 4.5M14 12l-4.5 4.5" /></g>
+    </svg>
+  );
+}
+/* B5 · A18 toggles as tiny worlds, for the one lab state switch there is: the access bits' "Start state / After the
+   fix". Stable's PermInspector is shared and keeps its own state, so it is left exactly as it is: Beta hides its two
+   segment buttons and puts a real switch above it, which presses the matching hidden button. The inspector's own
+   flip of the changed bits, its words and its saved behaviour are all Stable's. Callers key this by lab, as before. */
+export function PermSwitch({ passed }: { passed: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [after, setAfter] = useState(passed);
+  const set = (v: boolean) => {
+    const seg = root.current?.querySelectorAll<HTMLButtonElement>('.sq-seg button');
+    seg?.[v ? 1 : 0]?.click();
+    setAfter(v);
+  };
+  return (
+    <div ref={root} className="b-permswitch">
+      <WorldSwitch label="After the fix" checked={after} onChange={set} scene={<FixScene on={after} />}
+        note={after ? 'Showing the bits once the lab is fixed' : 'Showing the bits the lab starts with'} />
+      <PermInspector passed={passed} />
+    </div>
   );
 }
 /** a switch with its scene: label on the left, the scene and a knob on the right, a short line of state under it */

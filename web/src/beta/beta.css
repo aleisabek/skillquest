@@ -2410,3 +2410,41 @@ html[data-motion="calm"] .b-film[data-axis="x"] { overflow-x: auto; overflow-y: 
 .b-legend .b-flap [data-c]::before { content: none; }
 .b-film[data-axis="x"] .b-film-card { align-items: center; }
 .b-film[data-axis="x"] .b-film-card > span { flex: none; white-space: nowrap; }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   B5 · STUDY, HANDS-ON AND GUIDE (night build, design reference §3.6 Phosphor Terminal and Stacked Depth, §5 A18, B15,
+   B17). Colours come from B1's data-action and the existing tokens only; no new tints. Transform/translate and
+   opacity only; Calm and reduced motion show the finished state.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* Stacked Depth: the three layers drift against the mouse by depth, the back list least and the front terminal most.
+   useParallax sets --mx / --my on .b-hands; Calm, touch and "Read the whole lab" leave them unset, so nothing moves. */
+.b-hands > :is(.b-labs, .b-task, .b-term) { --par: 0px; translate: calc(var(--mx, 0) * var(--par)) calc(var(--my, 0) * var(--par) * .6); }
+.b-hands > .b-labs { --par: -2px; }
+.b-hands > .b-task { --par: -4px; }
+.b-hands > .b-term { --par: -7px; }
+.b-hands[data-full] > * { translate: none; }
+
+/* Phosphor Terminal: a block cursor at the end of the run sheet, blinking five times (under three flashes a second),
+   then resting lit. Calm and reduced motion show it lit and still. */
+.b-term .sq-term > span:last-child::after { content: ""; display: inline-block; width: .55em; height: 1.05em; margin-left: 3px; vertical-align: -.17em;
+  background: var(--signal); opacity: .75; animation: b-cursor 1.1s steps(1) .6s 5; }
+@keyframes b-cursor { 50% { opacity: 0; } }
+html[data-motion="calm"] .b-term .sq-term > span:last-child::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .b-term .sq-term > span:last-child::after { animation: none; } }
+
+/* A18 the access bits' state switch, as a tiny world: Stable's two segment buttons stay in the markup (the switch
+   presses them) but are not shown; the file's cross turns into a tick in the --m-toggle time */
+.b-permswitch { display: grid; gap: 10px; }
+.b-permswitch .sq-seg { display: none; }
+.b-permswitch > .b-world { max-width: 360px; }
+.b-scene-fix :is(.k, .x) { transition: transform var(--m-toggle) var(--ease), opacity var(--m-toggle) var(--ease); transform-origin: 12px 14.5px; }
+.b-scene-fix:not([data-on]) .k { opacity: 0; transform: scale(.35); }
+.b-scene-fix[data-on] .x { opacity: 0; transform: scale(.35) rotate(45deg); }
+.b-world[aria-checked="true"] .b-scene-fix { color: var(--ok); }
+html[data-motion="calm"] .b-scene-fix :is(.k, .x) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .b-scene-fix :is(.k, .x) { transition: none; } }
+
+/* B17 the Study debrief reads as a verdict with one next action, not a score screen */
+.b-diagnosis { margin: 0; font-size: 15px; color: var(--ink); }
+.b-nextact { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
