@@ -6,6 +6,7 @@
 import { Floor } from './BetaToday';
 import { Kinetic, PermSwitch, revealLines, useHandsOnFx, useLabPassedFx, useParallax, useStack, useTrialOn, wordTick } from './BetaFx';
 import { OrbitalCore } from './orbital/OrbitalCore';
+import { Devices } from './BetaDevices';
 import { beatFreeIn, lineReveal } from './sq-motion';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { hintStage } from '../handson/HandsOn';
@@ -116,24 +117,26 @@ function PermBits({ passed, labId }: { passed: string | undefined; labId: string
    Hints, the Path; one at a time. If what is shown runs past the card's foot it fades out there, and the glass tab at the
    foot lights: "Read the whole lab" lays every part out one under another and lets the page scroll (the list and the
    terminal stay put beside it); "Fit to screen" folds it back. A hint opened from the dock only turns to the Hints tab. */
-type Sec = 'brief' | 'bits' | 'hints' | 'path';
+type Sec = 'brief' | 'devices' | 'bits' | 'hints' | 'path';
 function Copy({ text, what, bench }: { text: string; what: string; bench: Labs }) {
   return <button type="button" className="b-copy" onClick={() => bench.copy(text)} aria-label={`Copy ${what}`} title={`Copy ${what}`}>⧉</button>;
 }
 
 function Task({ bench, lab, full, setFull, onStudy, onStable }:
   { bench: Labs; lab: Lab; full: boolean; setFull: (v: boolean) => void; onStudy: () => void; onStable: () => void }) {
-  const [sec, setSec] = useState<Sec>('brief');
+  const devices = useTrialOn('devices');   // B11 · the device diagram trial, off by default: it opens on Devices
+  const [sec, setSec] = useState<Sec>(devices ? 'devices' : 'brief');
   const [clipped, setClipped] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   /* a new lab opens on its brief */
-  useEffect(() => setSec('brief'), [lab.id]);
+  useEffect(() => setSec(devices ? 'devices' : 'brief'), [lab.id, devices]);
   const shown = bench.hintsShown, total = lab.hints.length;
   const last = useRef(shown);
   useEffect(() => { if (shown > last.current) setSec('hints'); last.current = shown; }, [shown]);
   const hints = total > 0 && !(bench.passed && shown === 0);
   const perm = lab.id === PERM.lab;
   const tabs: { id: Sec; name: string; meta: ReactNode }[] = [{ id: 'brief', name: 'Brief', meta: null }];
+  if (devices) tabs.push({ id: 'devices', name: 'Devices', meta: null });
   if (perm) tabs.push({ id: 'bits', name: 'Access bits', meta: null });
   if (hints) tabs.push({ id: 'hints', name: 'Hints', meta: <><b>{shown}</b>/{total}</> });
   if (perm) tabs.push({ id: 'path', name: 'Path', meta: bench.passed ? '3/3 ✓' : '3/3' });
@@ -163,7 +166,8 @@ function Task({ bench, lab, full, setFull, onStudy, onStable }:
       {/* (on a desktop the way to practise without WSL is in the lab list's setup note) */}
       <p className="b-small b-nowsl">No Ubuntu (WSL)? <button type="button" className="b-link" onClick={onStable}>Practice the same commands in the browser terminal ›</button></p>
     </>
-  ) : id === 'bits' ? <PermBits passed={bench.passed} labId={lab.id} />
+  ) : id === 'devices' ? <Devices lab={lab} copy={bench.copy} />
+    : id === 'bits' ? <PermBits passed={bench.passed} labId={lab.id} />
     : id === 'hints' ? <Hints bench={bench} lab={lab} />
     : <PermLabStep passed={bench.passed} onStudy={onStudy} />;
   return (

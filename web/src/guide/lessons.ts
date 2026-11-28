@@ -188,6 +188,9 @@ export function useGuide() {
     view, setView, select, readOn, readToday, markUnread, undoUnread, canUndoUnread,
     pages, page, kind, sub, parts, setParts, furthest: visit.furthest, dir: visit.dir,
     step, lastStep, picked: visit.picks[step], pick: (option: number) => setVisit(v => ({ ...v, picks: { ...v.picks, [step]: option } })),
+    /* B11 (Beta's Black Box trial): every prediction made on this visit, and a jump to one scene step (clamped). Stable
+       reads neither, so its Guide is unchanged. */
+    picks: visit.picks, goStep: (n: number) => setVisit(v => ({ ...v, step: Math.max(0, Math.min(lastStep, n)) })),
     spotShown: visit.spot, sayShown, recall: visit.recall, setRecall: (text: string) => setVisit(v => ({ ...v, recall: text })),
     returning: visit.returning, main, mainStep, back, canBack, nextUp,
     readCount: lessons.filter(l => readOn(l.id)).length,

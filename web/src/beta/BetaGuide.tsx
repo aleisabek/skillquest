@@ -4,7 +4,8 @@
    Same state (guide/lessons.ts useGuide) and the same words as Stable's Guide (guide/Guide.tsx). Beta does not page a
    long section into columns: it never calls setParts, so a section is one page and scrolls inside its glass. */
 import { Floor } from './BetaToday';
-import { Kinetic, PermSwitch, wordTick } from './BetaFx';
+import { Kinetic, PermSwitch, useTrialOn, wordTick } from './BetaFx';
+import { BLACK_BOX, BlackBox, useBlackBoxHold } from './BetaBlackBox';
 import { lineReveal } from './sq-motion';
 import { useEffect, useRef, useState } from 'react';
 import { PATHS, type PathId } from '../drill/drills';
@@ -87,7 +88,9 @@ function Chapters({ guide }: { guide: Guide }) {
 }
 
 function Watch({ guide }: { guide: Guide }) {
+  const blackBox = useTrialOn(BLACK_BOX);   // B11 · the Black Box trial, off by default
   const { scene, step, picked } = guide;
+  if (blackBox) return <BlackBox guide={guide} />;
   const now = scene?.steps[step];
   if (!scene || !now) return null;
   const ask = now.ask;
@@ -237,7 +240,7 @@ function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: 
     const prev = was.current; was.current = now;
     if (!el || !prev) return;
     if (kind === 'watch' && (prev.key !== key || prev.step !== now.step)) {
-      lineReveal(el.querySelectorAll('.b-watch > :not(.b-asks):not(:first-child), .b-asks > .b-btn'), { delay: 60 });
+      lineReveal(el.querySelectorAll('.b-watch > :not(.b-asks):not(.b-bb-deck):not(:first-child), .b-asks > .b-btn'), { delay: 60 });
     } else if (kind === 'watch' && prev.picked === undefined && now.picked !== undefined) {
       lineReveal(el.querySelectorAll('.b-watch > .b-verdict'));
     } else if (prev.key === key && ((kind === 'spot' && !prev.spot && now.spot) || (kind === 'say' && !prev.say && now.say))) {
@@ -307,6 +310,7 @@ const MAIN: Record<Guide['mainStep'], string> = {
 };
 export function BetaGuideDock({ guide }: { guide: Guide }) {
   const { pages, page } = guide;
+  const hold = useBlackBoxHold(guide);   // B11 · a sealed step holds the lesson until you predict
   const toList = () => {
     const list = document.querySelector<HTMLElement>('.b-lessons');
     if (list && !list.getClientRects().length) guide.setView('list');
@@ -320,8 +324,9 @@ export function BetaGuideDock({ guide }: { guide: Guide }) {
       </div>
       <button className="b-btn" data-kind="quiet" onClick={toList} title="The list of lessons">☰ Lessons</button>
       <button className="b-btn" disabled={guide.view === 'list' || !guide.canBack} onClick={guide.back}>‹ Back <kbd>←</kbd></button>
-      <button className="b-btn" data-kind="main" disabled={guide.mainStep === 'done' || guide.mainStep === 'no-match'} onClick={guide.main}>
-        {MAIN[guide.mainStep]} <kbd>Enter</kbd>
+      <button className="b-btn" data-kind="main" disabled={hold || guide.mainStep === 'done' || guide.mainStep === 'no-match'} onClick={guide.main}
+        title={hold ? 'Sealed: make your prediction first' : undefined}>
+        {hold ? 'Predict first' : MAIN[guide.mainStep]} <kbd>Enter</kbd>
       </button>
     </>
   );

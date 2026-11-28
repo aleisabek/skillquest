@@ -94,6 +94,8 @@ export function usePopoverOrigin() {
 const TRIALS_KEY = 'skillquest-beta:trials';
 export const TRIALS = [
   /* B10 (Alei, Nov 28): pill ends, the volume level and the type scale are now the defaults; the scan glow is gone */
+  { id: 'blackbox', name: 'Black Box: Watch as a recording', note: 'B11, the first of the five directions: on a lesson’s Watch pages the scene becomes a recording with a timeline; a prediction is a sealed mark that holds playback until you answer' },
+  { id: 'devices', name: 'Device diagram on Hands-on', note: 'B11, Codex’s idea rebuilt: a Devices tab on the lab card with a laptop, a server, a router and a firewall; each opens its part of the lab’s own brief' },
   { id: 'orbital', name: 'Orbital Core: Terminal skills map', note: 'B7 direction, built to review: a Skills map button on Hands-on opens the Terminal skills on rings around a core, glow showing each skill’s state' },
 ] as const;
 type TrialId = (typeof TRIALS)[number]['id'];

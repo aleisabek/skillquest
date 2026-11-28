@@ -277,7 +277,10 @@ export function BetaApp() {
       }
       if (page === 'guide') {
         if ((k === 'enter' || k === ' ') && el?.closest('button, summary')) return;
-        if (k === 'enter' || k === 'arrowright') guide.main();
+        /* B11 · the Black Box trial: a sealed step holds the lesson; Enter and → go to the prediction instead */
+        const seal = (k === 'enter' || k === 'arrowright') && document.querySelector('.b-bb-frame[data-sealed]');
+        if (seal) { e.preventDefault(); document.querySelector<HTMLButtonElement>('.b-bbox .b-asks > .b-btn')?.focus(); }
+        else if (k === 'enter' || k === 'arrowright') guide.main();
         else if (k === 'arrowleft') guide.back();
         return;
       }
