@@ -1970,3 +1970,28 @@ html[data-motion="calm"] .b-railpill-chev { transition: none; }
 /* the sound toggle sits in the top bar at every width (the gear hides beside the wide rail; this does not) */
 .b-soundbtn { display: inline-grid; place-items: center; min-width: 34px; padding-inline: 8px; color: var(--mute); }
 .b-soundbtn[data-live] { color: var(--signal); }
+/* MILESTONES, the filmstrip: a window two cards tall, the strip loops upward inside it (sq-motion filmstrip). Each
+   card carries its own gap (margin, not grid gap), so the strip's halfway point is exactly one full set. */
+.b-film { position: relative; height: 76px; overflow: hidden; border-radius: 8px; margin-top: 6px; outline-offset: 2px;
+  mask-image: linear-gradient(transparent, #000 20%, #000 80%, transparent); }
+.b-film:focus-visible { outline: 1px solid var(--signal); }
+.b-film-card { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; height: 30px; margin-bottom: 6px;
+  padding: 0 10px; border: 1px solid var(--line2); border-radius: 7px; background: var(--signalSoft); font-size: 12px; }
+.b-film-card > span { color: var(--mute); text-transform: uppercase; letter-spacing: .08em; font-size: 10.5px; }
+.b-film-card > b { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-motion="calm"] .b-film { overflow-y: auto; mask-image: none; }
+html[data-motion="calm"] .b-film-card[data-dup] { display: none; }
+
+/* THE HERO MOMENT (a new rank): the word in the middle of the screen, tiny and blurred to sharp (sq-motion heroWord);
+   a faint pixel scatter behind it (under 15%) and one Pulse Amber sparkle on the landing. Never over anything that
+   has to be read for long: it holds under a second and goes. */
+.b-hero { inset: 0 !important; width: auto !important; height: auto !important; display: grid; place-items: center; z-index: 70 !important; }
+.b-hero-scatter { position: absolute; inset: 0; opacity: 0; }
+.b-hero-scatter > i { position: absolute; width: 4px; height: 4px; background: var(--fx-practice); opacity: .12; }
+.b-hero-scatter > i:nth-child(3n) { background: var(--ink); opacity: .1; width: 3px; height: 3px; }
+.b-hero-text { position: relative; display: grid; justify-items: center; gap: 6px; padding: 18px 30px; border-radius: 14px;
+  background: color-mix(in srgb, var(--deep) 78%, transparent); box-shadow: 0 0 0 1px var(--line2), 0 0 60px color-mix(in srgb, var(--fx-practice) 18%, transparent); }
+.b-hero-kicker { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--signal); }
+.b-hero-word { font-family: var(--display); font-size: clamp(28px, 5vw, 56px); font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+.b-hero-spark { position: absolute; right: 10px; top: 8px; width: 18px; height: 18px; background: var(--fx-due);
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: 0; }

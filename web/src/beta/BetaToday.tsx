@@ -6,6 +6,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import { lessons } from '../data/model';
 import { engine } from '../engine/engine';
+import { Milestones } from './BetaFx';
 import type { CourseDayStatus } from '../legacy/loadLegacy';
 import { Icon, pad } from '../shell/AppShell';
 import { selectCourseDay, setExamDate, startCourse } from '../state/record';
@@ -190,7 +191,21 @@ function LoopTile({ t, a }: { t: Today; a: BetaTodayActions }) {
   );
 }
 
-function StreakTile({ t }: { t: Today }) {
+/* MILESTONES (Velotile brief, the filmstrip): what the saved progress has reached, from the engine's own numbers */
+function milestones(t: Today): { k: string; v: string }[] {
+  const S = engine.getState(), { r, next } = engine.rankOf(S.xp);
+  const lessonsRead = Object.keys(S.lessons ?? {}).length, labsPassed = Object.keys(S.labs ?? {}).length;
+  return [
+    { k: 'Rank', v: r[1] },
+    { k: 'Next rank', v: next ? `${next[0] - S.xp} XP to ${next[1]}` : 'top rank' },
+    { k: 'XP', v: String(S.xp) },
+    { k: 'Best streak', v: `${t.best} day${t.best === 1 ? '' : 's'}` },
+    { k: 'Lessons read', v: String(lessonsRead) },
+    { k: 'Labs passed', v: String(labsPassed) },
+  ];
+}
+
+function StreakTile({ t, more }: { t: Today; more: boolean }) {
   const n = { full: 0, part: 0, miss: 0, today: 0 };
   for (const c of t.strip) n[c.cell]++;
   return (
@@ -201,6 +216,7 @@ function StreakTile({ t }: { t: Today }) {
         {t.strip.map(c => <i key={c.day} data-s={CELL[c.cell]} data-now={c.cell === 'today' || undefined} title={`${c.day}: ${CELL_SAYS[c.cell]}`} />)}
       </div>
       <span className="b-small">A streak day needs the whole loop.</span>
+      <Milestones items={milestones(t)} on={more} />
     </div>
   );
 }
@@ -473,7 +489,7 @@ export function BetaTodayStage({ today: t, actions, more, setMore }: { today: To
         </header>
         <div ref={tiles} className="b-tiles">
           <LoopTile t={t} a={actions} />
-          <StreakTile t={t} />
+          <StreakTile t={t} more={more} />
           <ReviewsTile t={t} a={actions} />
           <TracksTile t={t} a={actions} />
           <LabTile t={t} a={actions} />

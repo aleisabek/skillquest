@@ -9,6 +9,10 @@ export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Beta sets html[data-motion] from Calm and the system setting together (BetaApp useCalm); either one stills all motion */
 export const motionOn = () => document.documentElement.dataset.motion !== 'calm' && !reduced();
+/* ONE EFFECT PER MOMENT: a hero beat (the dissolve, the hero word) marks when it ends; the next one waits for it */
+let beatUntil = 0;
+/** ms until the current hero beat is over (0 when none is running) */
+export const beatFreeIn = () => Math.max(0, beatUntil - performance.now());
 export const fx = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(`--fx-${name}`).trim() || fallback;
 
 /* ── KINETIC TYPE (§4.1) ─────────────────────────────────────────────────────────────────────────────────────── */
@@ -102,6 +106,7 @@ export function halftoneDissolve(el: Element, { dur = 480, cell = 14, color = fx
     cells.push({ x: (i + 0.5) * cell, y: (j + 0.5) * cell, t: 0.55 * h + 0.45 * (1 - edge), size: (0.18 + 0.32 * edge) * cell });
   }
   const t0 = performance.now(); let peaked = false;
+  beatUntil = t0 + dur;
   const frame = (now: number) => {
     const p = Math.min(1, (now - t0) / dur);
     g.clearRect(0, 0, r.width, r.height);
@@ -171,10 +176,12 @@ export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, 
  * The word starts tiny and soft in the centre and scales toward the viewer until sharp (the blur is the anticipation,
  * the sharp landing is the beat), holds, and goes. Behind it a faint pixel scatter (under 15%), and one four-point
  * sparkle in Pulse Amber on the landing. All of it is aria-hidden: the app says the news in words elsewhere.
- * Up to 800 ms to the landing. onLand fires on the landing frame. Returns the time to the landing (0 when off).
+ * Up to 800 ms to the landing (after `delay`, which lets a running beat finish first). onLand fires on the landing
+ * frame. Returns the time to the landing (0 when off).
  */
-export function heroWord(word: string, kicker: string, { land = 620, hold = 900, onLand }: { land?: number; hold?: number; onLand?: () => void } = {}): number {
+export function heroWord(word: string, kicker: string, { land = 620, hold = 900, delay = 0, onLand }: { land?: number; hold?: number; delay?: number; onLand?: () => void } = {}): number {
   if (!motionOn()) return 0;
+  beatUntil = performance.now() + delay + land + hold + 320;
   const box = overlay();
   box.className = 'b-hero';
   box.innerHTML = '<div class="b-hero-scatter"></div><div class="b-hero-text"><span class="b-hero-kicker"></span><b class="b-hero-word"></b><i class="b-hero-spark"></i></div>';
@@ -187,13 +194,13 @@ export function heroWord(word: string, kicker: string, { land = 620, hold = 900,
     scatter.appendChild(s);
   }
   const text = box.querySelector<HTMLElement>('.b-hero-text')!, spark = box.querySelector<HTMLElement>('.b-hero-spark')!;
-  scatter.animate([{ opacity: 0 }, { opacity: 1 }], { duration: land, easing: 'ease-out', fill: 'both' });
+  scatter.animate([{ opacity: 0 }, { opacity: 1 }], { duration: land, delay, easing: 'ease-out', fill: 'both' });
   text.animate([{ opacity: 0, transform: 'scale(0.18)', filter: 'blur(14px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }],
-    { duration: land, easing: EASE_OUT, fill: 'both' });
+    { duration: land, delay, easing: EASE_OUT, fill: 'both' });
   spark.animate([{ opacity: 0, transform: 'scale(0.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.2) rotate(45deg)', offset: 0.4 }, { opacity: 0, transform: 'scale(0.6) rotate(90deg)' }],
-    { duration: 260, delay: land, easing: 'ease-out', fill: 'both' });
-  const t = setTimeout(() => onLand?.(), land);
-  box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: land + hold, fill: 'forwards' })
+    { duration: 260, delay: delay + land, easing: 'ease-out', fill: 'both' });
+  const t = setTimeout(() => onLand?.(), delay + land);
+  box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: delay + land + hold, fill: 'forwards' })
     .finished.finally(() => { clearTimeout(t); box.remove(); });
-  return land;
+  return delay + land;
 }

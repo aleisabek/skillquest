@@ -1,7 +1,8 @@
 /* BETA FX: the React side of the Velotile layer. sq-motion.ts and sq-sound.ts are plain DOM; this file only wires
    them to Beta's components. */
 import { useEffect, useLayoutEffect, useRef, useState, type ElementType, type RefObject } from 'react';
-import { drawLine, flash, halftoneDissolve, ripple, splitText, staggerReveal } from './sq-motion';
+import { engine } from '../engine/engine';
+import { beatFreeIn, drawLine, filmstrip, flash, halftoneDissolve, heroWord, ripple, splitText, staggerReveal } from './sq-motion';
 import { cue, setSoundPref, soundPref, SOUND_EVENT } from './sq-sound';
 
 /** the tick each word of a kinetic title lands with (brief 6.4: tick per word) */
@@ -64,6 +65,56 @@ export function useLessonLineFx(rail: RefObject<HTMLElement | null>, track: read
     if (d) cue('whoosh');
     cue('tick', d);
   }, [rail, track]);
+}
+
+/* at most one hero moment per visit (brief 6.4) */
+let heroShown = false;
+/**
+ * A NEW RANK (Beta's level-up: the engine's ranks, src/content.js RANKS, unchanged): the rank's name scales up from
+ * tiny and blurred to sharp in the middle of the screen, under a riser that resolves into an impact on the landing.
+ * Upward only, once per visit; it waits for a halftone dissolve still running (a lab pass that brings a new rank).
+ * The engine's own toast already says "Rank up: …" in words, for everyone, Calm included.
+ */
+export function useRankUpFx(xp: number) {
+  const prev = useRef<number | null>(null);
+  useEffect(() => {
+    const was = prev.current; prev.current = xp;
+    if (was === null || heroShown || xp <= was) return;
+    const before = engine.rankOf(was).r, after = engine.rankOf(xp).r;
+    if (after[0] <= before[0]) return;
+    heroShown = true;
+    const delay = beatFreeIn() + 80, land = 620;
+    if (!heroWord(after[1], 'New rank', { delay, land })) return;
+    cue('riser', delay, land / 1000);
+    cue('impact', delay + land);
+  }, [xp]);
+}
+
+/**
+ * MILESTONES, the filmstrip (brief 4.3): small cards that loop upward through a window, about 24 s a pass, and stop
+ * while the pointer is on them or they hold focus. The loop itself is silent; a tick sounds as a card crosses the
+ * middle line, once per card each time the sheet opens. It runs only while `on` (the sheet is open). A list for
+ * screen readers says the same once; under Calm the cards simply stand in a column that scrolls by hand.
+ */
+export function Milestones({ items, on }: { items: readonly { k: string; v: string }[]; on: boolean }) {
+  const win = useRef<HTMLDivElement>(null), strip = useRef<HTMLDivElement>(null);
+  const sig = items.map(i => i.k + i.v).join('|');
+  useEffect(() => {
+    if (!on || !win.current || !strip.current) return;
+    return filmstrip(win.current, strip.current, { onCross: () => cue('tick') });
+  }, [on, sig]);
+  return (
+    <div ref={win} className="b-film" tabIndex={0} role="group" aria-label="Milestones">
+      <ul className="b-sr">{items.map(i => <li key={i.k}>{i.k}: {i.v}</li>)}</ul>
+      <div ref={strip} className="b-film-strip" aria-hidden="true">
+        {[...items, ...items].map((c, n) => (
+          <div key={n} className="b-film-card" data-card={n % items.length} data-dup={n >= items.length || undefined}>
+            <span>{c.k}</span><b>{c.v}</b>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** the learner's sound toggle, kept in step across every control that shows it */
