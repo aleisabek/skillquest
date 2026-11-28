@@ -1,0 +1,194 @@
+/* SQ-MOTION: the Velotile motion layer (brief 2026-11-28, §4 and §7.1), plain DOM, no React.
+   Every helper takes an element and an options object, animates transform and opacity only (WAAPI, so nothing is
+   left behind on the element when it ends), and does nothing under Calm or the system's reduced-motion setting: the
+   finished state is simply what is already on the page. Effects fire on learner events, never on a timeline.
+   Colours come from the --fx-* tokens in beta.css (the brief's draft action-colour mapping, §6.2), read at the moment
+   of the effect, so a recolour pass is a token change. */
+
+export const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Beta sets html[data-motion] from Calm and the system setting together (BetaApp useCalm); either one stills all motion */
+export const motionOn = () => document.documentElement.dataset.motion !== 'calm' && !reduced();
+export const fx = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(`--fx-${name}`).trim() || fallback;
+
+/* ── KINETIC TYPE (§4.1) ─────────────────────────────────────────────────────────────────────────────────────── */
+
+/** Splits a line into words (the spaces are kept as their own pieces so the line wraps as before). */
+export function splitText(text: string): string[] { return text.split(/(\s+)/).filter(Boolean); }
+
+export interface Reveal { stagger?: number; dur?: number; budget?: number; onWord?: (i: number, atMs: number) => void }
+/**
+ * WORD-BY-WORD REVEAL, the default kinetic-type move: the first word lands alone, the rest follow in reading order,
+ * then the line stays still. The words are the element's [data-w] children. Stagger at most 40 ms, and the whole
+ * reveal inside `budget` (UI: under 300 ms). onWord says when each word lands, for its tick.
+ * Returns the reveal's length in ms (0 when motion is off).
+ */
+export function staggerReveal(el: HTMLElement, { stagger = 40, dur = 180, budget = 280, onWord }: Reveal = {}): number {
+  const words = [...el.querySelectorAll<HTMLElement>('[data-w]')];
+  if (!words.length || !motionOn()) return 0;
+  const gap = words.length > 1 ? Math.min(stagger, (budget - dur) / (words.length - 1)) : 0;
+  words.forEach((w, i) => {
+    const delay = Math.round(i * gap);
+    w.animate([{ opacity: 0, transform: 'translateY(0.45em)' }, { opacity: 1, transform: 'none' }],
+      { duration: dur, delay, easing: EASE_OUT, fill: 'backwards' });
+    onWord?.(i, delay);
+  });
+  return Math.round((words.length - 1) * gap + dur);
+}
+
+/* ── RIPPLE OVALS (§4.4): the correct-answer confirmation ───────────────────────────────────────────────────── */
+
+/** A layer fixed over the page for one effect: it never takes part in layout, and it removes itself. */
+function overlay(tag: 'div' | 'canvas' = 'div'): HTMLElement {
+  const o = document.createElement(tag);
+  o.setAttribute('aria-hidden', 'true');
+  o.style.cssText = 'position:fixed;pointer-events:none;z-index:60;left:0;top:0;';
+  document.body.appendChild(o);
+  return o;
+}
+const place = (o: HTMLElement, r: DOMRect) => Object.assign(o.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+
+/** One ring pair around the element: scale 0.9 to 1.4 and fade 0.7 to 0 over 600 ms, the second ring 120 ms later. */
+export function ripple(el: Element, { color = fx('correct', '#39d98a'), dur = 600 }: { color?: string; dur?: number } = {}): void {
+  if (!motionOn()) return;
+  const r = el.getBoundingClientRect(), radius = getComputedStyle(el).borderRadius || '12px';
+  [0, 120].forEach(delay => {
+    const ring = overlay(); place(ring, r);
+    Object.assign(ring.style, { border: `1.5px solid ${color}`, borderRadius: radius, boxShadow: `0 0 12px ${color}` });
+    ring.animate([{ opacity: 0.7, transform: 'scale(0.9)' }, { opacity: 0, transform: 'scale(1.4)' }],
+      { duration: dur, delay, easing: EASE_OUT, fill: 'backwards' }).finished.finally(() => ring.remove());
+  });
+}
+
+/** The wrong-answer flash: a red wash over the pick, in and out in 200 ms. Standard feedback, kept small. */
+export function flash(el: Element, { color = fx('wrong', '#ff5c5c'), dur = 200 }: { color?: string; dur?: number } = {}): void {
+  if (!motionOn()) return;
+  const r = el.getBoundingClientRect(), o = overlay(); place(o, r);
+  Object.assign(o.style, { background: color, borderRadius: getComputedStyle(el).borderRadius || '12px' });
+  o.animate([{ opacity: 0 }, { opacity: 0.32, offset: 0.35 }, { opacity: 0 }], { duration: dur, easing: 'ease-out' })
+    .finished.finally(() => o.remove());
+}
+
+/* ── HALFTONE DISSOLVE (§4.2): a transition beat of its own, for a lab passed ───────────────────────────────── */
+
+/**
+ * A canvas of dots over the element's box. The box is cut into equal cells; each cell has ONE threshold (a hash of
+ * its place, pulled earlier toward the edges, where the field is densest), so the cells pop in a scattered order.
+ * First half: the dots pop in. Second half: they pop out the same way, and the page is there again. Dot size
+ * follows the tone (bigger at the edges). Under 500 ms; Holo Cyan on Void. onPeak fires as the field is full.
+ */
+export function halftoneDissolve(el: Element, { dur = 480, cell = 14, color = fx('practice', '#22d3ee'), onPeak }:
+  { dur?: number; cell?: number; color?: string; onPeak?: () => void } = {}): number {
+  if (!motionOn()) return 0;
+  const r = el.getBoundingClientRect();
+  if (r.width < 2 || r.height < 2) return 0;
+  const c = overlay('canvas') as HTMLCanvasElement; place(c, r);
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+  const g = c.getContext('2d');
+  if (!g) { c.remove(); return 0; }
+  g.scale(dpr, dpr); g.fillStyle = color;
+  const cols = Math.ceil(r.width / cell), rows = Math.ceil(r.height / cell);
+  const cells: { x: number; y: number; t: number; size: number }[] = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const cx = (i + 0.5) / cols, cy = (j + 0.5) / rows;
+    const edge = Math.max(Math.abs(cx - 0.5), Math.abs(cy - 0.5)) * 2;       // 0 in the middle, 1 at the rim
+    const h = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;  // one threshold per cell: floor(), not per pixel
+    cells.push({ x: (i + 0.5) * cell, y: (j + 0.5) * cell, t: 0.55 * h + 0.45 * (1 - edge), size: (0.18 + 0.32 * edge) * cell });
+  }
+  const t0 = performance.now(); let peaked = false;
+  const frame = (now: number) => {
+    const p = Math.min(1, (now - t0) / dur);
+    g.clearRect(0, 0, r.width, r.height);
+    const into = p < 0.5 ? p * 2 : 1, out = p < 0.5 ? 0 : (p - 0.5) * 2;
+    if (!peaked && p >= 0.5) { peaked = true; onPeak?.(); }
+    g.globalAlpha = 0.78;
+    g.beginPath();
+    for (const k of cells) if (k.t < into && k.t >= out) { g.moveTo(k.x + k.size, k.y); g.arc(k.x, k.y, k.size, 0, Math.PI * 2); }
+    g.fill();
+    if (p < 1) requestAnimationFrame(frame); else c.remove();
+  };
+  requestAnimationFrame(frame);
+  return dur;
+}
+
+/* ── DRAW-ON LINE (§4.5): the skill track's connection, drawn as a lesson is finished ───────────────────────── */
+
+/** A line that draws itself from one point to another (stroke-dashoffset, 400-600 ms), holds, then fades. */
+export function drawLine(from: Element, to: Element, { dur = 500, color = fx('practice', '#22d3ee'), hold = 500 }:
+  { dur?: number; color?: string; hold?: number } = {}): number {
+  if (!motionOn()) return 0;
+  const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+  if (!a.width || !b.width) return 0;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.style.cssText = `position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60;overflow:visible;filter:drop-shadow(0 0 4px ${color});`;
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  const x1 = a.left + a.width / 2, y1 = a.top + a.height / 2, x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  Object.entries({ x1, y1, x2, y2, stroke: color, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-dasharray': len })
+    .forEach(([k, v]) => line.setAttribute(k, String(v)));
+  svg.appendChild(line); document.body.appendChild(svg);
+  line.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: dur, easing: EASE_OUT, fill: 'both' });
+  svg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: dur + hold, fill: 'forwards' }).finished.finally(() => svg.remove());
+  return dur;
+}
+
+/* ── FILMSTRIP (§4.3): a strip twice its window's height, looped upward ─────────────────────────────────────── */
+
+/**
+ * Loops the strip upward (translateY 0 to -50%: the strip holds its cards twice) at `loop` ms per full pass,
+ * pausing while the window is hovered or holds focus. onCross fires once per card (by index) as it crosses the
+ * window's centre line. Returns a stop function. Under reduced motion it never moves (the first cards stay in view).
+ */
+export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, onCross }: { loop?: number; onCross?: (i: number) => void } = {}): () => void {
+  if (!motionOn()) return () => {};
+  const anim = strip.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-50%)' }], { duration: loop, iterations: Infinity, easing: 'linear' });
+  const pause = () => anim.pause(), play = () => { if (!win.matches(':hover') && !win.contains(document.activeElement)) anim.play(); };
+  win.addEventListener('pointerenter', pause); win.addEventListener('pointerleave', play);
+  win.addEventListener('focusin', pause); win.addEventListener('focusout', () => setTimeout(play));
+  let raf = 0; const crossed = new Set<number>();
+  const watch = () => {
+    const w = win.getBoundingClientRect(), mid = w.top + w.height / 2;
+    strip.querySelectorAll<HTMLElement>('[data-card]').forEach(card => {
+      const k = Number(card.dataset.card), r = card.getBoundingClientRect();
+      if (!crossed.has(k) && r.top <= mid && r.bottom >= mid && anim.playState === 'running') { crossed.add(k); onCross?.(k); }
+    });
+    raf = requestAnimationFrame(watch);
+  };
+  raf = requestAnimationFrame(watch);
+  return () => { anim.cancel(); cancelAnimationFrame(raf); win.removeEventListener('pointerenter', pause); win.removeEventListener('pointerleave', play); };
+}
+
+/* ── BLUR-TO-SHARP SCALE-UP (§4.1, beat 8): the one hero moment, a new rank ─────────────────────────────────── */
+
+/**
+ * The word starts tiny and soft in the centre and scales toward the viewer until sharp (the blur is the anticipation,
+ * the sharp landing is the beat), holds, and goes. Behind it a faint pixel scatter (under 15%), and one four-point
+ * sparkle in Pulse Amber on the landing. All of it is aria-hidden: the app says the news in words elsewhere.
+ * Up to 800 ms to the landing. onLand fires on the landing frame. Returns the time to the landing (0 when off).
+ */
+export function heroWord(word: string, kicker: string, { land = 620, hold = 900, onLand }: { land?: number; hold?: number; onLand?: () => void } = {}): number {
+  if (!motionOn()) return 0;
+  const box = overlay();
+  box.className = 'b-hero';
+  box.innerHTML = '<div class="b-hero-scatter"></div><div class="b-hero-text"><span class="b-hero-kicker"></span><b class="b-hero-word"></b><i class="b-hero-spark"></i></div>';
+  box.querySelector('.b-hero-kicker')!.textContent = kicker;
+  box.querySelector('.b-hero-word')!.textContent = word;
+  const scatter = box.querySelector<HTMLElement>('.b-hero-scatter')!;
+  for (let k = 0; k < 46; k++) {
+    const s = document.createElement('i');
+    s.style.cssText = `left:${(Math.abs(Math.sin(k * 91.7)) * 100).toFixed(1)}%;top:${(Math.abs(Math.cos(k * 37.3)) * 100).toFixed(1)}%;`;
+    scatter.appendChild(s);
+  }
+  const text = box.querySelector<HTMLElement>('.b-hero-text')!, spark = box.querySelector<HTMLElement>('.b-hero-spark')!;
+  scatter.animate([{ opacity: 0 }, { opacity: 1 }], { duration: land, easing: 'ease-out', fill: 'both' });
+  text.animate([{ opacity: 0, transform: 'scale(0.18)', filter: 'blur(14px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }],
+    { duration: land, easing: EASE_OUT, fill: 'both' });
+  spark.animate([{ opacity: 0, transform: 'scale(0.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.2) rotate(45deg)', offset: 0.4 }, { opacity: 0, transform: 'scale(0.6) rotate(90deg)' }],
+    { duration: 260, delay: land, easing: 'ease-out', fill: 'both' });
+  const t = setTimeout(() => onLand?.(), land);
+  box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: land + hold, fill: 'forwards' })
+    .finished.finally(() => { clearTimeout(t); box.remove(); });
+  return land;
+}

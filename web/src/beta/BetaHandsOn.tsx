@@ -4,6 +4,7 @@
    Same state (handson/labs.ts useLabs) and the same words as Stable's Hands-on (handson/HandsOn.tsx). It keeps the rwx
    readout (PermInspector: Start state / After the fix), the run sheet, the Unverified badge and the 6-character code. */
 import { Floor } from './BetaToday';
+import { Kinetic, wordTick } from './BetaFx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { hintStage } from '../handson/HandsOn';
 import { LAB_SETUP, type Lab, type Labs, type TermLine } from '../handson/labs';
@@ -157,7 +158,7 @@ function Task({ bench, lab, full, setFull, onStudy, onStable }:
       <div className="b-head">
         <div className="b-col" data-gap="s">
           <span className="b-kicker">{lab.level} · {lab.credits.join(' · ')}</span>
-          <h2 className="b-h1">{lab.title}</h2>
+          <Kinetic as="h2" className="b-h1" text={lab.title} onWord={wordTick} />
         </div>
         <span className="b-grow" />
         <VerifyBadge state={bench.state} />

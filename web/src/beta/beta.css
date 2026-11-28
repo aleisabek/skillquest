@@ -1956,3 +1956,14 @@ html[data-motion="calm"] .b-expand { transition: none; }
   filter: drop-shadow(0 0 7px color-mix(in srgb, var(--actHi) 95%, transparent)); }
 .b-railpill:focus-visible .b-railpill-hit { stroke: var(--signal); stroke-width: 1.5; }
 html[data-motion="calm"] .b-railpill-chev { transition: none; }
+
+/* ── THE VELOTILE LAYER (motion + sound brief, 2026-11-28; sq-motion.ts, sq-sound.ts, BetaFx.tsx) ────────────────
+   The effects' colours follow the ACTION, not the topic: the brief's draft mapping (§6.2), still to be confirmed by
+   Alei. They are used by the new effects only (ripple, flash, dots, drawn line, sparkle); the app's own role colours
+   above (--learn, --practice, --apply, --review, --miss) are the same five roles in softer tones and are unchanged. */
+:root {
+  --fx-learn: #9fb4c7; --fx-practice: #22d3ee; --fx-apply: #f5d04a; --fx-review: #39d98a; --fx-due: #ffb000;
+  --fx-correct: #39d98a; --fx-wrong: #ff5c5c; --fx-locked: #5b6b7a;
+}
+/* kinetic type: each word is its own box so it can rise on its own; the line wraps as before */
+.b-kw { display: inline-block; }

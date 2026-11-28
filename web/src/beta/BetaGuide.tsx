@@ -4,6 +4,7 @@
    Same state (guide/lessons.ts useGuide) and the same words as Stable's Guide (guide/Guide.tsx). Beta does not page a
    long section into columns: it never calls setParts, so a section is one page and scrolls inside its glass. */
 import { Floor } from './BetaToday';
+import { Kinetic, wordTick } from './BetaFx';
 import { useEffect, useRef, useState } from 'react';
 import { PATHS, type PathId } from '../drill/drills';
 import type { Lesson } from '../data/model';
@@ -229,7 +230,7 @@ function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: 
       <div className="b-head">
         <div className="b-col" data-gap="s">
           <span className="b-kicker">{lesson.area} · {levelsOf(lesson)} · practice score {engine.skillScore(lesson.id)}% ({status})</span>
-          <h2 className="b-h1">{lesson.name}</h2>
+          <Kinetic as="h2" className="b-h1" text={lesson.name} onWord={wordTick} />
         </div>
         <span className="b-grow" />
         <span className="b-chip" data-tone={guide.locked ? 'due' : read ? 'ok' : undefined}>
