@@ -25,7 +25,7 @@ import { BetaReviewDock, BetaReviewStage } from './BetaReview';
 import { BetaOpening, REPLAY_OPENING } from './BetaOpening';
 import { Nameplate } from './BetaNameplate';
 import { KitIcon, RailIcon } from './BetaIcons';
-import { SoundSection, SoundToggle, useLessonLineFx, useRankUpFx } from './BetaFx';
+import { SoundSection, SoundToggle, useLessonLineFx, useRankUpFx, useUiSound } from './BetaFx';
 
 export type Page = 'today' | 'study' | 'guide' | 'handson' | 'review';
 /* the five pages, in Stable's rail order (Stable's Job prep has no Beta page); their rail icons are Beta's own,
@@ -189,6 +189,7 @@ export function BetaApp() {
   const pill = useGlide<HTMLSpanElement>(navlist, '[aria-current="page"]', `${page}:${rail}`);
   useLessonLineFx(railEl, today.track);
   useRankUpFx(S.xp);
+  useUiSound();
   /* while the rail slides wider or narrower (.6s), every frame re-lays out the app; the page holds still meanwhile
      (data-railmoving: Today's fit-to-window waits instead of refitting on every frame, which made More for today
      stutter) and refits once when the rail has settled ('b-refit') */

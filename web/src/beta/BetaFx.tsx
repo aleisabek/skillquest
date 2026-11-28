@@ -3,7 +3,50 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ElementType, type RefObject } from 'react';
 import { engine } from '../engine/engine';
 import { beatFreeIn, drawLine, filmstrip, flash, halftoneDissolve, heroWord, ripple, splitText, staggerReveal } from './sq-motion';
-import { cue, setSoundPref, soundPref, SOUND_EVENT } from './sq-sound';
+import { cue, playUi, setSoundPref, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
+
+/**
+ * EVERY PRESS HAS A SOUND (one listener for the whole app). A tab in a row of tabs (rail pages, filters, section
+ * tabs, Look swatches) plays one tuned tick per tab moved over: one tab is one click, three tabs are three, rising
+ * when moving down or right, falling when moving up or left, spaced across the pill's 280 ms glide. A panel that
+ * opens or closes sounds like air rising or falling; Back falls; the main button rises; anything else clicks.
+ * The sound is chosen at the press and played on the next frame, so a feedback sound the press caused (a ding,
+ * a select, a flip) takes the moment instead.
+ */
+const PRESSABLE = 'button, a[href], summary, [role="button"], [role="tab"]';
+const isOn = (b: Element) => b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true' || b.hasAttribute('aria-current');
+export function useUiSound() {
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const el = (e.target as Element | null)?.closest?.(PRESSABLE);
+      if (!el || el.closest('.b-open')) return;
+      const since = performance.now();
+      const sibs = el.parentElement ? [...el.parentElement.children].filter(c => c.matches(PRESSABLE)) : [];
+      const from = sibs.findIndex(isOn), to = sibs.indexOf(el);
+      let run = 0, name: Cue = 'click';
+      if (sibs.length > 1 && from >= 0) { if (from === to) return; run = to - from; }
+      else if (el.hasAttribute('popovertarget')) {
+        const pop = document.getElementById(el.getAttribute('popovertarget') ?? '');
+        name = pop?.matches(':popover-open') ? 'close' : 'open';
+      } else if (el.hasAttribute('aria-expanded')) name = el.getAttribute('aria-expanded') === 'true' ? 'close' : 'open';
+      else if (el.matches('.b-close, .b-backto')) name = el.matches('.b-backto') ? 'back' : 'close';
+      else if (el.getAttribute('data-kind') === 'main') name = 'confirm';
+      requestAnimationFrame(() => {
+        if (!run) { playUi(name, since, { el }); return; }
+        const n = Math.abs(run), dir = Math.sign(run), gap = Math.min(70, 280 / n);
+        for (let k = 1; k <= n; k++) {
+          const idx = from + dir * k;
+          if (k === 1) playUi('nav', since, { el: sibs[idx], step: idx });
+          else cue('nav', (k - 1) * gap, { el: sibs[idx], step: idx });
+        }
+      });
+    };
+    /* capture phase: React moves aria-current to the new tab inside its own click handler, so the old tab must be
+       read before React sees the click */
+    addEventListener('click', onClick, true);
+    return () => removeEventListener('click', onClick, true);
+  }, []);
+}
 
 /** the tick each word of a kinetic title lands with (brief 6.4: tick per word) */
 export const wordTick = (_i: number, atMs: number): void => cue('tick', atMs);
@@ -85,7 +128,7 @@ export function useRankUpFx(xp: number) {
     heroShown = true;
     const delay = beatFreeIn() + 80, land = 620;
     if (!heroWord(after[1], 'New rank', { delay, land })) return;
-    cue('riser', delay, land / 1000);
+    cue('riser', delay, { dur: land / 1000 });
     cue('impact', delay + land);
   }, [xp]);
 }
@@ -166,11 +209,15 @@ export function SoundToggle({ calm }: { calm: boolean }) {
 export function Kinetic({ text, as: Tag = 'span', className, onWord }: { text: string; as?: ElementType; className?: string; onWord?: (i: number, atMs: number) => void }) {
   const ref = useRef<HTMLElement>(null);
   const cb = useRef(onWord); cb.current = onWord;
+  const was = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (ref.current) staggerReveal(ref.current, { onWord: (i, at) => cb.current?.(i, at) });
+    /* the words still arrive when the page opens, but silently: opening a page is the tabs' sound (one tick per tab
+       moved over); a title that changes on the page (the next lesson, another lab) ticks word by word */
+    const changed = was.current !== null && was.current !== text; was.current = text;
+    if (ref.current) staggerReveal(ref.current, changed ? { onWord: (i, at) => cb.current?.(i, at) } : {});
   }, [text]);
   return (
-    <Tag ref={ref} className={className}>
+    <Tag ref={ref} className={className} aria-label={text}>
       <span className="b-sr">{text}</span>
       <span aria-hidden="true">{splitText(text).map((w, i) => (/^\s+$/.test(w) ? w : <span key={i} className="b-kw" data-w>{w}</span>))}</span>
     </Tag>

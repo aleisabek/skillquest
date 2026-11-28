@@ -1995,3 +1995,33 @@ html[data-motion="calm"] .b-film-card[data-dup] { display: none; }
 .b-hero-word { font-family: var(--display); font-size: clamp(28px, 5vw, 56px); font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
 .b-hero-spark { position: absolute; right: 10px; top: 8px; width: 18px; height: 18px; background: var(--fx-due);
   clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); opacity: 0; }
+
+/* SLOPPY EDGES (Nov 28, Alei's screenshot): no browser scrollbar with arrow buttons inside the glass. Chromium uses a
+   slim steel thumb with no buttons (the standard scrollbar-width/color set above would override it, so they go back to
+   auto here); other browsers keep the thin standard bar. The rail and the chapter strip stay barless. */
+@supports selector(::-webkit-scrollbar) {
+  :is(.b-app, .b-pop) :not(.b-rail, .b-chapters), .b-page { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+  :is(.b-app, .b-pop) ::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
+  :is(.b-app, .b-pop) ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  :is(.b-app, .b-pop) ::-webkit-scrollbar-track, :is(.b-app, .b-pop) ::-webkit-scrollbar-corner { background: transparent; }
+  :is(.b-app, .b-pop) ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--signal) 26%, transparent); border-radius: 6px; }
+  :is(.b-app, .b-pop) ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--signal) 50%, transparent); }
+}
+/* a short window: the card pair never asks for more height than the page has (it made the whole page scroll by 3px) */
+.b-app:not([data-page="today"]) .b-pair { min-height: min(clamp(340px, calc(var(--room) - 80px), 520px), calc(var(--room) + 14px)); }
+/* the glow behind the card pair stays inside the page's bottom padding off Today (its -6% made short pages scroll 3px) */
+.b-app:not([data-page="today"]) .b-pair::before { bottom: max(-6%, -14px); }
+/* the Study card never slices its own text: the head stays put and only the body scrolls, inside the glass */
+.b-studycard { overflow: hidden; grid-template-rows: auto minmax(0, 1fr); }
+.b-studycard > .b-col { overflow-y: auto; min-height: 0; overscroll-behavior: contain; padding-bottom: 14px; }
+/* an inner scroller with more below fades out at its foot instead of cutting a line in half. The fade follows the
+   scroll itself: none when everything fits (the timeline is inactive), lifting as the end arrives. */
+@property --b-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes b-fadefoot { 0%, 92% { --b-fade: 30px; } 100% { --b-fade: 0px; } }
+@supports (animation-timeline: scroll()) {
+  .b-studycard > .b-col, .b-evbody {
+    animation: b-fadefoot linear both; animation-timeline: scroll(self);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--b-fade)), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--b-fade)), transparent);
+  }
+}

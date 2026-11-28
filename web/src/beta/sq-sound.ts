@@ -1,10 +1,17 @@
-/* SQ-SOUND: the Velotile sound layer (brief 2026-11-28, §5.4 and §7.1). Every sound is made in code with the Web Audio
-   API from two helpers, a gliding oscillator (tone) and filtered white noise (noise): no audio files, no downloads,
-   the same sound every time. One mix bus: bus -> high-pass 35 Hz -> compressor (-16 dB, 4:1) -> limiter -> soft clip
-   (never past 0.94) -> speakers. SFX only: no music bed, no voice.
-   ON by default; the learner's choice is kept on this device (prefs key, `sound`). Calm or the system's reduced-motion
-   setting keeps sound off, whatever the toggle says. The AudioContext is only made on the first user gesture, so
-   nothing can play before it. */
+/* SQ-SOUND: the sound layer (motion + sound brief, 2026-11-28, §5). Every sound is made in code with the Web Audio
+   API: no audio files, no downloads, the same sound every time.
+   THE CHAIN: each voice -> its stereo pan -> the bus, and a small share of it -> a short synthetic room (a convolver
+   whose impulse is decaying noise made here, so the hard glassy sounds get the air of a holographic room) -> the bus.
+   The bus -> high-pass 35 Hz -> compressor (-16 dB, 4:1) -> limiter -> soft clip (never past 0.94) -> speakers.
+   SFX only: no music bed, no voice.
+   AUDIO AIDS: a sound comes from where its action is (pan by the element's place across the screen); pitch says the
+   direction (forward and down a list rise, back and up fall); each tab of a list has its own note, so a jump of three
+   tabs is a run of three notes; right is a bright major chime, wrong a low soft thud, never a buzzer.
+   ONE SOUND PER EVENT: a feedback sound (a ding, a thud, a select, a flip...) claims the moment; the plain click a
+   press would also make is then dropped (playUi checks the claim).
+   ON by default; the choice is kept on this device (prefs key, `sound`). Calm or the system's reduced-motion setting
+   keeps sound off, whatever the toggle says. The AudioContext is made on the first real press, so nothing can play
+   before it. */
 import { motionOn } from './sq-motion';
 
 const PREFS = 'skillquest-web:prefs';
@@ -25,12 +32,12 @@ export const soundOn = () => (memo ??= soundPref()) && motionOn();
 export const SOUND_EVENT = EVENT;
 
 /* ── THE BUS ─────────────────────────────────────────────────────────────────────────────────────────────────── */
-let ctx: AudioContext | null = null, bus: GainNode | null = null, white: AudioBuffer | null = null;
+let ctx: AudioContext | null = null, bus: GainNode | null = null, room: GainNode | null = null, white: AudioBuffer | null = null;
 function build(): void {
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
-  bus = ctx.createGain(); bus.gain.value = 0.55;
+  bus = ctx.createGain(); bus.gain.value = 0.5;
   const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 35;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -16; comp.ratio.value = 4; comp.knee.value = 10; comp.attack.value = 0.004; comp.release.value = 0.2;
@@ -40,9 +47,19 @@ function build(): void {
   for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = 0.94 * Math.tanh(1.6 * x) / Math.tanh(1.6); }
   clip.curve = curve;
   bus.connect(hpf).connect(comp).connect(lim).connect(clip).connect(ctx.destination);
+  /* the same noise every time (a fixed seed), for the noise voices and the room */
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; };
   white = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-  const d = white.getChannelData(0);
-  let seed = 7; for (let i = 0; i < d.length; i++) { seed = (seed * 16807) % 2147483647; d[i] = (seed / 2147483647) * 2 - 1; }   // the same noise every time
+  const d = white.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = rnd();
+  /* the room: 0.8 s of stereo noise falling away (cubed), softened by a running average; heard at about 16% */
+  const len = Math.round(ctx.sampleRate * 0.8), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const ch = ir.getChannelData(c); let last = 0;
+    for (let i = 0; i < len; i++) { const v = rnd() * Math.pow(1 - i / len, 3); last = last * 0.55 + v * 0.45; ch[i] = last; }
+  }
+  const conv = ctx.createConvolver(); conv.buffer = ir;
+  room = ctx.createGain(); room.gain.value = 0.16;
+  room.connect(conv).connect(bus);
 }
 /* the first gesture makes (or wakes) the context. Capture phase, so the click that started it can already sound. */
 function unlock(e: Event): void {
@@ -53,59 +70,110 @@ function unlock(e: Event): void {
 for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(ev, unlock, { capture: true, passive: true });
 
 /* ── THE TWO HELPERS ─────────────────────────────────────────────────────────────────────────────────────────── */
-type Wave = OscillatorType;
-/** an oscillator gliding f0 -> f1 over dur, gain up in `attack` then down (exponential ramps never touch zero) */
-function tone(type: Wave, f0: number, f1: number, dur: number, peak: number, at = 0, attack = 0.005): void {
+interface Opt { at: number; pan: number; attack?: number; wet?: number; lp?: number }
+/** the voice's way out: its pan, then the dry bus and a share into the room */
+function out(node: AudioNode, o: Opt): void {
   if (!ctx || !bus) return;
-  const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type;
-  o.frequency.setValueAtTime(f0, t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+  const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan));
+  node.connect(p); p.connect(bus);
+  if (room && (o.wet ?? 1) > 0) { const s = ctx.createGain(); s.gain.value = o.wet ?? 1; p.connect(s).connect(room); }
+}
+function env(g: GainNode, t: number, peak: number, attack: number, dur: number): void {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(peak, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.05);
+}
+/** an oscillator gliding f0 -> f1 over dur, gain up in `attack` then down (exponential ramps never touch zero) */
+function tone(type: OscillatorType, f0: number, f1: number, dur: number, peak: number, o: Opt): void {
+  if (!ctx) return;
+  const t = ctx.currentTime + o.at, osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(f0, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+  env(g, t, peak, o.attack ?? 0.005, dur);
+  let last: AudioNode = osc.connect(g);
+  if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; last = g.connect(f); }
+  out(last, o); osc.start(t); osc.stop(t + dur + 0.05);
 }
 /** white noise through a filter whose frequency glides f0 -> f1 over dur, the same envelope */
-function noise(filter: BiquadFilterType, f0: number, f1: number, dur: number, peak: number, at = 0, attack = 0.005, q = 1): void {
-  if (!ctx || !bus || !white) return;
-  const t = ctx.currentTime + at, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+function noise(filter: BiquadFilterType, f0: number, f1: number, dur: number, peak: number, o: Opt & { q?: number }): void {
+  if (!ctx || !white) return;
+  const t = ctx.currentTime + o.at, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = white; s.loop = true;
-  f.type = filter; f.Q.value = q;
+  f.type = filter; f.Q.value = o.q ?? 1;
   f.frequency.setValueAtTime(f0, t);
   f.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(peak, t + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
+  env(g, t, peak, o.attack ?? 0.005, dur);
+  out(s.connect(f).connect(g), o); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
 }
 
-/* ── THE CUES (§5.3), one function each; the numbers are the brief's recipes ─────────────────────────────────── */
+/* ── THE CUES (§5.3) ─────────────────────────────────────────────────────────────────────────────────────────────
+   The brief's recipes are the base (click, pop, tick, ding, whoosh, riser, impact, stamp, sparkle); they are kept,
+   filtered and given the room so they sound like one glassy instrument, not a raw square wave. The rest are built
+   the same way for the moments the app has. `step` tunes a tick to its place in a list. */
+/* the list's notes: a pentatonic run (no clashing neighbours), low at the top of a list, high at the bottom */
+const NOTES = [784, 880, 1047, 1175, 1319, 1568, 1760, 2093];
+type Make = (o: Opt, step: number, dur: number) => void;
 const CUES = {
-  click: (at: number) => tone('square', 2400, 800, 0.06, 0.3, at),
-  pop: (at: number) => { tone('sine', 600, 900, 0.09, 0.5, at); noise('bandpass', 3000, 2000, 0.03, 0.08, at, 0.002, 2); },
-  tick: (at: number) => tone('square', 1800, 1800, 0.03, 0.25, at, 0.002),
-  ding: (at: number) => { tone('sine', 1320, 880, 0.5, 0.4, at); tone('sine', 2640, 1760, 0.5, 0.1, at); },
-  whoosh: (at: number) => noise('bandpass', 400, 2400, 0.35, 0.5, at, 0.35 * 0.55, 1.2),
-  /* a riser must resolve into a hit or a silence; its gain builds across the whole sweep */
-  riser: (at: number, dur = 1.5) => tone('sawtooth', 200, 1200, dur, 0.25, at, dur * 0.9),
-  impact: (at: number) => { tone('sine', 120, 40, 0.4, 0.8, at); noise('lowpass', 6000, 600, 0.25, 0.4, at, 0.002); tone('square', 900, 300, 0.05, 0.18, at); },
-  stamp: (at: number) => { tone('sine', 180, 60, 0.12, 0.5, at); noise('lowpass', 900, 200, 0.06, 0.25, at, 0.002); },
-  /* the wrong answer's low thud: the stamp, lower and softer, so it never feels like a punishment */
-  thud: (at: number) => { tone('sine', 140, 48, 0.14, 0.45, at); noise('lowpass', 500, 150, 0.06, 0.18, at, 0.002); },
-  sparkle: (at: number) => { tone('sine', 3200, 4400, 0.18, 0.12, at); tone('sine', 4800, 6200, 0.14, 0.06, at + 0.04); },
-  typewriter: (at: number) => { noise('highpass', 3500, 3500, 0.025, 0.2, at, 0.001); tone('square', 1100, 700, 0.02, 0.08, at, 0.001); },
-  shutter: (at: number) => { noise('bandpass', 2500, 1200, 0.03, 0.35, at, 0.001, 3); noise('bandpass', 1800, 900, 0.04, 0.3, at + 0.06, 0.001, 3); },
-} as const;
+  /* UI */
+  click: (o) => { tone('triangle', 2400, 800, 0.05, 0.18, { ...o, lp: 5000, wet: 0.4 }); noise('highpass', 6000, 6000, 0.012, 0.05, { ...o, attack: 0.001, wet: 0 }); },
+  tick: (o) => tone('square', 1800, 1800, 0.03, 0.12, { ...o, attack: 0.002, lp: 3800, wet: 0.5 }),
+  /* a tab passed over: a tuned glass blip, its note set by the tab's place */
+  nav: (o, step) => { const f = NOTES[Math.max(0, Math.min(NOTES.length - 1, step))] ?? 1047; tone('sine', f, f * 0.995, 0.06, 0.2, { ...o, attack: 0.002 }); tone('sine', f * 2, f * 2, 0.03, 0.05, { ...o, attack: 0.001, wet: 0.3 }); },
+  select: (o) => { tone('sine', 1100, 1180, 0.06, 0.22, { ...o, attack: 0.003 }); tone('triangle', 2200, 2200, 0.03, 0.05, { ...o, attack: 0.001, lp: 6000 }); },
+  /* the main button: a short rising two-step, a "go" */
+  confirm: (o) => { tone('sine', 660, 990, 0.09, 0.3, o); tone('sine', 1320, 1980, 0.12, 0.08, { ...o, at: o.at + 0.03 }); },
+  /* back: the same two-step falling */
+  back: (o) => { tone('sine', 990, 990, 0.06, 0.22, o); tone('sine', 740, 740, 0.08, 0.22, { ...o, at: o.at + 0.065 }); },
+  pop: (o) => { tone('sine', 600, 900, 0.09, 0.4, o); noise('bandpass', 3000, 2000, 0.03, 0.06, { ...o, attack: 0.002, q: 2 }); },
+  /* a panel opening: filtered air rising; closing: falling */
+  open: (o) => noise('bandpass', 500, 2600, 0.24, 0.32, { ...o, attack: 0.12, q: 1.4 }),
+  close: (o) => noise('bandpass', 2600, 500, 0.2, 0.26, { ...o, attack: 0.04, q: 1.4 }),
+  whoosh: (o) => noise('bandpass', 400, 2400, 0.35, 0.45, { ...o, attack: 0.35 * 0.55, q: 1.2 }),
+  /* a card turning over: a short sweep that lands on a tick */
+  flip: (o) => { noise('bandpass', 900, 3200, 0.16, 0.3, { ...o, attack: 0.08, q: 1.6 }); tone('sine', 1600, 1600, 0.03, 0.12, { ...o, at: o.at + 0.15, attack: 0.002 }); },
+  /* a hint: two soft high glints */
+  hint: (o) => { tone('sine', 1760, 2350, 0.14, 0.12, o); tone('sine', 2640, 3520, 0.12, 0.06, { ...o, at: o.at + 0.06 }); },
+  /* RIGHT: the brief's ding (1320 -> 880 with an octave above), plus a soft third under it: a major chord, bright */
+  ding: (o) => { tone('sine', 1320, 880, 0.5, 0.34, { ...o, wet: 1.4 }); tone('sine', 2640, 1760, 0.5, 0.08, o); tone('sine', 1663, 1109, 0.4, 0.07, { ...o, at: o.at + 0.02 }); },
+  /* WRONG: low and soft, never a buzzer */
+  thud: (o) => { tone('sine', 140, 48, 0.14, 0.42, { ...o, wet: 0.5 }); noise('lowpass', 500, 150, 0.06, 0.16, { ...o, attack: 0.002, wet: 0 }); },
+  /* a refused code: the thud with a short low growl under it */
+  error: (o) => { tone('sine', 150, 60, 0.16, 0.4, { ...o, wet: 0.4 }); tone('sawtooth', 110, 98, 0.14, 0.06, { ...o, lp: 600, wet: 0 }); },
+  stamp: (o) => { tone('sine', 180, 60, 0.12, 0.45, o); noise('lowpass', 900, 200, 0.06, 0.22, { ...o, attack: 0.002 }); },
+  /* a loop step or a milestone reached: the bright tail */
+  sparkle: (o) => { tone('sine', 3200, 4400, 0.18, 0.1, { ...o, wet: 1.6 }); tone('sine', 4800, 6200, 0.14, 0.05, { ...o, at: o.at + 0.04, wet: 1.6 }); },
+  riser: (o, _s, dur) => tone('sawtooth', 200, 1200, dur, 0.18, { ...o, attack: dur * 0.9, lp: 2600 }),
+  impact: (o) => { tone('sine', 120, 40, 0.4, 0.75, o); noise('lowpass', 6000, 600, 0.25, 0.36, { ...o, attack: 0.002 }); tone('square', 900, 300, 0.05, 0.14, { ...o, lp: 3000 }); },
+  /* one key of the code or the terminal: a dry, tiny key */
+  type: (o) => { noise('highpass', 3500, 3500, 0.02, 0.1, { ...o, attack: 0.001, wet: 0 }); tone('square', 1100, 700, 0.018, 0.035, { ...o, attack: 0.001, lp: 3000, wet: 0 }); },
+  shutter: (o) => { noise('bandpass', 2500, 1200, 0.03, 0.3, { ...o, attack: 0.001, q: 3 }); noise('bandpass', 1800, 900, 0.04, 0.26, { ...o, at: o.at + 0.06, attack: 0.001, q: 3 }); },
+} satisfies Record<string, Make>;
 export type Cue = keyof typeof CUES;
+/* the plain press sounds: dropped when a feedback sound has claimed the same moment */
+const UI = new Set<Cue>(['click', 'confirm', 'nav', 'tick', 'type', 'open', 'close']);
+let claimedAt = -1;
+
+export interface CueOpts { el?: Element | null; x?: number; dur?: number; step?: number }
+/** pan from a screen x (px): the left edge -0.45, the right edge +0.45 */
+const panOf = (o: CueOpts) => {
+  const x = o.x ?? (o.el ? (() => { const r = o.el.getBoundingClientRect(); return r.left + r.width / 2; })() : innerWidth / 2);
+  return (x / Math.max(1, innerWidth) * 2 - 1) * 0.45;
+};
 
 /**
  * Plays one cue, `inMs` from now (scheduled on the audio clock, so it lands with the motion). Silent when sound is
- * off, in Calm, under reduced motion, or before the first gesture. `dur` stretches a riser.
+ * off, in Calm, under reduced motion, or before the first gesture. `el` (or `x`) places it in the stereo field,
+ * `step` tunes a nav tick, `dur` stretches a riser.
  */
-export function cue(name: Cue, inMs = 0, dur?: number): void {
+export function cue(name: Cue, inMs = 0, o: CueOpts = {}): void {
+  if (!UI.has(name)) claimedAt = performance.now();
   /* a context that is still waking from this same gesture plays the cue as soon as it is awake */
   if (!soundOn() || !ctx || ctx.state === 'closed') return;
-  const at = Math.max(0, inMs) / 1000;
-  if (name === 'riser') CUES.riser(at, dur); else CUES[name](at);
+  CUES[name]({ at: Math.max(0, inMs) / 1000, pan: panOf(o) }, o.step ?? 0, o.dur ?? 1.5);
+}
+/** a plain press sound for something that happened at `since` (performance.now()): skipped if feedback claimed it */
+export function playUi(name: Cue, since: number, o: CueOpts = {}): void {
+  if (claimedAt >= since) return;
+  cue(name, 0, o);
 }
