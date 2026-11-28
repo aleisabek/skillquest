@@ -714,7 +714,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-sheet { position: absolute; inset: -8px -10px -4px; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; padding: 16px 20px 14px; border-radius: 12px;
   background: linear-gradient(168deg, color-mix(in srgb, var(--hover) 72%, transparent), color-mix(in srgb, var(--deep) 88%, transparent) 70%);
   border: 1px solid color-mix(in srgb, var(--rim) 16%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15);
+  -webkit-backdrop-filter: blur(16px) saturate(1.15); backdrop-filter: blur(16px) saturate(1.15);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 26%, transparent), inset 0 0 60px -30px color-mix(in srgb, var(--signal) 30%, transparent),
     0 0 0 1px rgba(0, 0, 0, .45), var(--shadow-3), 0 0 70px -34px color-mix(in srgb, var(--signal) 40%, transparent);
   transform-origin: 50% 70%;
@@ -2448,3 +2448,55 @@ html[data-motion="calm"] .b-scene-fix :is(.k, .x) { transition: none; }
 /* B17 the Study debrief reads as a verdict with one next action, not a score screen */
 .b-diagnosis { margin: 0; font-size: 15px; color: var(--ink); }
 .b-nextact { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   B6 · BUILD SPECS (night build, design reference §10.1–§10.4, §10.8, §10.9). Fixes found by the B6 audit.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+
+/* §10.1 contrast: a key hint is text, so it keeps its full colour (at .7 it fell to 3.06:1 on the smoked main
+   button; full, the same blue is about 5:1). It stays quieter through its size and thin border. */
+.b-btn kbd { opacity: 1; }
+/* §10.1 target size (WCAG 2.5.8): "More for today" was 19 px tall; the padding makes the hit area 25 px and the
+   negative margin keeps the line where it was */
+.b-hero .b-link { padding-block: 3px; margin-block: -3px; }
+/* §10.3 responsive, short windows (805×525 and the like): the Guide's lesson text was squeezed to 3 px and Hands-on's
+   task showed about 40 px, because the long panels kept ~74 px of floor clear under them and the lesson title took two
+   28 px lines. Under 640 px tall, the floor shows a sliver instead and the reader's title steps down a size, so the
+   text gets the room. Taller windows are unchanged. */
+@media (max-height: 640px) and (min-width: 761px) {
+  :is(.b-guide, .b-hands) { padding-bottom: 22px; }
+  :is(.b-guide, .b-hands) .b-lessons, .b-guide .b-reader { max-height: calc(var(--room) - 26px); }
+  .b-hands .sq-term { max-height: calc(var(--room) - 175px - 26px); }
+  .b-reader .b-h1 { font-size: 22px; }
+  .b-hands:not([data-full]) .b-task { height: calc(var(--room) - 26px); }
+}
+@media (max-height: 640px) and (min-width: 761px) and (max-width: 1023px) {
+  .b-hands:not([data-full]) .b-task { height: calc(var(--room) - 26px - 46px); }
+}
+/* the phone's Today is zoomed to fit, so the link's 25 px shrank to 19 px: on a touch screen it gets a deeper hit area */
+@media (max-width: 760px) { .b-hero .b-link { padding-block: 8px; margin-block: -8px; } }
+/* §10.2 performance: at most two will-change layers at once. Today kept three at rest and eleven with More for today
+   open (the sheet and its nine tiles); the two cards that swing keep theirs, the sheet and tiles compose on demand. */
+.b-sheet, .b-scene[data-view="more"] .b-sheet .b-tile { will-change: auto; }
+
+/* §10.4 TYPOGRAPHY AS TOKENS. The scale is a PROPOSAL (Major Third, 1.25, base 1 rem; the typeface is not chosen, so
+   the app's own faces stay). The tokens are defined for every page; Look › Trials › "Type scale 1.25, 12 px floor"
+   (off by default) applies them, in rem so the browser's text size setting scales the whole app. */
+:root {
+  --text-display: 2.5rem; --text-h1: 2rem; --text-h2: 1.6rem; --text-h3: 1.28rem;
+  --text-body: 1rem; --text-small: .875rem; --text-caption: .8rem; --text-terminal: .9375rem; --text-flap: 1.75rem;
+  --text-floor: .75rem;   /* 12 px: nothing smaller, at any width */
+}
+html[data-trial-typescale] .b-reader .b-h1, html[data-trial-typescale] .b-task .b-h1 { font-size: var(--text-h1); line-height: 1.15; }
+html[data-trial-typescale] :is(.b-read, .b-p, .b-q, .b-labsteps) { font-size: var(--text-body); line-height: 1.5; }
+html[data-trial-typescale] .b-small { font-size: var(--text-small); line-height: 1.45; }
+html[data-trial-typescale] :is(.b-kicker, .b-statlabel, .b-pill, .b-tag, .b-chap, .b-mission-word, .b-world-text small, .b-btn kbd, .b-lesson small, .sq-verify) { font-size: var(--text-floor); }
+html[data-trial-typescale] .sq-term { font-size: var(--text-terminal); line-height: 1.6; }
+html[data-trial-typescale] .b-rail .b-nav span { font-size: var(--text-floor); letter-spacing: 0; }
+/* the small tab labels (the legend's direct spans only: a Flap's digits inside it keep inheriting, see B4) */
+html[data-trial-typescale] :is(.b-evtab, .b-traytab, .b-expand, .b-decktab, .b-filmhold) :is(span, small), html[data-trial-typescale] .b-legend > span { font-size: var(--text-floor); }
+/* §10.9 / §3.5 Calm (SETTLED): "tilt off, cards sit flat". The cards' lean is a pose, not motion, but the settled spec
+   asks for flat cards under Calm and reduced motion, so the lean goes to zero there; the edge light stays. (The doubled
+   attribute outranks the Study pair's own lean rule.) */
+html[data-motion="calm"] .b-glass[data-lean][data-lean] { --lean: 0; }
+@media (prefers-reduced-motion: reduce) { .b-glass[data-lean][data-lean] { --lean: 0; } }

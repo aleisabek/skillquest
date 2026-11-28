@@ -119,8 +119,10 @@ function Body({ item, session, shown }: { item: StudyItem; session: Session; sho
    session's own numbers, nothing new is worked out), then one next action. The recommendation itself is Today's (its
    one next step, today/loop.ts); it is only made while Today is open, so the debrief hands you there rather than
    working out a second one that could disagree. */
-function diagnose({ right, assisted, wrong }: Session): string {
+function diagnose({ right, assisted, wrong, state }: Session): string {
   const total = right + assisted + wrong;
+  /* B6 · §10.8 an empty state says what is empty, not "done" */
+  if (!state.items.length) return 'This track has nothing to study yet. Pick another track at the top.';
   if (!total) return 'Nothing was answered this time.';
   if (!assisted && !wrong) return `All ${total} unaided. This set is holding.`;
   if (wrong >= right + assisted) return `${wrong} of ${total} missed. This set needs another pass before it moves on.`;
