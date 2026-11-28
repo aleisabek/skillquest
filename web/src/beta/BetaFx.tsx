@@ -97,6 +97,7 @@ export const TRIALS = [
   { id: 'scanglow', name: 'Scan light: centred glow', note: 'design reference 3.1, option b: a faint round glow behind the content area that slowly breathes' },
   { id: 'volume', name: 'Volume control', note: 'design reference 10.6, a proposal: a level slider under Sound in Settings, beside the on and off switch' },
   { id: 'typescale', name: 'Type scale 1.25, 12 px floor', note: 'design reference 10.4, a proposal: the Major Third scale as tokens in rem, and no text under 12 px' },
+  { id: 'orbital', name: 'Orbital Core: Terminal skills map', note: 'B7 direction, built to review: a Skills map button on Hands-on opens the Terminal skills on rings around a core, glow showing each skill’s state' },
 ] as const;
 type TrialId = (typeof TRIALS)[number]['id'];
 const readTrials = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(TRIALS_KEY) ?? '{}') ?? {}; } catch { return {}; } };
@@ -453,7 +454,7 @@ export function SoundSection({ calm }: { calm: boolean }) {
 }
 
 /** true while a Look › Trials flag is on (html[data-trial-<id>]) */
-function useTrialOn(id: string): boolean {
+export function useTrialOn(id: string): boolean {
   const read = () => document.documentElement.hasAttribute(`data-trial-${id}`);
   const [on, setOn] = useState(read);
   useEffect(() => {

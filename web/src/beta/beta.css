@@ -2500,3 +2500,75 @@ html[data-trial-typescale] :is(.b-evtab, .b-traytab, .b-expand, .b-decktab, .b-f
    attribute outranks the Study pair's own lean rule.) */
 html[data-motion="calm"] .b-glass[data-lean][data-lean] { --lean: 0; }
 @media (prefers-reduced-motion: reduce) { .b-glass[data-lean][data-lean] { --lean: 0; } }
+
+/* ============================================================================================================
+   B9 · ORBITAL CORE (opt-in trial, off by default: Look › Trials › "Orbital Core: Terminal skills map").
+   The Hands-on dock's "Skills map" opens a dialog: the Terminal skills on rings around a core (beta/orbital/).
+   State encoding (state.ts): practised = bright Practice cyan, its halo scaled by the practice score (--glow);
+   needs review = dim Due amber; not practised yet = dark and outlined (silence, not zero); locked = muted Locked.
+   Next up = a Learn-blue line from the core. Motion is transform and opacity only, and none under Calm.
+   ============================================================================================================ */
+.b-orb { width: min(1040px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px 20px 18px; border-radius: 16px;
+  color: var(--ink); background: #051714; border: 1px solid var(--line);   /* solid: the room's panel tone, so the page behind does not read through */
+  box-shadow: 0 24px 80px rgb(0 0 0 / .55); overflow: auto; }
+.b-orb::backdrop { background: rgb(2 8 9 / .72); }
+.b-orb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.b-orb-head h2 { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: center; }
+.b-orb-body-grid { display: grid; grid-template-columns: minmax(0, 600px) minmax(220px, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 760px) { .b-orb-body-grid { grid-template-columns: 1fr; } .b-orb { padding: 12px; } }
+.b-orb-svg { width: 100%; height: auto; display: block; max-height: calc(100dvh - 120px); }
+.b-orb-side { display: flex; flex-direction: column; gap: 14px; }
+.b-orb-sel { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; min-height: 108px; }
+.b-orb-plain b { color: var(--ink); }
+/* layers */
+.b-orb-rings circle { fill: none; stroke: var(--signal); stroke-opacity: .18; }
+.b-orb-spokes line { stroke: var(--signal); stroke-opacity: .12; transition: stroke-opacity .25s var(--ease); }
+.b-orb-spokes line[data-lit] { stroke-opacity: .85; }
+.b-orb-next { stroke: var(--fx-learn); stroke-width: 1.5; stroke-dasharray: 4 5; opacity: .7; }
+.b-orb-unlock { stroke: var(--fx-learn); stroke-width: 1.5; transform-box: fill-box; transform-origin: left center; }
+.b-orb-unlock[data-draw] { animation: b-orb-draw .9s var(--ease) both; }
+@keyframes b-orb-draw { from { transform: scaleX(0); } }
+.b-orb-core circle { fill: var(--panel, #051714); stroke: var(--fx-review); stroke-opacity: .6; }
+.b-orb-core text { fill: var(--ink); font-size: 12px; text-anchor: middle; }
+.b-orb-core text[data-sub] { fill: var(--mute); font-size: 10px; }
+/* nodes */
+.b-orb-node { cursor: pointer; outline: none; }
+.b-orb-node text { fill: var(--ink2, var(--ink)); font-size: 11px; text-anchor: middle; pointer-events: none; }
+.b-orb-body { transition: transform .3s var(--ease); }
+.b-orb-node:hover .b-orb-body, .b-orb-node:focus-visible .b-orb-body { transform: scale(1.12); }
+.b-orb-node:focus-visible .b-orb-disc { stroke: var(--fx-practice); stroke-width: 2.4; }
+.b-orb-node[data-selected] .b-orb-disc { stroke: var(--ink); stroke-width: 2; }
+.b-orb-node[data-next] .b-orb-disc { stroke: var(--fx-learn); stroke-width: 2; }
+.b-orb-node[data-pop] .b-orb-body { animation: b-orb-pop .6s var(--ease); }
+@keyframes b-orb-pop { 40% { transform: scale(1.45); } }
+.b-orb-halo { opacity: 0; }
+.b-orb-node[data-state="practised"] .b-orb-disc { fill: var(--fx-practice); }
+.b-orb-node[data-state="practised"] .b-orb-halo { fill: var(--fx-practice); opacity: calc(.12 + .3 * var(--glow, 1)); }
+.b-orb-node[data-state="decaying"] .b-orb-disc { fill: var(--fx-due); fill-opacity: .55; }
+.b-orb-node[data-state="decaying"] .b-orb-halo { fill: var(--fx-due); opacity: .1; }
+.b-orb-node[data-state="unmeasured"] .b-orb-disc { fill: var(--deep, #050f10); stroke: var(--signal); stroke-dasharray: 3 3; }
+.b-orb-node[data-state="locked"] .b-orb-disc { fill: var(--fx-locked-deep); stroke: var(--fx-locked); stroke-opacity: .5; }
+.b-orb-node[data-state="locked"] text { fill: var(--fx-locked); }
+/* legend */
+.b-orb-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; color: var(--ink2, var(--ink)); }
+.b-orb-legend li { display: flex; gap: 10px; align-items: center; }
+.b-orb-legend i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.b-orb-legend [data-state="practised"] i { background: var(--fx-practice); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fx-practice) 30%, transparent); }
+.b-orb-legend [data-state="decaying"] i { background: color-mix(in srgb, var(--fx-due) 55%, transparent); }
+.b-orb-legend [data-state="unmeasured"] i { border: 1px dashed var(--signal); }
+.b-orb-legend [data-state="locked"] i { background: var(--fx-locked-deep); border: 1px solid var(--fx-locked); }
+.b-orb-legend [data-state="next"] i { border-radius: 0; height: 0; border-top: 2px dashed var(--fx-learn); }
+/* Calm and reduced motion: nothing moves. The lit spoke stays (a state, not motion). */
+html[data-motion="calm"] :is(.b-orb-body, .b-orb-spokes line) { transition: none; }
+html[data-motion="calm"] :is(.b-orb-node[data-pop] .b-orb-body, .b-orb-unlock[data-draw]) { animation: none; }
+html[data-motion="calm"] :is(.b-orb-node:hover, .b-orb-node:focus-visible) .b-orb-body { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .b-orb-body, .b-orb-spokes line { transition: none; }
+  .b-orb-node[data-pop] .b-orb-body, .b-orb-unlock[data-draw] { animation: none; }
+  :is(.b-orb-node:hover, .b-orb-node:focus-visible) .b-orb-body { transform: none; }
+}
+/* the SVG shrinks to about half on a phone, so its text is drawn larger to stay legible (about 10 px on screen);
+   after the base rules so it wins */
+@media (max-width: 760px) {
+  .b-orb-node text { font-size: 19px; } .b-orb-core text { font-size: 20px; } .b-orb-core text[data-sub] { font-size: 14px; }
+}

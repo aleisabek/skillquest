@@ -4,7 +4,8 @@
    Same state (handson/labs.ts useLabs) and the same words as Stable's Hands-on (handson/HandsOn.tsx). It keeps the rwx
    readout (PermInspector: Start state / After the fix), the run sheet, the Unverified badge and the 6-character code. */
 import { Floor } from './BetaToday';
-import { Kinetic, PermSwitch, revealLines, useHandsOnFx, useLabPassedFx, useParallax, useStack, wordTick } from './BetaFx';
+import { Kinetic, PermSwitch, revealLines, useHandsOnFx, useLabPassedFx, useParallax, useStack, useTrialOn, wordTick } from './BetaFx';
+import { OrbitalCore } from './orbital/OrbitalCore';
 import { beatFreeIn, lineReveal } from './sq-motion';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { hintStage } from '../handson/HandsOn';
@@ -285,6 +286,7 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
 export function BetaHandsOnDock({ bench }: { bench: Labs }) {
   const { lab, labs, nextOpen } = bench;
   const total = lab?.hints.length ?? 0;
+  const orbital = useTrialOn('orbital');   // B9 · the Orbital Core trial, off by default
   const toCode = () => {
     bench.setView('lab');
     window.dispatchEvent(new Event('b-open-term'));
@@ -304,6 +306,7 @@ export function BetaHandsOnDock({ bench }: { bench: Labs }) {
       <div className="b-progress b-grow" aria-hidden="true">
         {labs.map(l => <i key={l.id} data-r={bench.passedOn(l.id) ? 'right' : bench.hintsOpened(l.id) > 0 ? 'assisted' : undefined} data-now={(l.id === lab?.id && !bench.passedOn(l.id)) || undefined} />)}
       </div>
+      {orbital && <OrbitalCore />}
       <button className="b-btn" data-kind="quiet" disabled={!lab} onClick={() => lab && bench.copy(`sq-lab start ${lab.id}`)} title="Copy the command that starts this lab" aria-label="Copy lab command">⧉ Copy</button>
       <button className="b-btn" disabled={!lab || bench.hintsShown >= total} onClick={bench.hint} aria-label={total > 0 ? `Hint, ${bench.hintsShown} of ${total} shown` : 'Hint'}>
         Hint {total > 0 && <b>{bench.hintsShown}/{total}</b>} <kbd>H</kbd>
