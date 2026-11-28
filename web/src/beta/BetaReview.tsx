@@ -42,7 +42,7 @@ function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDu
   const cardsDue = dueCardCount();
   return (
     <div className="b-deck">
-    <aside className="b-glass b-col b-rvlist" data-z="near" data-lean="right" aria-label="Mistake journal">
+    <aside className="b-glass b-deep b-col b-rvlist" data-z="near" data-lean="right" aria-label="Mistake journal">
       <MasteryBar c={r.total} />
       {cardsDue > 0 && (
         <div className="b-note" data-cards-due={cardsDue}>
@@ -176,7 +176,7 @@ export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Re
           </button>
         );
       })}
-      <section className="b-glass b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite" data-flash={answered || cleared || undefined}>
+      <section className="b-glass b-deep b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite" data-flash={answered || cleared || undefined}>
         {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
           : r.rows.length ? <p className="b-small">Choose an item in the list to see it or retry it.</p>
             : r.clear ? <NextReview r={r} /> : <p className="b-small">{EMPTY[r.filter]}</p>}

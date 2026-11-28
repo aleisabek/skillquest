@@ -225,7 +225,7 @@ function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: 
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.scrollTo?.({ top: 0 }); }, [lesson.id, page]);
   return (
-    <article className="b-glass b-col b-reader" data-z="near" data-lean="left" data-kind={kind} aria-label={lesson.name}>
+    <article className="b-glass b-deep b-col b-reader" data-z="near" data-lean="left" data-kind={kind} aria-label={lesson.name}>
       <div className="b-head">
         <div className="b-col" data-gap="s">
           <span className="b-kicker">{lesson.area} · {levelsOf(lesson)} · practice score {engine.skillScore(lesson.id)}% ({status})</span>
@@ -256,7 +256,7 @@ function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: 
 /** the file card: only on the permissions lesson, only on its "See it" pages */
 function FileCard({ guide }: { guide: Guide }) {
   return (
-    <aside className="b-glass b-col b-filecard" data-z="mid" data-lean="right" aria-label="File card">
+    <aside className="b-glass b-deep b-col b-filecard" data-z="mid" data-lean="right" aria-label="File card">
       <PermInspector key={guide.lesson?.id} passed={false} />
     </aside>
   );

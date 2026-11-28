@@ -122,7 +122,7 @@ function Task({ bench, lab, onStudy, onStable }: { bench: Labs; lab: Lab; onStud
   if (perm) tabs.push({ id: 'path', name: 'Path', meta: bench.passed ? '3/3 ✓' : '3/3' });
   const open = tabs.some(t => t.id === tray) ? tray : null;
   return (
-    <article className="b-glass b-col b-task" data-z="near" data-lean="left" data-tray={open || undefined} aria-label={lab.title}>
+    <article className="b-glass b-deep b-col b-task" data-z="near" data-lean="left" data-tray={open || undefined} aria-label={lab.title}>
       <div className="b-head">
         <div className="b-col" data-gap="s">
           <span className="b-kicker">{lab.level} · {lab.credits.join(' · ')}</span>
@@ -167,7 +167,7 @@ function Terminal({ bench, lab }: { bench: Labs; lab: Lab }) {
   const { lines, from, state } = bench;
   useEffect(() => { const el = term.current; if (el) el.scrollTop = from > 0 ? el.scrollHeight : 0; }, [lab.id, lines.length, from]);
   return (
-    <section className="b-glass b-term" data-z="front" data-settle aria-label="Terminal">
+    <section className="b-glass b-deep b-term" data-z="front" data-settle aria-label="Terminal">
       <div className="b-term-head" aria-hidden="true"><span className="b-term-name">Terminal</span><span>sq-lab · {lab.id}</span><span className="b-grow" /><i /><i /><i /></div>
       <TermLines key={lab.id} ref={term} lines={lines.map(termLine)} from={from} label={`Run sheet for ${lab.title}`} />
       {bench.passed ? (
