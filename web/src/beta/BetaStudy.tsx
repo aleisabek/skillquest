@@ -5,7 +5,7 @@
    underlined. The same session, recording and words as Stable's study screen; only the layout and glass are Beta's. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Floor } from './BetaToday';
-import { useAnswerFx } from './BetaFx';
+import { useAnswerFx, useStudyFx } from './BetaFx';
 import type { DomainTag, StudyItem } from '../data/model';
 import { plain } from '../data/model';
 import { cardFacts, quizFacts } from '../engine/engine';
@@ -253,6 +253,7 @@ export function BetaStudyStage({ session }: { session: Session }) {
   const open = peek ?? (done || s.revealed);
   // the floor starts a little above the question's foot (so the slab stands on it) and runs to the foot of the page
   const stage = useRef<HTMLDivElement>(null);
+  useStudyFx(session, stage);
   useLayoutEffect(() => {
     const el = stage.current, card = el?.querySelector<HTMLElement>('.b-studycard'); if (!el || !card) return;
     const page = el.closest<HTMLElement>('.b-page');

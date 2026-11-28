@@ -167,12 +167,14 @@ const panOf = (o: CueOpts) => {
  * `step` tunes a nav tick, `dur` stretches a riser.
  */
 export function cue(name: Cue, inMs = 0, o: CueOpts = {}): void {
-  if (!UI.has(name)) claimedAt = performance.now();
+  if (!UI.has(name) && inMs < 60) claimedAt = performance.now();   // a sound landing later leaves the press its own sound
   /* a context that is still waking from this same gesture plays the cue as soon as it is awake */
   if (!soundOn() || !ctx || ctx.state === 'closed') return;
   CUES[name]({ at: Math.max(0, inMs) / 1000, pan: panOf(o) }, o.step ?? 0, o.dur ?? 1.5);
 }
 /** a plain press sound for something that happened at `since` (performance.now()): skipped if feedback claimed it */
+/** true when a feedback sound claimed the moment at or after `since` */
+export const claimedSince = (since: number): boolean => claimedAt >= since;
 export function playUi(name: Cue, since: number, o: CueOpts = {}): void {
   if (claimedAt >= since) return;
   cue(name, 0, o);

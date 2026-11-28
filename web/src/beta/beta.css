@@ -2025,3 +2025,22 @@ html[data-motion="calm"] .b-film-card[data-dup] { display: none; }
     mask-image: linear-gradient(to bottom, #000 calc(100% - var(--b-fade)), transparent);
   }
 }
+/* a short window: the rail's lesson track is the part that gives way (it scrolls on its own, with the same fade at its
+   foot); the plate, the pages and Look always show. Before, the rail clipped station 03 and could hide Look. */
+.b-rail > * { flex-shrink: 0; }
+.b-rail > .b-railtrack { flex: 0 1 auto; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+.b-railtrack ol { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 6px; }
+.b-railtrack ol::-webkit-scrollbar { display: none; }
+@supports (animation-timeline: scroll()) {
+  .b-railtrack ol {
+    animation: b-fadefoot linear both; animation-timeline: scroll(self);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--b-fade)), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--b-fade)), transparent);
+  }
+}
+/* a figure in the top bar turns over character by character (Flap): each character a little card on its own */
+.b-flap [data-c] { display: inline-block; white-space: pre; transform-origin: 50% 0; backface-visibility: hidden; }
+@media (max-height: 640px) {
+  .b-app .b-rail .b-nav { padding-top: 5px; padding-bottom: 4px; gap: 3px; }
+  .b-app .b-rail > .b-railtrack { margin-top: 4px; padding-top: 8px; gap: 6px; }
+}

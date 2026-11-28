@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Nameplate } from './BetaNameplate';
+import { cue, type Cue, type CueOpts } from './sq-sound';
 
 /* BETA'S OPENING (Nov 27). Beta's own, in its glass-room style; Stable keeps its scan-beam opening (motion/Opening.tsx).
    The glass floor lights from the horizon, four glass panes rise off it, one per step of the daily loop (Learn,
@@ -58,6 +59,10 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
     const target = railPlate();
     const W = innerWidth, H = innerHeight;
     let ended = false, timer = 0;
+    /* THE INTRO'S SOUND (Nov 28, round 2), on timers so a skip silences what has not played yet. It is only heard on a
+       replay (Look and settings): on first load the browser allows no sound before the first press, by design. */
+    const timers: number[] = [];
+    const at = (ms: number, name: Cue, o?: CueOpts) => { timers.push(window.setTimeout(() => cue(name, 0, o), ms)); };
 
     /* the plate sits on the rail plate's exact box; it starts large in the middle of the room */
     if (target) {
@@ -79,7 +84,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
        finish: stop, then tell the parent it is over */
     const stop = () => {
       ended = true;
-      clearTimeout(timer);
+      clearTimeout(timer); timers.forEach(clearTimeout);
       removeEventListener('keydown', skip, true); removeEventListener('pointerdown', skip, true); removeEventListener('wheel', skip, true);
       anims.forEach(a => a.cancel());
       if (target) target.style.visibility = '';
@@ -90,6 +95,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
     const skip = () => {
       if (ended || skipping) return;
       skipping = true;
+      timers.forEach(clearTimeout);
       anims.forEach(a => a.pause());
       box.animate([{ opacity: getComputedStyle(box).opacity }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
       /* a timer, not the fade's promise: a page in the background does not run its animations, but it must still end */
@@ -116,7 +122,15 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
         { opacity: 1, transform: `translateX(${x}px) translateY(0) rotateX(0) rotateY(${tilt}deg)`, offset: 0.72, easing: GLIDE },
         { opacity: 0, transform: 'translateX(0) translateY(0) rotateX(0) rotateY(0) scale(.92)' },
       ], { duration: 1900, delay: 300 + i * 110 });
+      /* the step's picture leans toward you while its pane stands */
+      play(p.querySelector('.b-open-art'), [{ scale: '1' }, { scale: '1.09' }], { duration: 1500, delay: 500 + i * 110, easing: 'cubic-bezier(.25,.1,.25,1)' });
+      /* each pane lands on its own rising note of the list scale (Learn low, Review high) */
+      at(300 + i * 110 + 830, 'nav', { step: i * 2, x: W / 2 + x });
     });
+    at(0, 'open');                                   // the room powers up as the floor lights
+    at(1430, 'whoosh');                              // the panes slide together
+    at(1150, 'riser', { dur: 0.6 });                 // ... into the nameplate rising
+    at(1750, 'impact');
     /* 3. where the panes meet, the nameplate rises: the glass face, then the steel and brass letters, its halo
        swelling as a sheen crosses it */
     const LAND = 1750;
@@ -128,6 +142,10 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
     ], { duration: FULL - 300 - LAND, delay: LAND });
     w.querySelectorAll('.b-logo-s, .b-logo-q').forEach((c, i) => play(c, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
       { duration: 520, delay: LAND + 180 + i * 160, easing: EASE }));
+    [0, 1].forEach(i => at(LAND + 180 + i * 160 + 260, 'tick'));   // the steel and brass letters set in
+    at(LAND + 900, 'sparkle');                                     // the sheen crossing the plate
+    at(LAND + (FULL - 300 - LAND) * 0.78, 'whoosh');               // the plate flies home
+    if (target) at(FULL - 300, 'select', { el: target });          // and seats on the rail
     play(w.querySelector('.b-plate-sheen'), [{ transform: 'translateX(-160%) skewX(-20deg)' }, { transform: 'translateX(420%) skewX(-20deg)' }],
       { duration: 900, delay: LAND + 650, easing: 'cubic-bezier(.55, 0, .3, 1)' });
     play(w.querySelector('.b-open-halo'), [{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: .55, offset: 0.7 }, { opacity: 0 }],

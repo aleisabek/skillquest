@@ -204,3 +204,70 @@ export function heroWord(word: string, kicker: string, { land = 620, hold = 900,
     .finished.finally(() => { clearTimeout(t); box.remove(); });
   return delay + land;
 }
+
+/* ── ROUND 2 (Nov 28, Alei: every reactive moment gets its motion and its sound) ─────────────────────────────── */
+
+/** PRESS: a quick squash and spring back on whatever was pressed (the `scale` property, so the element's own transform
+    and transitions are untouched). 170 ms, well inside the 150-250 ms pop budget. */
+export function press(el: Element): void {
+  if (!motionOn() || !(el instanceof HTMLElement)) return;
+  el.animate([{ scale: '1' }, { scale: '0.955', offset: 0.35 }, { scale: '1' }], { duration: 170, easing: EASE_OUT });
+}
+
+/** POP-IN: a group arrives one after another (scale 0.94 and 6 px low to rest), stagger at most 30 ms, the whole group
+    inside `budget`. onEach says when each lands. Returns the length in ms (0 when motion is off). */
+export function popIn(els: Iterable<Element>, { stagger = 30, dur = 200, budget = 320, onEach }: { stagger?: number; dur?: number; budget?: number; onEach?: (i: number, atMs: number) => void } = {}): number {
+  const list = [...els].filter((e): e is HTMLElement => e instanceof HTMLElement);
+  if (!list.length || !motionOn()) return 0;
+  const gap = list.length > 1 ? Math.min(stagger, (budget - dur) / (list.length - 1)) : 0;
+  list.forEach((e, i) => {
+    const delay = Math.round(i * gap);
+    e.animate([{ opacity: 0, transform: 'translateY(6px) scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: dur, delay, easing: EASE_OUT, fill: 'backwards' });
+    onEach?.(i, delay);
+  });
+  return Math.round((list.length - 1) * gap + dur);
+}
+
+/** GLINT: one band of light sweeps across the element (a hint arriving, a code accepted): 520 ms, then gone. */
+export function glint(el: Element, { color = fx('apply', '#f5d04a'), dur = 520, delay = 0 }: { color?: string; dur?: number; delay?: number } = {}): void {
+  if (!motionOn()) return;
+  const o = overlay(); place(o, el.getBoundingClientRect()); follow(o, el);
+  Object.assign(o.style, { overflow: 'hidden', borderRadius: getComputedStyle(el).borderRadius || '10px' });
+  const band = document.createElement('i');
+  band.style.cssText = `position:absolute;top:-10%;bottom:-10%;left:0;width:38%;background:linear-gradient(100deg,transparent,color-mix(in srgb, ${color} 34%, transparent),transparent);`;
+  o.appendChild(band);
+  band.animate([{ transform: 'translateX(-110%)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'translateX(290%)', opacity: 0 }],
+    { duration: dur, delay, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'backwards' }).finished.finally(() => o.remove());
+}
+
+/** BURST: a few points of light leave the element's centre and fade (a loop step done, a session finished). */
+export function burst(el: Element, { color = fx('review', '#39d98a'), n = 7, radius = 26, dur = 560, delay = 0 }: { color?: string; n?: number; radius?: number; dur?: number; delay?: number } = {}): void {
+  if (!motionOn()) return;
+  const r = el.getBoundingClientRect(), o = overlay();
+  Object.assign(o.style, { left: `${r.left + r.width / 2}px`, top: `${r.top + r.height / 2}px`, width: '0', height: '0' });
+  let left = n;
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + 0.4, d = radius * (0.75 + ((k * 37) % 10) / 20), s = 2 + (k % 3);
+    const p = document.createElement('i');
+    p.style.cssText = `position:absolute;left:${-s / 2}px;top:${-s / 2}px;width:${s}px;height:${s}px;border-radius:50%;background:${color};box-shadow:0 0 6px ${color};`;
+    o.appendChild(p);
+    p.animate([{ transform: 'translate(0,0) scale(1.2)', opacity: 1 }, { transform: `translate(${(Math.cos(a) * d).toFixed(1)}px,${(Math.sin(a) * d).toFixed(1)}px) scale(0.3)`, opacity: 0 }],
+      { duration: dur, delay: delay + k * 12, easing: EASE_OUT, fill: 'backwards' }).finished.finally(() => { if (--left === 0) o.remove(); });
+  }
+}
+
+/** SPLIT-FLAP: each changed character turns over on its top edge, one after another, like a departures board. */
+export function flap(chars: readonly HTMLElement[], { stagger = 35, dur = 220, delay = 0 }: { stagger?: number; dur?: number; delay?: number } = {}): number {
+  if (!chars.length || !motionOn()) return 0;
+  chars.forEach((c, i) => c.animate(
+    [{ transform: 'perspective(120px) rotateX(-90deg)', opacity: 0.2 }, { transform: 'perspective(120px) rotateX(12deg)', opacity: 1, offset: 0.7 }, { transform: 'none', opacity: 1 }],
+    { duration: dur, delay: delay + i * stagger, easing: EASE_OUT, fill: 'backwards' }));
+  return delay + (chars.length - 1) * stagger + dur;
+}
+
+/** SHIVER: a short sideways shake for a refused input, 4 px and settling, 260 ms (a "no" without a buzzer). */
+export function shiver(el: Element): void {
+  if (!motionOn() || !(el instanceof HTMLElement)) return;
+  el.animate([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '-2px' }, { translate: '1px' }, { translate: '0' }], { duration: 260, easing: 'ease-out' });
+}
+

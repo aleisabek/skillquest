@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import { lessons } from '../data/model';
 import { engine } from '../engine/engine';
-import { Milestones } from './BetaFx';
+import { Milestones, useLoopFx } from './BetaFx';
 import type { CourseDayStatus } from '../legacy/loadLegacy';
 import { Icon, pad } from '../shell/AppShell';
 import { selectCourseDay, setExamDate, startCourse } from '../state/record';
@@ -145,8 +145,10 @@ function Orbit({ t, a, size = 'l' }: { t: Today; a?: BetaTodayActions; size?: 'l
 }
 
 function Dial({ t, a }: { t: Today; a: BetaTodayActions }) {
+  const dial = useRef<HTMLElement>(null);
+  useLoopFx(t.steps, t.full, dial);
   return (
-    <section className="b-glass b-dial b-slab" data-z="near" data-lean="right" aria-label="Today’s loop">
+    <section ref={dial} className="b-glass b-dial b-slab" data-z="near" data-lean="right" aria-label="Today’s loop">
       <Orbit t={t} a={a} />
       {t.steps.some(s => s.state === 'clear') && <p className="b-small b-dial-note">Reviews: nothing due, so that step counts</p>}
     </section>

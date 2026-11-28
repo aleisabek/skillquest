@@ -25,7 +25,7 @@ import { BetaReviewDock, BetaReviewStage } from './BetaReview';
 import { BetaOpening, REPLAY_OPENING } from './BetaOpening';
 import { Nameplate } from './BetaNameplate';
 import { KitIcon, RailIcon } from './BetaIcons';
-import { SoundSection, SoundToggle, useLessonLineFx, useRankUpFx, useUiSound } from './BetaFx';
+import { Flap, SoundSection, SoundToggle, useLessonLineFx, useRankUpFx, useUiSound } from './BetaFx';
 
 export type Page = 'today' | 'study' | 'guide' | 'handson' | 'review';
 /* the five pages, in Stable's rail order (Stable's Job prep has no Beta page); their rail icons are Beta's own,
@@ -369,7 +369,7 @@ export function BetaApp() {
           <span className="b-sr">SkillQuest · {label}</span>
           {back && <button className="b-btn b-backto" data-size="s" data-kind="quiet" onClick={back.on} title={`Back to ${back.label} (Esc)`}>‹ <span>Back to</span> {back.label}</button>}
           <div className="b-stats" aria-label="Numbers for this page">
-            {stats.map(x => <span key={x.label} className="b-stat" data-tone={x.tone} data-wide={x.wide || undefined}><span className="b-statlabel">{x.label}</span> <b>{x.value}</b></span>)}
+            {stats.map(x => <span key={x.label} className="b-stat" data-tone={x.tone} data-wide={x.wide || undefined}><span className="b-statlabel">{x.label}</span> <Flap value={x.value} sound={x.label === 'XP'} /></span>)}
           </div>
           <span className="b-top-end">
             {page === 'study' && (

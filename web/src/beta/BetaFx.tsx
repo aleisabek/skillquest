@@ -2,8 +2,10 @@
    them to Beta's components. */
 import { useEffect, useLayoutEffect, useRef, useState, type ElementType, type RefObject } from 'react';
 import { engine } from '../engine/engine';
-import { beatFreeIn, drawLine, filmstrip, flash, halftoneDissolve, heroWord, ripple, splitText, staggerReveal } from './sq-motion';
-import { cue, playUi, setSoundPref, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
+import { beatFreeIn, burst, drawLine, filmstrip, flap, flash, fx, glint, halftoneDissolve, heroWord, popIn, press, ripple, shiver, splitText, staggerReveal } from './sq-motion';
+import { claimedSince, cue, playUi, setSoundPref, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
+import type { Lab, Labs } from '../handson/labs';
+import type { Session } from '../study/useSession';
 
 /**
  * EVERY PRESS HAS A SOUND (one listener for the whole app). A tab in a row of tabs (rail pages, filters, section
@@ -21,6 +23,7 @@ export function useUiSound() {
       const el = (e.target as Element | null)?.closest?.(PRESSABLE);
       if (!el || el.closest('.b-open')) return;
       const since = performance.now();
+      if (!(el as HTMLButtonElement).disabled) press(el);
       const sibs = el.parentElement ? [...el.parentElement.children].filter(c => c.matches(PRESSABLE)) : [];
       const from = sibs.findIndex(isOn), to = sibs.indexOf(el);
       let run = 0, name: Cue = 'click';
@@ -33,11 +36,11 @@ export function useUiSound() {
       else if (el.getAttribute('data-kind') === 'main') name = 'confirm';
       requestAnimationFrame(() => {
         if (!run) { playUi(name, since, { el }); return; }
+        if (claimedSince(since)) return;   // the press made its own sound (an option's select): no run of ticks under it
         const n = Math.abs(run), dir = Math.sign(run), gap = Math.min(70, 280 / n);
         for (let k = 1; k <= n; k++) {
           const idx = from + dir * k;
-          if (k === 1) playUi('nav', since, { el: sibs[idx], step: idx });
-          else cue('nav', (k - 1) * gap, { el: sibs[idx], step: idx });
+          cue('nav', (k - 1) * gap, { el: sibs[idx], step: idx });
         }
       });
     };
@@ -222,4 +225,123 @@ export function Kinetic({ text, as: Tag = 'span', className, onWord }: { text: s
       <span aria-hidden="true">{splitText(text).map((w, i) => (/^\s+$/.test(w) ? w : <span key={i} className="b-kw" data-w>{w}</span>))}</span>
     </Tag>
   );
+}
+
+/**
+ * STUDY, every step of a question with its own motion and sound (keys and clicks alike, since it follows the session):
+ *   pick an option: a glass select blip, placed where the option is;
+ *   take a hint: two high glints and a band of amber light across the hint (or the option it ruled out);
+ *   flip a recall card: the sweep that lands on a tick, timed with the card turning;
+ *   rate a card: Got it stamps it (a low, firm thump), Again falls back (the Back two-step);
+ *   a new question: its options pop in one after another;
+ *   the session finished: the summary pops in, a sparkle, and a burst of light from the card.
+ */
+export function useStudyFx(session: Session, stage: RefObject<HTMLElement | null>) {
+  const { state: s, item, done } = session;
+  const prev = useRef<{ i: number; picked: number | null; hinted: boolean; revealed: boolean; done: boolean; kind?: string } | null>(null);
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = { i: s.i, picked: s.picked, hinted: s.hinted, revealed: s.revealed, done, kind: item?.kind };
+    const root = stage.current;
+    if (!was || !root) return;
+    const opts = () => root.querySelectorAll('.b-studycard .b-opt');
+    const rated = () => { if (was.kind === 'card' && was.revealed) cue(s.results[was.i] === 'wrong' ? 'back' : 'stamp'); };
+    if (done && !was.done) {
+      rated();
+      const card = root.querySelector('.b-studycard');
+      const t = popIn(root.querySelectorAll('.b-studycard > :not(.b-head) > *'), { stagger: 40, budget: 420, dur: 220 });
+      cue('sparkle', t * 0.6);
+      if (card) burst(card, { delay: t * 0.6, n: 9, radius: 60 });
+      return;
+    }
+    if (s.i !== was.i) { rated(); popIn(opts()); return; }
+    if (s.picked !== null && s.picked !== was.picked && !s.revealed) cue('select', 0, { el: opts()[s.picked] });
+    if (s.hinted && !was.hinted) {
+      cue('hint');
+      requestAnimationFrame(() => { const h = root.querySelector('.b-studycard .b-hint, .b-studycard .b-opt[data-state="out"]'); if (h) glint(h, { color: fx('due', '#ffb000') }); });
+    }
+    if (item?.kind === 'card' && s.revealed && !was.revealed) cue('flip');
+  }, [s.i, s.picked, s.hinted, s.revealed, done]);   // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/**
+ * HANDS-ON, the bench answering back:
+ *   each character typed into the code box: a dry, tiny key;
+ *   a refused code: the box shivers, a red flash, and the low error growl;
+ *   a hint opened: the hint glints in amber, with two high glints;
+ *   new lines in the terminal: a key tick per line as each one prints (20 ms apart, as the lines arrive).
+ * Opening or switching a lab is quiet here (that is the tabs' sound).
+ */
+export function useHandsOnFx(bench: Labs, lab: Lab | undefined, root: RefObject<HTMLElement | null>) {
+  const prev = useRef<{ id?: string; code: string; rejected?: string | null; hints: number; lines: number } | null>(null);
+  useEffect(() => {
+    const was = prev.current;
+    const now = { id: lab?.id, code: bench.code, rejected: bench.rejected, hints: bench.hintsShown, lines: bench.lines.length };
+    prev.current = now;
+    const el = root.current;
+    if (!was || !el || was.id !== now.id) return;
+    const input = el.querySelector('.b-code');
+    if (now.code.length > was.code.length) cue('type', 0, { el: input });
+    if (now.rejected && now.rejected !== was.rejected) {
+      if (input) { shiver(input); flash(input); }
+      cue('error', 0, { el: input });
+    }
+    if (now.hints > was.hints) {
+      cue('hint');
+      requestAnimationFrame(() => { const h = el.querySelector('.b-hintlist li[data-age="new"]'); if (h) glint(h); });
+    }
+    if (now.lines > was.lines) {
+      const term = el.querySelector('.b-term');
+      for (let k = 0; k < Math.min(16, now.lines - was.lines); k++) cue('type', k * 20, { el: term });
+    }
+  }, [lab?.id, bench.code, bench.rejected, bench.hintsShown, bench.lines.length]);   // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/* the loop steps already seen done in this visit, so coming back to Today celebrates only what is new */
+let loopSeen: Set<string> | null = null;
+/**
+ * TODAY'S LOOP: a step done since you last saw Today lights on the dial with a burst of light and a sparkle, one
+ * after another; the whole loop done adds a burst from the centre and the ding. The first view of a visit is quiet.
+ */
+export function useLoopFx(steps: readonly { id: string; state: string }[], full: boolean, dial: RefObject<HTMLElement | null>) {
+  const sig = steps.map(x => x.id + x.state).join('|');
+  useEffect(() => {
+    const done = new Set(steps.filter(x => x.state !== 'todo').map(x => x.id));
+    const was = loopSeen; loopSeen = done;
+    const root = dial.current;
+    if (!was || !root) return;
+    const fresh = steps.slice(0, 4).map((x, i) => [x, i] as const).filter(([x]) => done.has(x.id) && !was.has(x.id));
+    if (!fresh.length) return;
+    const P = ['top', 'right', 'bottom', 'left'];
+    fresh.forEach(([, i], k) => {
+      const node = root.querySelector(`.b-station[data-at="${P[i]}"] .b-node`);
+      const at = 260 + k * 200;
+      if (node) burst(node, { delay: at });
+      cue('sparkle', at, { el: node });
+    });
+    if (full && was.size < 4) {
+      const c = root.querySelector('.b-orbit-c'), at = 260 + fresh.length * 200 + 120;
+      if (c) burst(c, { delay: at, n: 12, radius: 70, color: fx('apply', '#f5d04a') });
+      cue('ding', at);
+    }
+  }, [sig, full]);   // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/**
+ * A NUMBER THAT FLIPS: the top bar's figures turn over like a departures board when they change (only the characters
+ * that changed, right-aligned, one after another). `sound` adds a soft clatter, one tick per character turning (XP).
+ * The accessible name is the whole number, so a reader hears the number, not its pieces.
+ */
+export function Flap({ value, sound }: { value: string; sound?: boolean }) {
+  const ref = useRef<HTMLElement>(null), was = useRef(value);
+  useLayoutEffect(() => {
+    const before = was.current; was.current = value;
+    if (before === value || !ref.current) return;
+    const chars = [...ref.current.querySelectorAll<HTMLElement>('[data-c]')];
+    const off = before.length - value.length;
+    const changed = chars.filter((_, i) => before[i + off] !== value[i]);
+    const delay = sound ? 160 : 0;
+    if (flap(changed, { delay }) && sound) changed.slice(0, 4).forEach((c, k) => cue('tick', delay + k * 35, { el: c }));
+  }, [value, sound]);
+  return <b ref={ref} className="b-flap" aria-label={value}>{[...value].map((c, i) => <span key={i} data-c aria-hidden="true">{c}</span>)}</b>;
 }
