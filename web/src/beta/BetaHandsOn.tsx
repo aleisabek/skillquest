@@ -4,7 +4,7 @@
    Same state (handson/labs.ts useLabs) and the same words as Stable's Hands-on (handson/HandsOn.tsx). It keeps the rwx
    readout (PermInspector: Start state / After the fix), the run sheet, the Unverified badge and the 6-character code. */
 import { Floor } from './BetaToday';
-import { Kinetic, useHandsOnFx, useLabPassedFx, useStack, wordTick } from './BetaFx';
+import { Kinetic, revealLines, useHandsOnFx, useLabPassedFx, useStack, wordTick } from './BetaFx';
 import { beatFreeIn, lineReveal } from './sq-motion';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { hintStage } from '../handson/HandsOn';
@@ -206,7 +206,7 @@ function Terminal({ bench, lab }: { bench: Labs; lab: Lab }) {
   const { lines, from, state } = bench;
   /* B2 · line by line: the terminal's header sets in a part at a time when a lab opens (the output itself stays
      still), and the "Code accepted" feedback arrives a line at a time once the pass's dissolve has cleared */
-  useEffect(() => { if (head.current) lineReveal(head.current.querySelectorAll(':scope > span:not(.b-grow)')); }, [lab.id]);
+  useEffect(() => { if (head.current) revealLines(head.current.querySelectorAll(':scope > span:not(.b-grow)')); }, [lab.id]);
   const passedWas = useRef(bench.passed);
   useEffect(() => {
     const was = passedWas.current; passedWas.current = bench.passed;
@@ -217,6 +217,9 @@ function Terminal({ bench, lab }: { bench: Labs; lab: Lab }) {
     <section className="b-glass b-deep b-term" data-z="front" data-settle aria-label="Terminal">
       <div ref={head} className="b-term-head" aria-hidden="true"><span className="b-term-name">Terminal</span><span>sq-lab · {lab.id}</span><span className="b-grow" /><i /><i /><i /></div>
       <TermLines key={lab.id} ref={term} lines={lines.map(termLine)} from={from} label={`Run sheet for ${lab.title}`} />
+      {/* B3 · sound never replaces an announcement: the pass is said in words, here, at the moment its impact and ding
+          play (the form it replaces held the focus, so the new paragraph alone would go unheard) */}
+      <p className="b-sr" role="status">{bench.passed ? 'Code accepted. Lab passed.' : ''}</p>
       {bench.passed ? (
         <p ref={done} className="b-verdict b-term-entry" data-tone="ok" data-code="accepted">
           <span aria-hidden="true">✓</span><span className="b-p"><b>Code accepted.</b> Passed on {bench.passed}. Saved in this app. Hints used in Ubuntu are not known here, so this is not rated Cold Solve.</span>

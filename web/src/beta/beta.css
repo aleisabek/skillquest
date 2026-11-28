@@ -2363,3 +2363,17 @@ html[data-motion="calm"] .b-world > i::after { transition: none; }
 .b-logo[data-letters] :is(.b-logo-s, .b-logo-q) { background-size: 0 0; }
 .b-logo[data-letters] .b-lt { display: inline-block; font-style: normal; background-image: inherit;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   B3 · AUDIO GRAMMAR (night build, design reference §4 and §10.6). The sound lives in sq-sound.ts; the only new
+   surface is the volume trial (Look › Trials › "Volume control", off by default), a level under the Sound switch.
+   ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
+.b-volume { display: grid; grid-template-columns: auto minmax(0, 1fr) 3.5ch; align-items: center; gap: 10px; min-height: 36px;
+  margin-top: 6px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: var(--r-ctl, 8px); }
+.b-volume label { font: 600 12px var(--mono); color: var(--ink2); }
+.b-volume input { width: 100%; min-width: 0; accent-color: var(--focus-ring); }
+.b-volume output { font: 600 11px var(--mono); color: var(--mute); text-align: right; font-variant-numeric: tabular-nums; }
+.b-volume:has(input:disabled) { opacity: .6; }
+/* found in B3: on a short screen (805x525) Settings ran past the bottom with no way to reach Sound. The panel now
+   stops 12 px above the bottom edge and scrolls inside itself. */
+.b-pop { max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; }

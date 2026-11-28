@@ -146,7 +146,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
     letters.forEach((c, i) => play(c, [{ opacity: 0, transform: 'translateY(.55em) scale(.9)' }, { opacity: 1, transform: 'none' }],
       { duration: 380, delay: LAND + 180 + i * 30, easing: EASE }));
     const brass = letters.findIndex(c => !!c.closest('.b-logo-q'));
-    [0, Math.max(0, brass)].forEach(i => at(LAND + 180 + i * 30 + 200, 'tick'));   // the steel and brass letters set in
+    [0, Math.max(0, brass)].forEach(i => at(LAND + 180 + i * 30 + 230, 'tick'));   // the steel and brass letters set in (B3: 60% into their 380 ms rise, where they land)
     at(LAND + 900, 'sparkle');                                     // the sheen crossing the plate
     at(LAND + (FULL - 300 - LAND) * 0.78, 'whoosh');               // the plate flies home
     if (target) at(FULL - 300, 'select', { el: target });          // and seats on the rail

@@ -31,13 +31,31 @@ let memo: boolean | null = null;
 export const soundOn = () => (memo ??= soundPref()) && motionOn();
 export const SOUND_EVENT = EVENT;
 
+/* B3 · VOLUME (design reference §10.6: "do not assume one"). The toggle is the settled control. A level is a PROPOSAL,
+   so it only counts while Look › Trials › "Volume control" is on (html[data-trial-volume]); otherwise the level is 1. */
+const LEVEL_KEY = 'soundLevel';
+export const soundLevel = (): number => {
+  const v = Number(prefs()[LEVEL_KEY]);
+  return Number.isFinite(v) && v >= 0.1 && v <= 1 ? v : 1;
+};
+const levelInUse = () => (document.documentElement.hasAttribute('data-trial-volume') ? soundLevel() : 1);
+export function setSoundLevel(v: number): void {
+  const level = Math.max(0.1, Math.min(1, v));
+  try { localStorage.setItem(PREFS, JSON.stringify({ ...prefs(), [LEVEL_KEY]: level })); } catch { /* this visit only */ }
+  applyLevel();
+  dispatchEvent(new Event(EVENT));
+}
+function applyLevel(): void { if (ctx && bus) bus.gain.setTargetAtTime(0.5 * levelInUse(), ctx.currentTime, 0.02); }
+/** the trial switching on or off changes the level in use */
+export const refreshSoundLevel = (): void => applyLevel();
+
 /* ── THE BUS ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 let ctx: AudioContext | null = null, bus: GainNode | null = null, room: GainNode | null = null, white: AudioBuffer | null = null;
 function build(): void {
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
-  bus = ctx.createGain(); bus.gain.value = 0.5;
+  bus = ctx.createGain(); bus.gain.value = 0.5 * levelInUse();
   const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 35;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -16; comp.ratio.value = 4; comp.knee.value = 10; comp.attack.value = 0.004; comp.release.value = 0.2;
@@ -65,12 +83,29 @@ function build(): void {
 function unlock(e: Event): void {
   if (!e.isTrusted || !soundOn()) return;   // only a real person's press counts, never a scripted event
   if (!ctx) build();
-  if (ctx && ctx.state === 'suspended') void ctx.resume();
+  if (ctx && ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) { wakingAt = performance.now(); void ctx.resume(); }
 }
 for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(ev, unlock, { capture: true, passive: true });
+/* B3 · TAB HIDDEN (§10.6, G7.2): the context sleeps while the tab is hidden, so nothing queues up and plays late, and it
+   wakes when the tab comes back (a browser that wants a fresh press for that, Safari, gets it from unlock above). */
+let wakingAt = -Infinity;
+document.addEventListener('visibilitychange', () => {
+  if (!ctx || ctx.state === 'closed') return;
+  if (document.hidden) { void ctx.suspend(); return; }
+  if (soundOn()) { wakingAt = performance.now(); void ctx.resume(); }
+});
+/** a sound may play now: the context is running, or it is waking from a press made a moment ago (so that press's own
+    sound still lands). Checked before EVERY sound, not once at the start (Safari re-suspends on focus loss). */
+function ready(): boolean {
+  if (!ctx || document.hidden) return false;
+  if (ctx.state === 'running') return true;
+  if (ctx.state === 'closed') return false;
+  if (performance.now() - wakingAt < 250) return true;
+  return false;   // suspended or interrupted with no press waking it: drop the sound rather than play it late
+}
 
 /* ── THE TWO HELPERS ─────────────────────────────────────────────────────────────────────────────────────────── */
-interface Opt { at: number; pan: number; attack?: number; wet?: number; lp?: number }
+interface Opt { at: number; pan: number; attack?: number; wet?: number; lp?: number; vol?: number }
 /** the voice's way out: its pan, then the dry bus and a share into the room */
 function out(node: AudioNode, o: Opt): void {
   if (!ctx || !bus) return;
@@ -90,7 +125,7 @@ function tone(type: OscillatorType, f0: number, f1: number, dur: number, peak: n
   osc.type = type;
   osc.frequency.setValueAtTime(f0, t);
   osc.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
-  env(g, t, peak, o.attack ?? 0.005, dur);
+  env(g, t, Math.max(0.0002, peak * (o.vol ?? 1)), o.attack ?? 0.005, dur);
   let last: AudioNode = osc.connect(g);
   if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; last = g.connect(f); }
   out(last, o); osc.start(t); osc.stop(t + dur + 0.05);
@@ -103,7 +138,7 @@ function noise(filter: BiquadFilterType, f0: number, f1: number, dur: number, pe
   f.type = filter; f.Q.value = o.q ?? 1;
   f.frequency.setValueAtTime(f0, t);
   f.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
-  env(g, t, peak, o.attack ?? 0.005, dur);
+  env(g, t, Math.max(0.0002, peak * (o.vol ?? 1)), o.attack ?? 0.005, dur);
   out(s.connect(f).connect(g), o); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
 }
 
@@ -125,17 +160,20 @@ const CUES = {
   confirm: (o) => { tone('sine', 660, 990, 0.09, 0.3, o); tone('sine', 1320, 1980, 0.12, 0.08, { ...o, at: o.at + 0.03 }); },
   /* back: the same two-step falling */
   back: (o) => { tone('sine', 990, 990, 0.06, 0.22, o); tone('sine', 740, 740, 0.08, 0.22, { ...o, at: o.at + 0.065 }); },
-  pop: (o) => { tone('sine', 600, 900, 0.09, 0.4, o); noise('bandpass', 3000, 2000, 0.03, 0.06, { ...o, attack: 0.002, q: 2 }); },
+  /* `step` lifts a pop a little per item down a list (a staggered stack rises as it fills) */
+  pop: (o, step) => { const k = 1 + Math.min(7, step) * 0.06; tone('sine', 600 * k, 900 * k, 0.09, 0.4, o); noise('bandpass', 3000, 2000, 0.03, 0.06, { ...o, attack: 0.002, q: 2 }); },
   /* a panel opening: filtered air rising; closing: falling */
   open: (o) => noise('bandpass', 500, 2600, 0.24, 0.32, { ...o, attack: 0.12, q: 1.4 }),
   close: (o) => noise('bandpass', 2600, 500, 0.2, 0.26, { ...o, attack: 0.04, q: 1.4 }),
   whoosh: (o) => noise('bandpass', 400, 2400, 0.35, 0.45, { ...o, attack: 0.35 * 0.55, q: 1.2 }),
   /* a card turning over: a short sweep that lands on a tick */
-  flip: (o) => { noise('bandpass', 900, 3200, 0.16, 0.3, { ...o, attack: 0.08, q: 1.6 }); tone('sine', 1600, 1600, 0.03, 0.12, { ...o, at: o.at + 0.15, attack: 0.002 }); },
+  flip: (o) => { noise('bandpass', 900, 3200, 0.16, 0.3, { ...o, attack: 0.08, q: 1.6 }); tone('sine', 1600, 1600, 0.03, 0.12, { ...o, at: o.at + 0.22, attack: 0.002 }); },   // B3: the tick on the edge-on cut (the card's 220 ms turn-out)
   /* a hint: two soft high glints */
   hint: (o) => { tone('sine', 1760, 2350, 0.14, 0.12, o); tone('sine', 2640, 3520, 0.12, 0.06, { ...o, at: o.at + 0.06 }); },
   /* RIGHT: the brief's ding (1320 -> 880 with an octave above), plus a soft third under it: a major chord, bright */
   ding: (o) => { tone('sine', 1320, 880, 0.5, 0.34, { ...o, wet: 1.4 }); tone('sine', 2640, 1760, 0.5, 0.08, o); tone('sine', 1663, 1109, 0.4, 0.07, { ...o, at: o.at + 0.02 }); },
+  /* B3 · the ding stepped down, for a right answer after the minute's hero moments are spent: one soft tone */
+  chime: (o) => tone('sine', 1320, 990, 0.26, 0.16, { ...o, wet: 1.2 }),
   /* WRONG: low and soft, never a buzzer */
   thud: (o) => { tone('sine', 140, 48, 0.14, 0.42, { ...o, wet: 0.5 }); noise('lowpass', 500, 150, 0.06, 0.16, { ...o, attack: 0.002, wet: 0 }); },
   /* a refused code: the thud with a short low growl under it */
@@ -150,11 +188,38 @@ const CUES = {
   shutter: (o) => { noise('bandpass', 2500, 1200, 0.03, 0.3, { ...o, attack: 0.001, q: 3 }); noise('bandpass', 1800, 900, 0.04, 0.26, { ...o, at: o.at + 0.06, attack: 0.001, q: 3 }); },
 } satisfies Record<string, Make>;
 export type Cue = keyof typeof CUES;
+/* B3 · ONE RUN PER MOMENT: a run of small sounds (word ticks, stack pops, line ticks) claims the frame it starts in.
+   A second run starting in the same moment (a lab switch brings a new title, a hint ladder and a terminal header at
+   once) checks runClaimed() and stays silent; its motion still plays. */
+const RUN = new Set<string>(['tick', 'pop']);
+let runAt = -Infinity;
+export const runClaimed = (withinMs = 50): boolean => performance.now() - runAt < withinMs;
 /* the plain press sounds: dropped when a feedback sound has claimed the same moment */
 const UI = new Set<Cue>(['click', 'confirm', 'nav', 'tick', 'type', 'open', 'close']);
 let claimedAt = -1;
 
-export interface CueOpts { el?: Element | null; x?: number; dur?: number; step?: number }
+/* B3 · HERO MOMENTS ARE RARE (§4.4): impact, riser and ding are the big sounds; at most HERO_MAX big moments a minute.
+   Cues that land within HERO_JOIN ms of each other are one moment (a riser and its impact, a lab's impact and ding).
+   Past the limit a moment steps down, so the feedback is never lost: a ding becomes the soft chime, an impact the
+   stamp, and a riser gives way to silence (the grammar allows a riser to resolve into silence). */
+const HERO = new Set<Cue>(['impact', 'riser', 'ding']);
+const HERO_MAX = 6, HERO_WINDOW = 60_000, HERO_JOIN = 1500;
+const heroAt: number[] = [];
+function heroGate(name: Cue, when: number): Cue | null {
+  if (!HERO.has(name)) return name;
+  while (heroAt.length && heroAt[0]! < when - HERO_WINDOW) heroAt.shift();
+  const last = heroAt[heroAt.length - 1];
+  if (last !== undefined && Math.abs(when - last) <= HERO_JOIN) return name;   // part of a moment already counted
+  if (heroAt.length >= HERO_MAX) return name === 'ding' ? 'chime' : name === 'impact' ? 'stamp' : null;
+  heroAt.push(when);
+  return name;
+}
+
+/* development only: the last cues played, for the cue sheet and for checking sync (window.__sqCues) */
+const LOG: { cue: string; asked: string; at: number; ms: number }[] | null = import.meta.env.DEV ? [] : null;
+if (LOG) (window as unknown as { __sqCues: typeof LOG }).__sqCues = LOG;
+
+export interface CueOpts { el?: Element | null; x?: number; dur?: number; step?: number; vol?: number }
 /** pan from a screen x (px): the left edge -0.45, the right edge +0.45 */
 const panOf = (o: CueOpts) => {
   const x = o.x ?? (o.el ? (() => { const r = o.el.getBoundingClientRect(); return r.left + r.width / 2; })() : innerWidth / 2);
@@ -167,10 +232,16 @@ const panOf = (o: CueOpts) => {
  * `step` tunes a nav tick, `dur` stretches a riser.
  */
 export function cue(name: Cue, inMs = 0, o: CueOpts = {}): void {
-  if (!UI.has(name) && inMs < 60) claimedAt = performance.now();   // a sound landing later leaves the press its own sound
+  /* a sound on this frame claims it, so the press's plain click is dropped (a sound landing later leaves the press its
+     own sound); B3: that includes the first tick or pop of a run, which then is the press's sound */
+  if ((!UI.has(name) || RUN.has(name)) && inMs < 60) claimedAt = performance.now();
+  if (RUN.has(name)) runAt = performance.now();
   /* a context that is still waking from this same gesture plays the cue as soon as it is awake */
-  if (!soundOn() || !ctx || ctx.state === 'closed') return;
-  CUES[name]({ at: Math.max(0, inMs) / 1000, pan: panOf(o) }, o.step ?? 0, o.dur ?? 1.5);
+  if (!soundOn() || !ready()) return;
+  const when = performance.now() + Math.max(0, inMs), play = heroGate(name, when);
+  if (LOG) { LOG.push({ cue: play ?? '(silence)', asked: name, at: Math.round(performance.now()), ms: Math.round(inMs) }); if (LOG.length > 200) LOG.shift(); }
+  if (!play) return;
+  CUES[play]({ at: Math.max(0, inMs) / 1000, pan: panOf(o), vol: o.vol }, o.step ?? 0, o.dur ?? 1.5);
 }
 /** a plain press sound for something that happened at `since` (performance.now()): skipped if feedback claimed it */
 /** true when a feedback sound claimed the moment at or after `since` */

@@ -2,8 +2,8 @@
    them to Beta's components. */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ElementType, type ReactNode, type RefObject } from 'react';
 import { engine } from '../engine/engine';
-import { beatFreeIn, burst, drawLine, EASE_OUT, filmstrip, flap, flash, fx, glint, halftoneDissolve, heroWord, type Film, holdIn, knock, lineReveal, M, popIn, motionOn, press, ripple, shakeOnce, shiver, splitText, staggerReveal } from './sq-motion';
-import { claimedSince, cue, playUi, setSoundPref, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
+import { beatFreeIn, burst, drawLine, EASE_OUT, filmstrip, flap, flash, fx, glint, halftoneDissolve, heroWord, type Film, holdIn, knock, lineReveal, M, popIn, motionOn, press, ripple, shakeOnce, shiver, sparkMark, splitText, staggerReveal } from './sq-motion';
+import { claimedSince, cue, playUi, refreshSoundLevel, runClaimed, setSoundLevel, setSoundPref, soundLevel, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
 import type { Lab, Labs } from '../handson/labs';
 import type { Session } from '../study/useSession';
 
@@ -94,6 +94,7 @@ const TRIALS_KEY = 'skillquest-beta:trials';
 export const TRIALS = [
   { id: 'pills', name: 'Optical pill ends', note: 'Reel 49: padding that allows for the round ends' },
   { id: 'scanglow', name: 'Scan light: centred glow', note: 'design reference 3.1, option b: a faint round glow behind the content area that slowly breathes' },
+  { id: 'volume', name: 'Volume control', note: 'design reference 10.6, a proposal: a level slider under Sound in Settings, beside the on and off switch' },
 ] as const;
 type TrialId = (typeof TRIALS)[number]['id'];
 const readTrials = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(TRIALS_KEY) ?? '{}') ?? {}; } catch { return {}; } };
@@ -103,6 +104,7 @@ export function TrialsSection() {
     for (const t of TRIALS) {
       if (on[t.id]) document.documentElement.setAttribute(`data-trial-${t.id}`, ''); else document.documentElement.removeAttribute(`data-trial-${t.id}`);
     }
+    refreshSoundLevel();   // the volume trial decides whether the level counts
   }, [on]);
   const flip = (id: TrialId) => {
     const next = { ...on, [id]: !on[id] };
@@ -126,12 +128,19 @@ export function TrialsSection() {
  * THE STAGGERED STACK (kinetic type, beat 5): an objective-style list (Today's loop steps, the hint ladder, a lab's
  * checklist) pops in item by item, 50 ms apart (the settled 40-60 ms), when `when` turns true or `key` changes.
  * `delay` lets a sheet or card land first. Under Calm the list is simply there.
+ * B3 · pop per item (§4.4): each item pops as it appears (40 ms into its rise), softer than a lone pop and a little
+ * higher down the list; the first six only, so a long list never chatters. Another run already sounding this moment
+ * (runClaimed) keeps it quiet. A list that is there when its page opens
+ * is quiet (opening a page is the tabs' sound); a list that arrives later (a sheet, a section, the next lab) pops.
  */
 export function useStack(root: RefObject<HTMLElement | null>, selector: string, when: boolean, key: string, delay = 0) {
+  const first = useRef(true);
   useEffect(() => {
+    const mount = first.current; first.current = false;
     if (!when || !root.current) return;
-    const items = root.current.querySelectorAll(selector);
-    popIn(items, { stagger: M.stagger, dur: M.pop, budget: M.pop + (items.length - 1) * M.stagger, delay });
+    const items = root.current.querySelectorAll(selector), quiet = mount || runClaimed();
+    popIn(items, { stagger: M.stagger, dur: M.pop, budget: M.pop + (items.length - 1) * M.stagger, delay,
+      onEach: (i, at) => { if (!quiet && i < 6) cue('pop', at + 40, { el: items[i], step: i, vol: 0.5 }); } });
   }, [when, key]);   // eslint-disable-line react-hooks/exhaustive-deps
 }
 
@@ -154,6 +163,19 @@ export function MissionPill({ action, word }: { action: string; word: string }) 
       <span className="b-sr">Now: </span><span ref={w} className="b-mission-word">{word}</span>
     </span>
   );
+}
+
+/**
+ * B3 · LINE BY LINE WITH ITS TICKS (§4.4, terminal-output headers): the lines arrive one at a time (lineReveal) and
+ * each one ticks as it lands, about half-way into its 220 ms rise, where the ease-out has done most of its travel.
+ * For the terminal's header only: a verdict's lines arrive under the ding or the thud, which already is that moment's
+ * one sound, so they stay silent. Returns the reveal's length.
+ */
+export function revealLines(lines: Iterable<Element>, { delay = 0, sound = true }: { delay?: number; sound?: boolean } = {}): number {
+  const list = [...lines];
+  const t = lineReveal(list, { delay });
+  if (t && sound && !runClaimed()) list.slice(0, 6).forEach((el, i) => cue('tick', delay + i * M.stagger + 110, { el, vol: 0.7 }));
+  return t;
 }
 
 /** the tick each word of a kinetic title lands with (brief 6.4: tick per word) */
@@ -352,12 +374,45 @@ export function WorldSwitch({ label, checked, onChange, scene, disabled, note }:
 /** the same choice in Settings, beside Motion */
 export function SoundSection({ calm }: { calm: boolean }) {
   const [on, set] = useSound();
+  const volume = useTrialOn('volume');
   return (
     <section>
       <h2 className="b-kicker">Sound</h2>
       <WorldSwitch label="Sound" checked={on} onChange={set} scene={<SoundScene on={on && !calm} />} note={on ? 'On' : 'Off'} />
+      {volume && <VolumeSlider disabled={!on || calm} />}
       <p className="b-small">{calm ? 'Calm keeps the app silent, whatever this says.' : 'Short sounds made in the app itself, no files. Saved on this device.'}</p>
     </section>
+  );
+}
+
+/** true while a Look › Trials flag is on (html[data-trial-<id>]) */
+function useTrialOn(id: string): boolean {
+  const read = () => document.documentElement.hasAttribute(`data-trial-${id}`);
+  const [on, setOn] = useState(read);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setOn(read()));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: [`data-trial-${id}`] });
+    return () => mo.disconnect();
+  }, [id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return on;
+}
+
+/**
+ * B3 · THE VOLUME TRIAL (§10.6, PROPOSAL, off by default): a level from 10% to 100% under the Sound switch, shown only
+ * while Look › Trials › "Volume control" is on. Letting go of it plays one pop at the new level, so the level is
+ * heard, not guessed. Kept on this device. With the trial off the level is ignored and the app plays at full level.
+ */
+function VolumeSlider({ disabled }: { disabled: boolean }) {
+  const [v, setV] = useState(() => Math.round(soundLevel() * 100));
+  const id = useId();
+  return (
+    <div className="b-volume">
+      <label htmlFor={id}>Volume</label>
+      <input id={id} type="range" min={10} max={100} step={10} value={v} disabled={disabled}
+        aria-valuetext={`${v}%`} onChange={e => { const n = Number(e.target.value); setV(n); setSoundLevel(n / 100); }}
+        onPointerUp={() => cue('pop')} onKeyUp={e => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') cue('pop'); }} />
+      <output htmlFor={id}>{v}%</output>
+    </div>
   );
 }
 
@@ -424,7 +479,7 @@ export function useStudyFx(session: Session, stage: RefObject<HTMLElement | null
       const card = root.querySelector('.b-studycard');
       const t = popIn(root.querySelectorAll('.b-studycard > :not(.b-head) > *'), { stagger: 40, budget: 420, dur: 220 });
       cue('sparkle', t * 0.6);
-      if (card) burst(card, { delay: t * 0.6, n: 9, radius: 60 });
+      if (card) { burst(card, { delay: t * 0.6, n: 9, radius: 60 }); sparkMark(card, { delay: t * 0.6, size: 18 }); }
       return;
     }
     if (s.i !== was.i) { rated(); popIn(opts()); return; }
@@ -489,7 +544,7 @@ export function useLoopFx(steps: readonly { id: string; state: string }[], full:
     fresh.forEach(([, i], k) => {
       const node = root.querySelector(`.b-station[data-at="${P[i]}"] .b-node`);
       const at = 260 + k * 200;
-      if (node) burst(node, { delay: at });
+      if (node) { burst(node, { delay: at }); sparkMark(node, { delay: at }); }
       cue('sparkle', at, { el: node });
     });
     if (full && was.size < 4) {
@@ -514,7 +569,8 @@ export function Flap({ value, sound }: { value: string; sound?: boolean }) {
     const off = before.length - value.length;
     const changed = chars.filter((_, i) => before[i + off] !== value[i]);
     const delay = sound ? 160 : 0;
-    if (flap(changed, { delay }) && sound) changed.slice(0, 4).forEach((c, k) => cue('tick', delay + k * 35, { el: c }));
+    /* B3 · the tick lands where the flap lands: 70% into its 220 ms turn (the overshoot), not as it starts */
+    if (flap(changed, { delay }) && sound) changed.slice(0, 4).forEach((c, k) => cue('tick', delay + k * 35 + 150, { el: c }));
   }, [value, sound]);
   return <b ref={ref} className="b-flap" aria-label={value}>{[...value].map((c, i) => <span key={i} data-c aria-hidden="true">{c}</span>)}</b>;
 }

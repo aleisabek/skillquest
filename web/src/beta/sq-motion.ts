@@ -260,6 +260,23 @@ export function burst(el: Element, { color = fx('review', '#39d98a'), n = 7, rad
   }
 }
 
+/**
+ * B3 · SPARKLE (§4.4, "a landing that needs emphasis"): one four-point star in Pulse Amber at the element's top-right
+ * corner, there for a beat and gone (240 ms, scale and opacity only). It is the mark the sparkle sound pairs with:
+ * play `cue('sparkle', delay)` with it. aria-hidden by being a bare overlay; the news is said in words elsewhere.
+ */
+export function sparkMark(el: Element, { delay = 0, size = 14 }: { delay?: number; size?: number } = {}): void {
+  if (!motionOn()) return;
+  const r = el.getBoundingClientRect(), o = overlay(), color = fx('due', '#ffb000');
+  Object.assign(o.style, { left: `${r.right - size * 0.4}px`, top: `${r.top - size * 0.6}px`, width: `${size}px`, height: `${size}px` });
+  const s = document.createElement('i');
+  s.style.cssText = `position:absolute;inset:0;background:${color};filter:drop-shadow(0 0 4px ${color});` +
+    'clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);';
+  o.appendChild(s);
+  s.animate([{ transform: 'scale(0) rotate(-30deg)', opacity: 0 }, { transform: 'scale(1.15) rotate(0deg)', opacity: 1, offset: 0.35 }, { transform: 'scale(.6) rotate(20deg)', opacity: 0 }],
+    { duration: 240, delay, easing: EASE_OUT, fill: 'both' }).finished.finally(() => o.remove());
+}
+
 /** SPLIT-FLAP: each changed character turns over on its top edge, one after another, like a departures board. */
 export function flap(chars: readonly HTMLElement[], { stagger = 35, dur = 220, delay = 0 }: { stagger?: number; dur?: number; delay?: number } = {}): number {
   if (!chars.length || !motionOn()) return 0;
