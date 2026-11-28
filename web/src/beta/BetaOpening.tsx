@@ -35,14 +35,14 @@ function railPlate(): HTMLElement | null {
   return el && el.getClientRects().length && el.getBoundingClientRect().width > 0 ? el : null;
 }
 
-export function BetaOpening({ calm }: { calm: boolean }) {
+export function BetaOpening({ calm, onEnd }: { calm: boolean; onEnd?: () => void }) {
   const [run, setRun] = useState(1);   // 0: not playing; any other number is one showing (a new number restarts it)
   useEffect(() => {
     const again = () => setRun(n => n + 1);
     window.addEventListener(REPLAY_OPENING, again);
     return () => window.removeEventListener(REPLAY_OPENING, again);
   }, []);
-  return run ? <Show key={run} calm={calm} onDone={() => setRun(0)} /> : null;
+  return run ? <Show key={run} calm={calm} onDone={() => { setRun(0); onEnd?.(); }} /> : null;
 }
 
 function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {

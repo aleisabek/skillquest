@@ -9,10 +9,10 @@
    tabs is a run of three notes; right is a bright major chime, wrong a low soft thud, never a buzzer.
    ONE SOUND PER EVENT: a feedback sound (a ding, a thud, a select, a flip...) claims the moment; the plain click a
    press would also make is then dropped (playUi checks the claim).
-   ON by default; the choice is kept on this device (prefs key, `sound`). Calm or the system's reduced-motion setting
-   keeps sound off, whatever the toggle says. The AudioContext is made on the first real press, so nothing can play
-   before it. */
-import { motionOn } from './sq-motion';
+   ON by default; the choice is kept on this device (prefs key, `sound`). The app's own Calm keeps sound off, whatever
+   the toggle says. The system's reduced-motion setting does NOT (B10, Calm §B 1: they are separate preferences, and
+   WCAG ties reduced motion to motion only), so with only the system asking, sound follows the toggle and the level.
+   The AudioContext is made on the first real press, so nothing can play before it. */
 
 const PREFS = 'skillquest-web:prefs';
 const EVENT = 'sq-sound';
@@ -27,27 +27,24 @@ export function setSoundPref(on: boolean): void {
   dispatchEvent(new Event(EVENT));
 }
 let memo: boolean | null = null;
-/** what actually decides: the toggle AND full motion */
-export const soundOn = () => (memo ??= soundPref()) && motionOn();
+/** what actually decides: the toggle AND not the app's own Calm (BetaApp sets html[data-calm-from="app"] for it) */
+export const soundOn = () => (memo ??= soundPref()) && document.documentElement.dataset.calmFrom !== 'app';
 export const SOUND_EVENT = EVENT;
 
-/* B3 · VOLUME (design reference §10.6: "do not assume one"). The toggle is the settled control. A level is a PROPOSAL,
-   so it only counts while Look › Trials › "Volume control" is on (html[data-trial-volume]); otherwise the level is 1. */
+/* B3 · VOLUME (design reference §10.6: "do not assume one"). The toggle is the on/off; the level (10-100%) sits under
+   it in Look › Sound. A trial in B3, standard since B10 (Alei, Nov 28). */
 const LEVEL_KEY = 'soundLevel';
 export const soundLevel = (): number => {
   const v = Number(prefs()[LEVEL_KEY]);
   return Number.isFinite(v) && v >= 0.1 && v <= 1 ? v : 1;
 };
-const levelInUse = () => (document.documentElement.hasAttribute('data-trial-volume') ? soundLevel() : 1);
 export function setSoundLevel(v: number): void {
   const level = Math.max(0.1, Math.min(1, v));
   try { localStorage.setItem(PREFS, JSON.stringify({ ...prefs(), [LEVEL_KEY]: level })); } catch { /* this visit only */ }
   applyLevel();
   dispatchEvent(new Event(EVENT));
 }
-function applyLevel(): void { if (ctx && bus) bus.gain.setTargetAtTime(0.5 * levelInUse(), ctx.currentTime, 0.02); }
-/** the trial switching on or off changes the level in use */
-export const refreshSoundLevel = (): void => applyLevel();
+function applyLevel(): void { if (ctx && bus) bus.gain.setTargetAtTime(0.5 * soundLevel(), ctx.currentTime, 0.02); }
 
 /* ── THE BUS ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 let ctx: AudioContext | null = null, bus: GainNode | null = null, room: GainNode | null = null, white: AudioBuffer | null = null;
@@ -55,7 +52,7 @@ function build(): void {
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
-  bus = ctx.createGain(); bus.gain.value = 0.5 * levelInUse();
+  bus = ctx.createGain(); bus.gain.value = 0.5 * soundLevel();
   const hpf = ctx.createBiquadFilter(); hpf.type = 'highpass'; hpf.frequency.value = 35;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -16; comp.ratio.value = 4; comp.knee.value = 10; comp.attack.value = 0.004; comp.release.value = 0.2;

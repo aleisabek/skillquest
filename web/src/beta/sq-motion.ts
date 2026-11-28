@@ -152,11 +152,14 @@ export function drawLine(from: Element, to: Element, { dur = 500, color = fx('pr
  * window's centre line. Returns a stop function. Under reduced motion it never moves (the first cards stay in view).
  */
 export type Film = (() => void) & { hold: (on: boolean) => void };
+const filmAt = new WeakMap<HTMLElement, number>();   // where each strip was when it last stopped
 export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, onCross, held = false, axis = 'y' }: { loop?: number; onCross?: (i: number) => void; held?: boolean; axis?: 'x' | 'y' } = {}): Film {
   if (!motionOn()) return Object.assign(() => {}, { hold: () => {} });
   /* B4 · axis 'x': the strip runs sideways (A16, sideways achievements: a journey, not a vertical list) */
   const T = axis === 'x' ? 'translateX' : 'translateY';
   const anim = strip.animate([{ transform: `${T}(0)` }, { transform: `${T}(-50%)` }], { duration: loop, iterations: Infinity, easing: 'linear' });
+  /* B10 · Calm §B 2: it picks up where it stopped (after Calm, or the sheet closing), with no catch-up run */
+  const at = filmAt.get(strip); if (at) anim.currentTime = at;
   /* the visible pause control (WCAG 2.2.2) holds it until it is pressed again; hover and focus only pause it a while */
   const pause = () => anim.pause(), play = () => { if (!held && !win.matches(':hover') && !win.contains(document.activeElement)) anim.play(); };
   if (held) anim.pause();
@@ -173,7 +176,7 @@ export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, 
     raf = requestAnimationFrame(watch);
   };
   raf = requestAnimationFrame(watch);
-  const stop = () => { anim.cancel(); cancelAnimationFrame(raf); win.removeEventListener('pointerenter', pause); win.removeEventListener('pointerleave', play); };
+  const stop = () => { const t = anim.currentTime; if (typeof t === 'number') filmAt.set(strip, t); anim.cancel(); cancelAnimationFrame(raf); win.removeEventListener('pointerenter', pause); win.removeEventListener('pointerleave', play); };
   return Object.assign(stop, { hold: (on: boolean) => { held = on; if (on) pause(); else play(); } });
 }
 
@@ -187,7 +190,7 @@ export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, 
  * frame. Returns the time to the landing (0 when off).
  */
 export function heroWord(word: string, kicker: string, { land = 620, hold = 900, delay = 0, onLand }: { land?: number; hold?: number; delay?: number; onLand?: () => void } = {}): number {
-  if (!motionOn()) return 0;
+  if (!motionOn()) { staticHero(word, kicker, delay + land + hold); return 0; }
   beatUntil = performance.now() + delay + land + hold + 320;
   const box = overlay();
   box.className = 'b-hero';
@@ -210,6 +213,17 @@ export function heroWord(word: string, kicker: string, { land = 620, hold = 900,
   box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: delay + land + hold, fill: 'forwards' })
     .finished.finally(() => { clearTimeout(t); box.remove(); });
   return delay + land;
+}
+
+/* B10 · Calm §B 6: under Calm the word still shows, sharp and still, with its glow (light, not motion): no scale,
+   blur, scatter or sparkle. It is simply there, then simply gone. Still aria-hidden, and still silent (it returns 0). */
+function staticHero(word: string, kicker: string, ms: number): void {
+  const box = overlay();
+  box.className = 'b-hero'; box.dataset.still = '';
+  box.innerHTML = '<div class="b-hero-text"><span class="b-hero-kicker"></span><b class="b-hero-word"></b></div>';
+  box.querySelector('.b-hero-kicker')!.textContent = kicker;
+  box.querySelector('.b-hero-word')!.textContent = word;
+  setTimeout(() => box.remove(), ms);
 }
 
 /* ── ROUND 2 (Nov 28, Alei: every reactive moment gets its motion and its sound) ─────────────────────────────── */

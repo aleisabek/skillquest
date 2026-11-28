@@ -25,7 +25,7 @@ import { BetaReviewDock, BetaReviewStage } from './BetaReview';
 import { BetaOpening, REPLAY_OPENING } from './BetaOpening';
 import { Nameplate } from './BetaNameplate';
 import { KitIcon, RailIcon } from './BetaIcons';
-import { CalmScene, Flap, SoundSection, SoundToggle, useLessonLineFx, useRankUpFx, useUiSound, usePopoverOrigin, TrialsSection, WorldSwitch } from './BetaFx';
+import { calmLabel, CalmScene, type CalmFrom, type CalmState, Flap, SoundSection, SoundToggle, useLessonLineFx, useRankUpFx, useUiSound, usePopoverOrigin, TrialsSection, WorldSwitch } from './BetaFx';
 
 export type Page = 'today' | 'study' | 'guide' | 'handson' | 'review';
 /* the five pages, in Stable's rail order (Stable's Job prep has no Beta page); their rail icons are Beta's own,
@@ -64,18 +64,41 @@ function readPrefs(): Record<string, unknown> {
   try { const p = JSON.parse(localStorage.getItem(PREFS) ?? '{}'); return p && typeof p === 'object' ? p : {}; } catch { return {}; }
 }
 /* Two sources, kept apart: the OS setting (followed live, so switching it while the app is open takes effect at
-   once) and the choice saved in the app. Either one makes the app calm. */
-const osCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;   // for the Look panel's "Full" (off while the OS asks for calm)
-function useCalm() {
+   once) and the choice saved in the app. Either one makes the app calm (no motion).
+   B10 · Calm §B (Alei, Nov 28): only the app's own Calm silences sound (html[data-calm-from="app"], read by sq-sound);
+   the system's setting alone stills motion and leaves sound to the Sound switch and its level. When Calm comes from
+   the system, the switch says "Calm (system)". */
+function useCalm(): CalmState {
   const os = useMedia('(prefers-reduced-motion: reduce)');
   const [saved, setSaved] = useState(() => readPrefs().motion === 'calm');
   const calm = os || saved;
-  useEffect(() => { document.documentElement.dataset.motion = calm ? 'calm' : 'full'; }, [calm]);
+  const from: CalmFrom = saved ? 'app' : os ? 'system' : '';
+  useEffect(() => {
+    document.documentElement.dataset.motion = calm ? 'calm' : 'full';
+    if (from) document.documentElement.dataset.calmFrom = from; else delete document.documentElement.dataset.calmFrom;
+  }, [calm, from]);
   const setCalm = (on: boolean) => {
     try { localStorage.setItem(PREFS, JSON.stringify({ ...readPrefs(), motion: on ? 'calm' : 'full' })); } catch { /* saved for this visit only */ }
     setSaved(on);
   };
-  return [calm, setCalm] as const;
+  return { calm, from, setCalm };
+}
+
+/* B10 · Calm §B 5: a first-load hint, once on this device and only when the system asks for less motion (and the app's
+   own Calm is not what made it calm). It waits for the intro to finish, says it in one status line (the toast's look,
+   never focus or a click), and is gone after a reading time. */
+const CALM_HINT_KEY = 'skillquest-beta:calm-hint';
+const CALM_HINT_MS = 6000;
+function CalmHint({ from, ready }: { from: CalmFrom; ready: boolean }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    if (!ready || from !== 'system') return;
+    try { if (localStorage.getItem(CALM_HINT_KEY)) return; localStorage.setItem(CALM_HINT_KEY, '1'); } catch { /* still once per visit */ }
+    setShow(true);
+    const t = setTimeout(() => setShow(false), CALM_HINT_MS);
+    return () => clearTimeout(t);
+  }, [ready, from]);
+  return show ? <div className="sq-toast b-calmhint" role="status">Calm is on because your system asks for less motion.</div> : null;
 }
 
 /* the wide sidebar needs the room: from 1100px wide (Stable opens its rail from 1024px) */
@@ -148,7 +171,10 @@ export function BetaApp() {
   const today = useToday(page === 'today');
   const review = useReview();
   const { S, status } = useProgress();
-  const [calm, setCalm] = useCalm();
+  const calmState = useCalm();
+  const { calm, from: calmFrom, setCalm } = calmState;
+  const appCalm = calmFrom === 'app';   // only the app's own Calm keeps the app silent (Calm §B 1)
+  const [openingDone, setOpeningDone] = useState(false);
 
   const changeTrack = (id: string) => { setTrackId(id); session.restart(id); };
   /* a session started from another page remembers it, and the finished session offers the way back */
@@ -307,7 +333,7 @@ export function BetaApp() {
     dock = <BetaStudyDock session={session} onRestart={() => changeTrack(trackId)} back={back} />;
   } else if (page === 'today') {
     const actions = { onLesson: openLesson, onReview: () => go('review'), onStudy: studyTrack, onLab: openLab, onStable: toStable };
-    stage = <BetaTodayStage today={today} actions={actions} more={more} setMore={setMoreRaw} />;
+    stage = <BetaTodayStage today={today} actions={actions} more={more} setMore={setMoreRaw} calm={calmState} />;
     dock = <BetaTodayDock today={today} actions={actions} more={more} />;
   } else if (page === 'guide') {
     stage = <BetaGuideStage guide={guide} onLab={openLab} onStable={toStable} />;
@@ -379,7 +405,7 @@ export function BetaApp() {
               </select>
             )}
             <span className="b-tag" title="The 3D glass version. Same progress as Stable.">Beta</span>
-            <SoundToggle calm={calm} />
+            <SoundToggle calm={appCalm} />
             <button className="b-btn b-gear" data-kind="quiet" popoverTarget="b-settings" aria-label="Settings">⚙</button>
           </span>
         </header>
@@ -405,13 +431,13 @@ export function BetaApp() {
           <section>
             <h2 className="b-kicker">Motion</h2>
             {/* B2: Calm as a real switch, a tiny world (the sea lies flat and the moon comes up). While the system asks
-                for reduced motion it stays on and says why. */}
-            <WorldSwitch label="Calm" checked={calm} onChange={setCalm} scene={<CalmScene on={calm} />} disabled={osCalm()}
-              note={osCalm() ? 'On: your system asks for reduced motion' : calm ? 'On: no motion, no sound' : 'Off: full motion'} />
+                for reduced motion it stays on and says why (B10: and its name says "Calm (system)"). */}
+            <WorldSwitch label={calmLabel(calmFrom)} checked={calm} onChange={setCalm} scene={<CalmScene on={calm} />} disabled={calmFrom === 'system'}
+              note={calmFrom === 'system' ? 'On: your system asks for less motion. Sound still plays.' : calm ? 'On: no motion, no sound' : 'Off: full motion'} />
             <button className="b-btn" data-size="s" data-kind="quiet" popoverTarget="b-settings" popoverTargetAction="hide"
               onClick={() => window.dispatchEvent(new Event(REPLAY_OPENING))}>↻ Replay intro</button>
           </section>
-          <SoundSection calm={calm} />
+          <SoundSection calm={appCalm} />
           <TrialsSection />
         </div>
 
@@ -430,7 +456,8 @@ export function BetaApp() {
         <footer className="b-dock">{dock}</footer>
       </div>
       <ToastHost />
-      <BetaOpening calm={calm} />
+      <BetaOpening calm={calm} onEnd={() => setOpeningDone(true)} />
+      <CalmHint from={calmFrom} ready={openingDone} />
     </>
   );
 }

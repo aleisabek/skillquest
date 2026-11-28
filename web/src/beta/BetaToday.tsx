@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 import { lessons } from '../data/model';
 import { engine } from '../engine/engine';
-import { Flap, MissionPill, Milestones, useLoopFx, useParallax, useStack } from './BetaFx';
+import { CalmBadge, type CalmState, Flap, MissionPill, Milestones, useLoopFx, useParallax, useStack } from './BetaFx';
 import { lineReveal, popIn } from './sq-motion';
 import type { CourseDayStatus } from '../legacy/loadLegacy';
 import { Icon, pad } from '../shell/AppShell';
@@ -464,7 +464,7 @@ function useFitTiles(tiles: RefObject<HTMLDivElement | null>, on: boolean) {
   }, [tiles, on]);
 }
 
-export function BetaTodayStage({ today: t, actions, more, setMore }: { today: Today; actions: BetaTodayActions; more: boolean; setMore: (on: boolean) => void }) {
+export function BetaTodayStage({ today: t, actions, more, setMore, calm }: { today: Today; actions: BetaTodayActions; more: boolean; setMore: (on: boolean) => void; calm: CalmState }) {
   useEffect(() => { if (!engine.courseInfo()) startCourse(); }, []);
   /* THE SWITCH: the two cards and the sheet stay in the page; data-view says which is in front and beta.css moves
      them. Focus follows: into the sheet as it opens, back to "More for today" as it closes. */
@@ -506,6 +506,7 @@ export function BetaTodayStage({ today: t, actions, more, setMore }: { today: To
           <span className="b-grow" />
           <span className="b-badge">Streak {t.streak}</span>
           <span className="b-badge">SY0-801 {countdown(t.examDays)}</span>
+          <CalmBadge calm={calm} />
         </div>
         <div ref={pair} className="b-pair">
           <Floor />

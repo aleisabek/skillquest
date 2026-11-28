@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ElementType, type ReactNode, type RefObject } from 'react';
 import { engine } from '../engine/engine';
 import { beatFreeIn, burst, drawLine, EASE_OUT, filmstrip, flap, flash, fx, glint, halftoneDissolve, heroWord, type Film, holdIn, knock, lineReveal, M, popIn, motionOn, press, ripple, shakeOnce, shiver, sparkMark, splitText, staggerReveal } from './sq-motion';
-import { claimedSince, cue, playUi, refreshSoundLevel, runClaimed, setSoundLevel, setSoundPref, soundLevel, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
+import { claimedSince, cue, playUi, runClaimed, setSoundLevel, setSoundPref, soundLevel, soundPref, SOUND_EVENT, type Cue } from './sq-sound';
 import type { Lab, Labs } from '../handson/labs';
 import { PermInspector } from '../paths/perm';
 import type { Session } from '../study/useSession';
@@ -93,10 +93,7 @@ export function usePopoverOrigin() {
  */
 const TRIALS_KEY = 'skillquest-beta:trials';
 export const TRIALS = [
-  { id: 'pills', name: 'Optical pill ends', note: 'Reel 49: padding that allows for the round ends' },
-  { id: 'scanglow', name: 'Scan light: centred glow', note: 'design reference 3.1, option b: a faint round glow behind the content area that slowly breathes' },
-  { id: 'volume', name: 'Volume control', note: 'design reference 10.6, a proposal: a level slider under Sound in Settings, beside the on and off switch' },
-  { id: 'typescale', name: 'Type scale 1.25, 12 px floor', note: 'design reference 10.4, a proposal: the Major Third scale as tokens in rem, and no text under 12 px' },
+  /* B10 (Alei, Nov 28): pill ends, the volume level and the type scale are now the defaults; the scan glow is gone */
   { id: 'orbital', name: 'Orbital Core: Terminal skills map', note: 'B7 direction, built to review: a Skills map button on Hands-on opens the Terminal skills on rings around a core, glow showing each skill’s state' },
 ] as const;
 type TrialId = (typeof TRIALS)[number]['id'];
@@ -107,7 +104,6 @@ export function TrialsSection() {
     for (const t of TRIALS) {
       if (on[t.id]) document.documentElement.setAttribute(`data-trial-${t.id}`, ''); else document.documentElement.removeAttribute(`data-trial-${t.id}`);
     }
-    refreshSoundLevel();   // the volume trial decides whether the level counts
   }, [on]);
   const flip = (id: TrialId) => {
     const next = { ...on, [id]: !on[id] };
@@ -425,6 +421,25 @@ export function PermSwitch({ passed }: { passed: boolean }) {
     </div>
   );
 }
+/* B10 · CALM'S SOURCE (Calm §B): the app's own switch, the system's reduced-motion setting, or neither */
+export type CalmFrom = 'app' | 'system' | '';
+export interface CalmState { calm: boolean; from: CalmFrom; setCalm: (on: boolean) => void }
+/** B10 · Calm §B 7: the switch's name says where Calm comes from */
+export const calmLabel = (from: CalmFrom) => (from === 'system' ? 'Calm (system)' : 'Calm');
+/**
+ * B10 · Calm §B 3: Calm on Today's first screen too, a small switch in the frame's header beside the badges (Calm is
+ * global, so it is the same setting as Look's). While the system asks for it, it stays on and says so.
+ */
+export function CalmBadge({ calm: c }: { calm: CalmState }) {
+  const sys = c.from === 'system';
+  return (
+    <button type="button" role="switch" aria-checked={c.calm} aria-disabled={sys || undefined} className="b-badge b-calmbadge"
+      aria-label={calmLabel(c.from)} title={sys ? 'Calm is on because your system asks for less motion' : c.calm ? 'Calm is on: no motion, no sound (click to switch off)' : 'Calm is off (click for no motion, no sound)'}
+      onClick={() => { if (!sys) c.setCalm(!c.calm); }}>
+      <CalmScene on={c.calm} /> {calmLabel(c.from)}<i aria-hidden="true" />
+    </button>
+  );
+}
 /** a switch with its scene: label on the left, the scene and a knob on the right, a short line of state under it */
 export function WorldSwitch({ label, checked, onChange, scene, disabled, note }:
   { label: string; checked: boolean; onChange: (v: boolean) => void; scene: ReactNode; disabled?: boolean; note?: string }) {
@@ -442,12 +457,11 @@ export function WorldSwitch({ label, checked, onChange, scene, disabled, note }:
 /** the same choice in Settings, beside Motion */
 export function SoundSection({ calm }: { calm: boolean }) {
   const [on, set] = useSound();
-  const volume = useTrialOn('volume');
   return (
     <section>
       <h2 className="b-kicker">Sound</h2>
       <WorldSwitch label="Sound" checked={on} onChange={set} scene={<SoundScene on={on && !calm} />} note={on ? 'On' : 'Off'} />
-      {volume && <VolumeSlider disabled={!on || calm} />}
+      <VolumeSlider disabled={!on || calm} />
       <p className="b-small">{calm ? 'Calm keeps the app silent, whatever this says.' : 'Short sounds made in the app itself, no files. Saved on this device.'}</p>
     </section>
   );
@@ -466,9 +480,8 @@ export function useTrialOn(id: string): boolean {
 }
 
 /**
- * B3 · THE VOLUME TRIAL (§10.6, PROPOSAL, off by default): a level from 10% to 100% under the Sound switch, shown only
- * while Look › Trials › "Volume control" is on. Letting go of it plays one pop at the new level, so the level is
- * heard, not guessed. Kept on this device. With the trial off the level is ignored and the app plays at full level.
+ * B3 · THE VOLUME LEVEL (§10.6): 10% to 100% under the Sound switch, beside the on/off (a trial in B3, standard since
+ * B10). Letting go of it plays one pop at the new level, so the level is heard, not guessed. Kept on this device.
  */
 function VolumeSlider({ disabled }: { disabled: boolean }) {
   const [v, setV] = useState(() => Math.round(soundLevel() * 100));

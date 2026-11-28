@@ -2223,21 +2223,26 @@ html[data-motion="calm"] .b-soundbtn svg { animation: none; }
   .b-app .b-btn:not(.b-close) { border-radius: 9px; } .b-app :is(.b-opt, .b-flat) { border-radius: 11px; } .b-app .b-steprow { border-radius: 15px; }
 }
 
-/* ---------- PILL GEOMETRY, the pi fix (Reel 49) — a TRIAL, off by default (the reference keeps it OPEN, §12.8): Look >
-   Trials > "Optical pill ends". A pill's round ends cut the corners its padding assumes, so a label looks closer to
-   the end than its padding says. The real radius is half the real height (never the clamped 999px); the area lost at
-   each end, r(1 - pi/4), is given back as end padding. Applied to Beta's true pills, at their real sizes. ---------- */
-html[data-trial-pills] .b-chip { --py: 3px; --px: 9px; --pill: calc(var(--py) + .5lh);
-  padding-inline: calc(var(--px) + var(--pill) * (1 - pi / 4)); border-radius: var(--pill); }
-html[data-trial-pills] .b-sheet .b-chip { padding: 2px 7px; border-radius: 4px; }   /* the sheet's chips are cut, not pills */
-html[data-trial-pills] .sq-kit-tls { --pill: calc(2px + .5lh); padding-inline: calc(6px + var(--pill) * (1 - pi / 4)); }
-html[data-trial-pills] .b-expand { --pill: calc(9px + .5lh); padding-inline: calc(20px + var(--pill) * (1 - pi / 4)); }
+/* ---------- PILL GEOMETRY, the pi fix (Reel 49). THE DEFAULT since B10 (Alei, Nov 28: "a token plus a checklist line").
+   A pill's round ends cut the corners its padding assumes, so a label looks closer to the end than its padding says.
+   The real radius is half the real height (never the clamped 999px); the area lost at each end, r(1 - pi/4), is given
+   back as end padding. Applied to Beta's true pills, at their real sizes.
+   TOKEN: --pill-optical, the share of the radius each round end gives back.
+   CHECKLIST (any new pill-shaped control): set --pill to its real radius (half its real height), round it with
+   border-radius: var(--pill), and pad its ends with calc(<padding> + var(--pill) * var(--pill-optical)).
+   (:root keeps the specificity the old html[data-trial-pills] rules had, so nothing else changes.) ---------- */
+:root { --pill-optical: calc(1 - pi / 4); }
+:root .b-chip { --py: 3px; --px: 9px; --pill: calc(var(--py) + .5lh);
+  padding-inline: calc(var(--px) + var(--pill) * var(--pill-optical)); border-radius: var(--pill); }
+:root .b-sheet .b-chip { padding: 2px 7px; border-radius: 4px; }   /* the sheet's chips are cut, not pills */
+:root .sq-kit-tls { --pill: calc(2px + .5lh); padding-inline: calc(6px + var(--pill) * var(--pill-optical)); }
+:root .b-expand { --pill: calc(9px + .5lh); padding-inline: calc(20px + var(--pill) * var(--pill-optical)); }
 @media (max-width: 760px) {
-  html[data-trial-pills] .b-phonenav button { --pill: 16px; padding-inline: calc(6px + var(--pill) * (1 - pi / 4)); }
+  :root .b-phonenav button { --pill: 16px; padding-inline: calc(6px + var(--pill) * var(--pill-optical)); }
 }
 /* the intro's Skip key: a label, then a key cap at the far end. The label's end gets the pi strip; the cap is pulled
    into the round end so it sits concentric in it (its centre on the end circle's centre). */
-html[data-trial-pills] .b-open-skip { --pill: calc(9px + .5lh); padding-inline-start: calc(16px + var(--pill) * (1 - pi / 4)); padding-inline-end: 9px; }
+:root .b-open-skip { --pill: calc(9px + .5lh); padding-inline-start: calc(16px + var(--pill) * var(--pill-optical)); padding-inline-end: 9px; }
 
 /* the Trials switches in Look */
 .b-trial { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; padding: 6px 10px;
@@ -2248,6 +2253,21 @@ html[data-trial-pills] .b-open-skip { --pill: calc(9px + .5lh); padding-inline-s
 .b-trial[aria-checked="true"] > i { border-color: var(--focus-ring); }
 .b-trial[aria-checked="true"] > i::after { translate: 14px 0; background: var(--focus-ring); }
 html[data-motion="calm"] .b-trial > i::after { transition: none; }
+
+/* B10 · Calm §B 3: the small Calm switch in Today's frame header (a badge that is a switch: the sea and moon, the
+   name, a knob). Same knob as the Trials switches, at badge size. */
+.b-calmbadge { cursor: pointer; min-height: 24px; }
+.b-calmbadge:hover { color: var(--ink); border-color: var(--border-interactive); }
+.b-calmbadge[aria-disabled="true"] { cursor: default; }
+.b-calmbadge > i { flex: none; position: relative; width: 22px; height: 12px; border-radius: 6px; border: 1px solid var(--border-interactive); }
+.b-calmbadge > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--mute);
+  transition: translate var(--m-toggle) var(--ease), background var(--m-toggle); }
+.b-calmbadge[aria-checked="true"] { color: var(--ink); }
+.b-calmbadge[aria-checked="true"] > i { border-color: var(--focus-ring); }
+.b-calmbadge[aria-checked="true"] > i::after { translate: 10px 0; background: var(--focus-ring); }
+html[data-motion="calm"] .b-calmbadge > i::after { transition: none; }
+/* B10 · Calm §B 5: the once-only hint sits under the top bar, clear of the engine's own toast line */
+.b-calmhint { top: 58px; }
 
 /* ---------- OPTICAL CENTRING (tactic 2), measured in the browser (B1 NOTES.md). The text glyphs (✕, ✓, digits) sit
    within 0.15 px of their box's middle and are left alone. Three icons are not: the speaker's solid body is on its
@@ -2341,20 +2361,12 @@ html[data-motion="calm"] .b-trial > i::after { transition: none; }
   transform: scaleX(calc(.22 + .78 * var(--lamp, 0))); opacity: calc(.2 + .8 * var(--lamp, 0));
   transition: transform .5s var(--ease), opacity .5s var(--ease); }
 
-/* SCAN LIGHT, TRIAL (Look › Trials › "Scan light: centred glow", off by default; §3.1 option b, §12 OPEN): no line,
-   no edge, a faint round glow at the centre of the content area that slowly breathes (14 s). Behind the content
-   only, never on or over a card. Calm: it stops at its faintest. */
-html[data-trial-scanglow] .b-stage { isolation: isolate; }
-html[data-trial-scanglow] .b-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(ellipse 46% 42% at 50% 46%, color-mix(in oklch, var(--signal) 10%, transparent), color-mix(in oklch, var(--signal) 3%, transparent) 55%, transparent 78%);
-  opacity: .45; animation: b-scanbreathe var(--m-scan) ease-in-out infinite alternate; }
-@keyframes b-scanbreathe { from { opacity: .45; transform: scale(.96); } to { opacity: 1; transform: scale(1.04); } }
-
-html[data-motion="calm"] .b-track, html[data-motion="calm"][data-trial-scanglow] .b-stage::before { animation: none; }
+/* (The centred scan-light glow trial was removed in B10: Alei chose B2's "neither", Nov 28.) */
+html[data-motion="calm"] .b-track { animation: none; }
 html[data-motion="calm"] :is(.b-world > i, .b-scene-sound .w, .b-scene-sound .x, .b-scene-calm .sea, .b-scene-calm .m, .b-lamp-head, .b-lamp-cone),
 html[data-motion="calm"] .b-world > i::after { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  .b-track, html[data-trial-scanglow] .b-stage::before { animation: none; }
+  .b-track { animation: none; }
   .b-world > i::after, .b-scene-sound .w, .b-scene-sound .x, .b-scene-calm .sea, .b-scene-calm .m, .b-lamp-head, .b-lamp-cone { transition: none; }
 }
 
@@ -2366,7 +2378,7 @@ html[data-motion="calm"] .b-world > i::after { transition: none; }
 
 /* ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
    B3 · AUDIO GRAMMAR (night build, design reference §4 and §10.6). The sound lives in sq-sound.ts; the only new
-   surface is the volume trial (Look › Trials › "Volume control", off by default), a level under the Sound switch.
+   surface is the volume level under the Sound switch in Look › Sound (a trial in B3, standard since B10).
    ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
 .b-volume { display: grid; grid-template-columns: auto minmax(0, 1fr) 3.5ch; align-items: center; gap: 10px; min-height: 36px;
   margin-top: 6px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: var(--r-ctl, 8px); }
@@ -2479,22 +2491,22 @@ html[data-motion="calm"] .b-scene-fix :is(.k, .x) { transition: none; }
    open (the sheet and its nine tiles); the two cards that swing keep theirs, the sheet and tiles compose on demand. */
 .b-sheet, .b-scene[data-view="more"] .b-sheet .b-tile { will-change: auto; }
 
-/* §10.4 TYPOGRAPHY AS TOKENS. The scale is a PROPOSAL (Major Third, 1.25, base 1 rem; the typeface is not chosen, so
-   the app's own faces stay). The tokens are defined for every page; Look › Trials › "Type scale 1.25, 12 px floor"
-   (off by default) applies them, in rem so the browser's text size setting scales the whole app. */
+/* §10.4 TYPOGRAPHY AS TOKENS. THE DEFAULT since B10 (Alei, Nov 28): Major Third, 1.25, base 1 rem, and nothing under
+   12 px. The app's own faces stay. In rem, so the browser's text size setting scales the whole app. (:root keeps the
+   specificity the old :root rules had, so they still win over the short-window sizes.) */
 :root {
   --text-display: 2.5rem; --text-h1: 2rem; --text-h2: 1.6rem; --text-h3: 1.28rem;
   --text-body: 1rem; --text-small: .875rem; --text-caption: .8rem; --text-terminal: .9375rem; --text-flap: 1.75rem;
   --text-floor: .75rem;   /* 12 px: nothing smaller, at any width */
 }
-html[data-trial-typescale] .b-reader .b-h1, html[data-trial-typescale] .b-task .b-h1 { font-size: var(--text-h1); line-height: 1.15; }
-html[data-trial-typescale] :is(.b-read, .b-p, .b-q, .b-labsteps) { font-size: var(--text-body); line-height: 1.5; }
-html[data-trial-typescale] .b-small { font-size: var(--text-small); line-height: 1.45; }
-html[data-trial-typescale] :is(.b-kicker, .b-statlabel, .b-pill, .b-tag, .b-chap, .b-mission-word, .b-world-text small, .b-btn kbd, .b-lesson small, .sq-verify) { font-size: var(--text-floor); }
-html[data-trial-typescale] .sq-term { font-size: var(--text-terminal); line-height: 1.6; }
-html[data-trial-typescale] .b-rail .b-nav span { font-size: var(--text-floor); letter-spacing: 0; }
+:root .b-reader .b-h1, :root .b-task .b-h1 { font-size: var(--text-h1); line-height: 1.15; }
+:root :is(.b-read, .b-p, .b-q, .b-labsteps) { font-size: var(--text-body); line-height: 1.5; }
+:root .b-small { font-size: var(--text-small); line-height: 1.45; }
+:root :is(.b-kicker, .b-statlabel, .b-pill, .b-tag, .b-chap, .b-mission-word, .b-world-text small, .b-btn kbd, .b-lesson small, .sq-verify) { font-size: var(--text-floor); }
+:root .sq-term { font-size: var(--text-terminal); line-height: 1.6; }
+:root .b-rail .b-nav span { font-size: var(--text-floor); letter-spacing: 0; }
 /* the small tab labels (the legend's direct spans only: a Flap's digits inside it keep inheriting, see B4) */
-html[data-trial-typescale] :is(.b-evtab, .b-traytab, .b-expand, .b-decktab, .b-filmhold) :is(span, small), html[data-trial-typescale] .b-legend > span { font-size: var(--text-floor); }
+:root :is(.b-evtab, .b-traytab, .b-expand, .b-decktab, .b-filmhold) :is(span, small), :root .b-legend > span { font-size: var(--text-floor); }
 /* §10.9 / §3.5 Calm (SETTLED): "tilt off, cards sit flat". The cards' lean is a pose, not motion, but the settled spec
    asks for flat cards under Calm and reduced motion, so the lean goes to zero there; the edge light stays. (The doubled
    attribute outranks the Study pair's own lean rule.) */
