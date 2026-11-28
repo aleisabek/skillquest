@@ -268,7 +268,7 @@ export function BetaGuideStage({ guide, onLab, onStable }: { guide: Guide; onLab
   const tab = guide.view === 'list' ? 'list' : 'read';
   return (
     <div className="b-guide" data-tab={tab} data-card={card || undefined}>
-      <Floor />
+      <Floor feet />
       <div className="b-guide-tabs b-seg" role="group" aria-label="Show">
         <button className="b-btn" data-size="s" aria-pressed={tab === 'list'} onClick={() => guide.setView('list')}>☰ Lessons</button>
         <button className="b-btn" data-size="s" aria-pressed={tab === 'read'} disabled={!lesson} onClick={() => guide.setView('lesson')}>Lesson</button>

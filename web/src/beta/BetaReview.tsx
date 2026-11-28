@@ -42,8 +42,6 @@ function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDu
   const cardsDue = dueCardCount();
   return (
     <div className="b-deck">
-    {/* two cards of different lengths stand behind the journal, staggered back and up: a deck, not a single sheet */}
-    <i className="b-deckcard" data-n="2" aria-hidden="true" /><i className="b-deckcard" data-n="1" aria-hidden="true" />
     <aside className="b-glass b-col b-rvlist" data-z="near" data-lean="right" aria-label="Mistake journal">
       <MasteryBar c={r.total} />
       {cardsDue > 0 && (
@@ -161,14 +159,29 @@ export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Re
      and when the last due item has just cleared (it says when the next review is) */
   const answered = useFlash(!!r.retry?.answered, (_, now) => now === true);
   const cleared = useFlash(r.clear && !row && !r.rows.length, (_, now) => now === true);
+  const at = row ? r.rows.findIndex(x => x.key === row.key) : -1;
+  const queue = r.retry || at < 0 ? [] : r.rows.slice(at + 1, at + 3);
   return (
     <div className="b-review" data-view={r.view} data-empty={(!row && !r.rows.length && r.clear) || undefined}>
-      <Floor />
+      <Floor feet />
+      {/* THE STACK (Nov 28, Alei: staggered cards only where they do something): the next items in the list wait
+          behind the card you are on, staggered back and up, each a real card you can pull forward. It is only there
+          when something is waiting, and it steps aside while a retry runs. */}
+      <div className="b-stack" data-layers={queue.length || undefined}>
+      {[...queue].reverse().map(q => {
+        const n = queue.indexOf(q) + 1;
+        return (
+          <button key={q.key} type="button" className="b-deckcard" data-n={n} onClick={() => r.select(q.key)} aria-label={`Show ${n === 1 ? 'the next' : 'a later'} item: ${q.title}`}>
+            <span className="b-decktab"><small>{n === 1 ? 'Next' : 'Then'}</small><span>{q.title}</span></span>
+          </button>
+        );
+      })}
       <section className="b-glass b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite" data-flash={answered || cleared || undefined}>
         {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
           : r.rows.length ? <p className="b-small">Choose an item in the list to see it or retry it.</p>
             : r.clear ? <NextReview r={r} /> : <p className="b-small">{EMPTY[r.filter]}</p>}
       </section>
+      </div>
       <List r={r} onStudy={onStudy} onDueCards={onDueCards} />
     </div>
   );

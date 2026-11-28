@@ -154,6 +154,9 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
         </div>
         <div className="b-open-slab"><i className="b-open-glint" /></div>
       </div>
+      {/* the visible way out (Nov 28: every action has a back): any key, click or scroll already ends it; this says so.
+          Not focusable, since the layer is hidden from screen readers and any key skips it anyway. */}
+      <button type="button" className="b-open-skip" tabIndex={-1}>Skip intro <kbd>any key</kbd></button>
       {/* the second half (QUEST, or the Q of SQ) in the accent, as on the nameplate it lands on */}
       <span ref={word} className="b-open-word">{[...text].map((c, i) => <i key={i} data-q={i >= Math.floor(text.length / 2) || undefined}>{c}</i>)}</span>
     </div>

@@ -1,7 +1,7 @@
 /* SKILLQUEST BETA: the 3D glass edition. Its own shell, pages and styles (beta.css); it shares only the data with
    Stable: the saved progress, the questions, lessons and labs, and the review schedule. Features that live only in
    Stable (drills, job prep, practice paths) hand over to Stable with switchEdition('stable'). */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { tracks } from '../data/model';
 import { engine } from '../engine/engine';
 import { useGuide } from '../guide/lessons';
@@ -125,6 +125,9 @@ export function BetaApp() {
   /* MORE FOR TODAY: open over Today only, and closed whenever you leave it */
   const [more, setMoreRaw] = useState(false);
   const setPage = (p: Page) => { setFrom(null); setPageRaw(p); setMoreRaw(false); };
+  /* EVERY WAY IN HAS A WAY OUT (Nov 28, Alei): a page opened from another page (a lesson, a lab, a session, the
+     review list from Today) remembers where you came from; the header then offers "‹ Back to …" and Esc takes it */
+  const go = (p: Page) => { setFrom(p === page ? from : page); setPageRaw(p); setMoreRaw(false); };
   const [trackId, setTrackId] = useState('sec');
   const session = useSession(trackId);
   const bench = useLabs();
@@ -138,8 +141,8 @@ export function BetaApp() {
   /* a session started from another page remembers it, and the finished session offers the way back */
   const studyTrack = (id: string) => { changeTrack(tracks.some(t => t.id === id) ? id : trackId); setFrom(page === 'study' ? null : page); setPageRaw('study'); setMoreRaw(false); };
   const studyDue = () => { session.restartWith(buildDueQueue()); setFrom(page === 'study' ? null : page); setPageRaw('study'); setMoreRaw(false); };
-  const openLab = useCallback((id: string) => { bench.select(id); setPage('handson'); }, [bench.select]);
-  const openLesson = (id: string) => { guide.select(id); setPage('guide'); };
+  const openLab = (id: string) => { bench.select(id); go('handson'); };
+  const openLesson = (id: string) => { guide.select(id); go('guide'); };
   const label = PAGES.find(p => p.id === page)!.label;
   /* THE SIDEBAR: wide (Stable's open rail: names, today's lessons, Kit and Look) when the window has room, narrow
      (icons) on a smaller window. It stays put while More for today is open (motion pass, 2026-11-26): its slide
@@ -202,10 +205,15 @@ export function BetaApp() {
       }
       if (el?.closest('input, textarea, select, [contenteditable], [popover]')) return;
       const k = e.key.toLowerCase();
+      if (k === 'escape') {
+        /* Esc steps back one level: the sheet or the retry first, then the page you came from */
+        if (page === 'today' && more) { setMoreRaw(false); return; }
+        if (page === 'review' && review.retry) { review.cancel(); return; }
+        if (from) { setPage(from); return; }
+      }
       const main = () => { const b = document.querySelector<HTMLButtonElement>('.b-dock [data-kind="main"]'); if (b && !b.disabled) b.click(); };
       if (page === 'handson') { if (k === 'h') bench.hint(); return; }
       if (page === 'today') {
-        if (k === 'escape' && more) { setMoreRaw(false); return; }
         if (k === 'enter' && !el?.closest('button, input, a')) main();
         return;
       }
@@ -233,7 +241,7 @@ export function BetaApp() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [page, more, review, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch]);
+  }, [page, from, more, review, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch]);
 
   /* THE TOP BAR'S NUMBERS, the same as Stable's per page. Right is green, missed red, due amber: the role colours. */
   const due = (n: number): BStat['tone'] => (n ? 'due' : 'ok');
@@ -272,7 +280,7 @@ export function BetaApp() {
     stage = <BetaStudyStage session={session} />;
     dock = <BetaStudyDock session={session} onRestart={() => changeTrack(trackId)} back={back} />;
   } else if (page === 'today') {
-    const actions = { onLesson: openLesson, onReview: () => setPage('review'), onStudy: studyTrack, onLab: openLab, onStable: toStable };
+    const actions = { onLesson: openLesson, onReview: () => go('review'), onStudy: studyTrack, onLab: openLab, onStable: toStable };
     stage = <BetaTodayStage today={today} actions={actions} more={more} setMore={setMoreRaw} />;
     dock = <BetaTodayDock today={today} actions={actions} more={more} />;
   } else if (page === 'guide') {
@@ -334,6 +342,7 @@ export function BetaApp() {
         {/* Stable's telemetry strip: the numbers first, as small mono labels with their values; Beta and settings at the end */}
         <header className="b-top">
           <span className="b-sr">SkillQuest · {label}</span>
+          {back && <button className="b-btn b-backto" data-size="s" data-kind="quiet" onClick={back.on} title={`Back to ${back.label} (Esc)`}>‹ <span>Back to</span> {back.label}</button>}
           <div className="b-stats" aria-label="Numbers for this page">
             {stats.map(x => <span key={x.label} className="b-stat" data-tone={x.tone} data-wide={x.wide || undefined}><span className="b-statlabel">{x.label}</span> <b>{x.value}</b></span>)}
           </div>
@@ -348,6 +357,7 @@ export function BetaApp() {
           </span>
         </header>
         <div id="b-settings" popover="auto" className="b-pop" aria-label="Settings">
+          <button type="button" className="b-btn b-close b-popx" data-kind="quiet" popoverTarget="b-settings" popoverTargetAction="hide" aria-label="Close settings" title="Close (Esc)">✕</button>
           <section>
             <h2 className="b-kicker">Version</h2>
             <div className="b-seg">

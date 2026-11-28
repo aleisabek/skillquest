@@ -167,7 +167,7 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
   const show = (t: Tab) => { setTab(t); bench.setView(t === 'labs' ? 'list' : 'lab'); };
   return (
     <div className="b-hands" data-tab={tab}>
-      <Floor />
+      <Floor feet />
       <div className="b-hands-tabs b-seg" role="group" aria-label="Show">
         <button className="b-btn" data-size="s" aria-pressed={tab === 'labs'} onClick={() => show('labs')}>Labs</button>
         <button className="b-btn" data-size="s" aria-pressed={tab === 'task'} disabled={!lab} onClick={() => show('task')}>Task</button>

@@ -344,9 +344,36 @@ function Path({ t, a }: { t: Today; a: BetaTodayActions }) {
    runs to a vanishing point behind the pair, the horizon is a lit line, and each card throws a pool of light on it. */
 const FLOOR_V = Array.from({ length: 31 }, (_, i) => i - 15);
 const FLOOR_H = Array.from({ length: 10 }, (_, k) => 300 * Math.pow((k + 1) / 10, 1.8));
-export function Floor() {
+/* THE FLOOR WHERE THE GLASS STANDS (Nov 28, Alei: the lit contour must sit where a contour belongs). With feet,
+   the floor's horizon is placed at the foot of the lowest glass panel or list on the page, measured live, so the panels stand
+   on the line and their reflections start on it; without it, the page's own CSS places the floor (Today, Study). */
+/* what stands on the floor: the glass panels and the Guide's lesson list beside them */
+const STANDS = '.b-glass, .b-lessons';
+export function Floor({ feet }: { feet?: boolean }) {
+  const ref = useRef<SVGSVGElement>(null);
+  useLayoutEffect(() => {
+    const svg = ref.current, box = svg?.parentElement;
+    if (!feet || !svg || !box) return;
+    const place = () => {
+      const top = box.getBoundingClientRect().top;
+      let low = 0;
+      box.querySelectorAll<HTMLElement>(STANDS).forEach(g => {
+        if (!g.getClientRects().length || g.closest('[hidden]')) return;
+        const r = g.getBoundingClientRect();   // a lean turns a panel only a little, so its box is near enough its foot
+        if (r.height > 40) low = Math.max(low, r.bottom - top);
+      });
+      if (low) svg.style.setProperty('--floor-at', `${Math.round(low)}px`); else svg.style.removeProperty('--floor-at');
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    box.querySelectorAll(STANDS).forEach(g => ro.observe(g));
+    const mo = new MutationObserver(() => { box.querySelectorAll(STANDS).forEach(g => ro.observe(g)); place(); });
+    mo.observe(box, { childList: true, subtree: true });
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, [feet]);
   return (
-    <svg className="b-floor" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+    <svg ref={ref} className="b-floor" data-feet={feet || undefined} viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="b-floorfill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" style={{ stopColor: 'var(--hover)', stopOpacity: .9 }} />

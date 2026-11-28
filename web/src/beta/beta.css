@@ -1118,7 +1118,7 @@ html[data-motion="calm"] .b-floor { transition: none; }
 /* THE GLASS FLOOR: from just above the cards' feet to the bottom of the frame, edge to edge */
 .b-floor { position: absolute; z-index: -1; left: -64px; right: -64px; top: calc(100% - 128px); bottom: -30px; width: calc(100% + 128px); height: auto; pointer-events: none; overflow: visible; }
 .b-floorline { stroke: color-mix(in srgb, var(--signal) 17%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.b-horizon { stroke: color-mix(in srgb, var(--rim) 55%, transparent); stroke-width: 1.2; vector-effect: non-scaling-stroke;
+.b-horizon { stroke: color-mix(in srgb, color-mix(in srgb, var(--signal) 65%, var(--rim)) 70%, transparent); stroke-width: 1.2; vector-effect: non-scaling-stroke;
   filter: drop-shadow(0 0 4px color-mix(in srgb, var(--signal) 70%, transparent)); }
 
 /* THE FLASHCARD FLIP: the card turns about its own middle; the front goes edge-on, the back comes round */
@@ -1460,6 +1460,40 @@ html[data-motion="calm"] .b-evidence[data-open] .b-decide[data-light="margin"]::
   font: 600 16px/1 var(--mono); letter-spacing: .34em; text-align: left; text-shadow: 0 0 24px color-mix(in srgb, var(--actInk) 25%, transparent); }
 .b-open-word i { font-style: normal; }
 .b-open[data-calm] :is(.b-open-floor, .b-open-horizon, .b-open-panes, .b-open-slab) { display: none; }
+/* MORE SHINE (Nov 28, Alei: more glow on the intro, and no flat, stale words): each pane gets a lit cut rim and
+   a pool of its Look's light on the floor beneath it; the step names are cut in the logo's two metals (Learn and
+   Practice in the signal steel, Apply and Review in the brass); the slab's edge glows; the word carries a halo. */
+.b-open-pane { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 24px 40px -20px rgba(0, 0, 0, .9), 0 0 30px -12px color-mix(in srgb, var(--signal) 55%, transparent); }
+.b-open-pane::before { content: ""; position: absolute; left: 10%; right: 10%; top: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rim) 85%, transparent), transparent); }
+.b-open-pane::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: -26px; height: 22px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--signal) 32%, transparent), transparent); }
+.b-open-pane b { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--signal) 30%, #fff) 10%, var(--signal) 60%, color-mix(in srgb, var(--signal) 60%, #0a121a));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--signal) 45%, transparent)); }
+.b-open-pane:nth-child(n+3) b { background-image: linear-gradient(180deg, color-mix(in srgb, var(--actHi) 45%, #fff) 8%, var(--actHi) 50%, var(--act));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--actHi) 45%, transparent)); }
+.b-open-slab { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 40px 70px -30px rgba(0, 0, 0, .95), 0 0 0 1px rgba(0, 0, 0, .4),
+  0 0 46px -14px color-mix(in srgb, var(--actHi) 50%, transparent); }
+.b-open-word { text-shadow: 0 0 14px color-mix(in srgb, var(--signal) 45%, transparent), 0 0 36px color-mix(in srgb, var(--actInk) 30%, transparent); }
+.b-open-word i[data-q] { text-shadow: 0 0 14px color-mix(in srgb, var(--actHi) 60%, transparent), 0 0 36px color-mix(in srgb, var(--actHi) 30%, transparent); }
+
+/* Skip intro: a small lit glass key at the foot of the room, the one thing in the intro that takes the pointer */
+.b-open-skip { position: absolute; left: 50%; bottom: max(28px, 6vh); transform: translateX(-50%); pointer-events: auto; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ink); border: 1px solid color-mix(in srgb, var(--actInk) 40%, transparent);
+  background: linear-gradient(165deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02) 60%), color-mix(in srgb, var(--panel) 80%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 22px -6px color-mix(in srgb, var(--actHi) 55%, transparent); }
+.b-open-skip kbd { font: 600 10px var(--mono); letter-spacing: .06em; text-transform: none; color: var(--mute); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 5px; }
+.b-open-skip:hover { border-color: color-mix(in srgb, var(--actHi) 70%, transparent); }
+/* every way in has a way out: the header's crumb back to the page you came from, and settings' own ✕ */
+.b-backto { flex: none; gap: 6px; color: var(--signal); border: 1px solid color-mix(in srgb, var(--signal) 30%, transparent) !important;
+  box-shadow: 0 0 16px -8px color-mix(in srgb, var(--signal) 70%, transparent); }
+.b-backto span { color: var(--mute); }
+.b-pop { padding-top: 14px; }
+.b-popx { position: absolute; top: 8px; right: 8px; width: 32px; min-height: 32px; font-size: 14px; }
+.b-pop > section:first-of-type { padding-right: 40px; }
+@media (max-width: 760px) { .b-backto span { display: none; } }
 
 /* ---------- Light hand-offs (flash.ts): one short brass highlight on the object that explains what just happened ---------- */
 @keyframes b-flash { from { outline-color: color-mix(in srgb, var(--actInk) 75%, transparent); box-shadow: 0 0 22px -4px color-mix(in srgb, var(--actInk) 45%, transparent); } }
@@ -1638,7 +1672,10 @@ html[data-motion="calm"] .b-plate-sheen { display: none; }
 
 /* the glass floor under every page, not only Today and Study */
 :is(.b-review, .b-guide, .b-hands) { position: relative; }
-:is(.b-review, .b-guide, .b-hands) > .b-floor { top: auto; bottom: -30px; height: 150px; opacity: .8; }
+:is(.b-review, .b-guide, .b-hands) > .b-floor { top: var(--floor-at, calc(100% - 40px)); bottom: auto; height: 150px; opacity: .8; }
+/* Hands-on (Nov 28, Alei: the cards started "super turned"; facing the reader is clearer, and less motion is easier
+   on the eye): the task and the terminal start square to you, and the pointer turns them at most 3 degrees */
+.b-hands .b-glass { --lean: 0; --ty: calc(clamp(-3, var(--mx) * -1.5, 3) * var(--k)); --tx: calc(clamp(-1.5, var(--my) * 1.2, 1.5) * var(--k)); }
 /* and the cut glass of Today: a lit top rim and a faint reflection on the floor */
 :is(.b-rvitem, .b-rvlist, .b-reader, .b-task, .b-term) { border-color: color-mix(in srgb, var(--rim) 15%, transparent); }
 :is(.b-rvitem, .b-rvlist, .b-reader, .b-task, .b-term)::before { content: ""; position: absolute; left: 8%; right: 8%; top: -1px; height: 1px; pointer-events: none;
@@ -1659,18 +1696,35 @@ html[data-motion="calm"] .b-plate-sheen { display: none; }
 /* the journal is the front card of a short deck: two cards of different lengths behind it, staggered back and up */
 .b-deck { position: relative; display: grid; min-width: 0; }
 .b-deck > .b-rvlist { position: relative; }
-.b-deckcard { position: absolute; pointer-events: none; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--rim) 12%, transparent);
-  background: linear-gradient(160deg, color-mix(in srgb, var(--hover) 40%, transparent), color-mix(in srgb, var(--deep) 75%, transparent));
-  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .8), inset 0 1px 0 color-mix(in srgb, var(--rim) 10%, transparent);
-  transform-origin: right center; transform: perspective(1300px) translateZ(var(--dz)) rotateY(calc(-7deg * var(--k, 1))); }
-.b-deckcard[data-n="1"] { --dz: 10px; inset: -22px -20px 30px 26px; }
-.b-deckcard[data-n="2"] { --dz: -6px; inset: -44px -40px 90px 52px; opacity: .7; }
+/* THE STACK behind the review card: the next items, staggered back and up toward the top left (the card turns on
+   its left edge, so they turn with it). Each is a card you can pull forward: it rises toward you on hover, and its
+   top edge names the item. Only transforms move; Calm keeps them still. */
+.b-stack { position: relative; display: grid; min-width: 0; }
+.b-stack[data-layers] { margin-top: 44px; }
+.b-stack > .b-rvitem { position: relative; }
+.b-deckcard { position: absolute; z-index: 0; padding: 0; cursor: pointer; text-align: left; color: var(--ink2); border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--rim) 14%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--hover) 45%, transparent), color-mix(in srgb, var(--deep) 78%, transparent));
+  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .8), inset 0 1px 0 color-mix(in srgb, var(--rim) 12%, transparent);
+  transform-origin: left center; --lift: 0px;
+  transform: perspective(1300px) translateZ(var(--dz)) translateY(var(--lift)) rotateY(calc(7deg * var(--k, 1)));
+  transition: transform .3s var(--ease), border-color .3s var(--ease), box-shadow .3s var(--ease); }
+.b-deckcard[data-n="1"] { --dz: 10px; inset: -24px -18px 24px 22px; }
+.b-deckcard[data-n="2"] { --dz: -8px; inset: -46px -36px 60px 44px; opacity: .75; }
+.b-deckcard:is(:hover, :focus-visible) { --lift: -8px; border-color: color-mix(in srgb, var(--signal) 45%, transparent);
+  box-shadow: 0 22px 44px -20px rgba(0, 0, 0, .85), 0 0 24px -10px color-mix(in srgb, var(--signal) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--rim) 30%, transparent); }
+.b-decktab { position: absolute; left: 16px; right: 16px; top: 4px; display: flex; gap: 10px; align-items: baseline; min-width: 0;
+  font: 500 12px/16px var(--mono); white-space: nowrap; }
+.b-decktab small { flex: none; font: 600 10px/16px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--signal); }
+.b-decktab span { overflow: hidden; text-overflow: ellipsis; }
+.b-deckcard[data-n="2"] .b-decktab { left: 18px; }
+html[data-motion="calm"] .b-deckcard { transition: none; }
 /* the mastery numbers as a column of readings: the label left, a large light figure right */
 .b-review .b-legend { display: grid; gap: 0; }
 .b-review .b-legend span { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 2px;
   border-bottom: 1px solid var(--line); font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
 .b-review .b-legend span b { margin-left: auto; font: 300 26px/1 var(--mono); letter-spacing: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
-@media (max-width: 760px) { .b-deckcard { display: none; } .b-review { padding: 0; min-height: 0; align-self: start; } .b-review .b-deck { order: -1; } .b-review[data-empty] .b-rvitem { min-height: 0; padding-block: 26px; } .b-review .b-legend span b { font-size: 20px; } }
+@media (max-width: 760px) { .b-deckcard { display: none; } .b-stack[data-layers] { margin-top: 0; } .b-review { padding: 0; min-height: 0; align-self: start; } .b-review .b-deck { order: -1; } .b-review[data-empty] .b-rvitem { min-height: 0; padding-block: 26px; } .b-review .b-legend span b { font-size: 20px; } }
 
 /* GUIDE: the list becomes a glass column; each lesson carries a dot (lit brass while open, green once read) */
 .b-guide > .b-lessons { background: linear-gradient(160deg, color-mix(in srgb, var(--hover) 40%, transparent), color-mix(in srgb, var(--bg2) 70%, transparent));
