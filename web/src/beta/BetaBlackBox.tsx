@@ -13,6 +13,7 @@ import { SCENE_REPLY, type Guide } from '../guide/lessons';
 import { SceneCaption, ScenePicture } from '../guide/Scene';
 import { useMotionOn, useTrialOn } from './BetaFx';
 import { cue } from './sq-sound';
+import { DualReality, useDualHere } from './BetaDual';
 
 export const BLACK_BOX = 'blackbox';
 
@@ -38,6 +39,7 @@ export function BlackBox({ guide }: { guide: Guide }) {
   const { scene, step, lastStep, picks, picked } = guide;
   const id = guide.lesson?.id ?? '';
   const motion = useMotionOn();
+  const dual = useDualHere(guide);   // B15 · Dual Reality: at the permissions pilot's sealed mark the frame splits in two
   const [farWas, setFar] = useState(() => Math.max(reached.get(id) ?? 0, step));
   /** the furthest step watched, this render (the step now showing counts at once, so a timer never reads it late) */
   const far = Math.max(farWas, step);
@@ -125,7 +127,7 @@ export function BlackBox({ guide }: { guide: Guide }) {
   return (
     <div className="b-watch b-bbox" data-action="learn" data-playing={playing || undefined}>
       <figure className="b-bb-frame" data-sealed={sealed || undefined}>
-        <ScenePicture scene={scene} step={step} />
+        {dual ? <DualReality guide={guide} /> : <ScenePicture scene={scene} step={step} />}
         <figcaption className="b-bb-tag" aria-hidden="true"><i />{sealed ? 'Sealed' : playing ? 'Playing' : 'Recording'} · {step + 1}/{n}</figcaption>
       </figure>
       <div className="b-bb-deck">
