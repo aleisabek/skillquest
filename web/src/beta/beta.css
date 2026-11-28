@@ -1967,3 +1967,6 @@ html[data-motion="calm"] .b-railpill-chev { transition: none; }
 }
 /* kinetic type: each word is its own box so it can rise on its own; the line wraps as before */
 .b-kw { display: inline-block; }
+/* the sound toggle sits in the top bar at every width (the gear hides beside the wide rail; this does not) */
+.b-soundbtn { display: inline-grid; place-items: center; min-width: 34px; padding-inline: 8px; color: var(--mute); }
+.b-soundbtn[data-live] { color: var(--signal); }

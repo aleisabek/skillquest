@@ -25,6 +25,7 @@ import { BetaReviewDock, BetaReviewStage } from './BetaReview';
 import { BetaOpening, REPLAY_OPENING } from './BetaOpening';
 import { Nameplate } from './BetaNameplate';
 import { KitIcon, RailIcon } from './BetaIcons';
+import { SoundSection, SoundToggle } from './BetaFx';
 
 export type Page = 'today' | 'study' | 'guide' | 'handson' | 'review';
 /* the five pages, in Stable's rail order (Stable's Job prep has no Beta page); their rail icons are Beta's own,
@@ -374,6 +375,7 @@ export function BetaApp() {
               </select>
             )}
             <span className="b-tag" title="The 3D glass version. Same progress as Stable.">Beta</span>
+            <SoundToggle calm={calm} />
             <button className="b-btn b-gear" data-kind="quiet" popoverTarget="b-settings" aria-label="Settings">⚙</button>
           </span>
         </header>
@@ -405,6 +407,7 @@ export function BetaApp() {
             <button className="b-btn" data-size="s" data-kind="quiet" popoverTarget="b-settings" popoverTargetAction="hide"
               onClick={() => window.dispatchEvent(new Event(REPLAY_OPENING))}>↻ Replay intro</button>
           </section>
+          <SoundSection calm={calm} />
         </div>
 
         <main className="b-stage">
