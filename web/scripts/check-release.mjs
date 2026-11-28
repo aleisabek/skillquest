@@ -101,7 +101,9 @@ const PAGE = () => {
   };
 };
 
-const day = (d = 0) => { const t = new Date(); t.setDate(t.getDate() + d); return t.toLocaleDateString('en-CA'); };
+/* the app's study day starts at 4 a.m. (engine.js dayStr): between midnight and 4 it is still yesterday */
+const studyNow = () => new Date(Date.now() - 4 * 3600e3);
+const day = (d = 0) => { const t = studyNow(); t.setDate(t.getDate() + d); return t.toLocaleDateString('en-CA'); };
 /* representative progress: a 3-day streak ending yesterday, reviews done on those days, cards in boxes with due dates
    (one due today), quiz history, a missed question, a lesson read, XP */
 const SEED = {
@@ -492,7 +494,7 @@ async function main() {
        to zero (an accepted Replace): the same SVG arc stays mounted, moves by a transition in Full, the number changes
        at once, and at zero the arc is hidden, not removed. */
     {
-      const today = await A.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+      const today = await A.evaluate(() => { const d = new Date(Date.now() - 4 * 3600e3); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
       const cur = JSON.parse(await A.evaluate(() => localStorage.getItem('skillquest-web-v1')));
       const up = { ...cur, days: { ...cur.days, [today]: { ...(cur.days[today] ?? {}), apply: true, learn: true } } };
       const upFile = path.join(out, 'dial-up.json'); fs.writeFileSync(upFile, JSON.stringify(up));
