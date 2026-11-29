@@ -47,14 +47,19 @@ export interface SkillNode {
   last: string | null;
   /** open Terminal notes in the mistake journal for this skill */
   missed: number;
+  /** B14's "what if I skip?" preview: where it would sit, and its score, after SKIP_DAYS more days without practice */
+  skipBand: BandId | null; skipDepth: number; skipDueIn: number | null; skipScore: number;
 }
+
+/** how far ahead the skip preview looks */
+export const SKIP_DAYS = 3;
 
 interface Mastery { s: number; n: number; last: string | null }
 const masteryOf = (id: string): Mastery | undefined =>
   ((engine.getState() as unknown as { mastery?: Record<string, Mastery> }).mastery ?? {})[id];
 
 /** the band, the depth into it and the days left, for a score of `s` saved `since` days ago (skillScore's own curve) */
-function placeOn(m: Mastery, since: number): { band: BandId; depth: number; dueIn: number } {
+export function placeOn(m: Mastery, since: number): { band: BandId; depth: number; dueIn: number } {
   const half = 4 + 2 * Math.min(m.n, 10), at = (d: number) => Math.round(m.s * Math.pow(0.5, d / half));
   const now = at(since);
   if (now < REVIEW_LINE) return { band: 'now', depth: 0.3 + 0.7 * (REVIEW_LINE - now) / REVIEW_LINE, dueIn: 0 };
@@ -82,10 +87,13 @@ export function terminalSkills(): SkillNode[] {
     const score = engine.skillScore(s.id), [status] = engine.skillStatus(s.id), m = masteryOf(s.id);
     const kind = kindOf(s, m, score, status);
     const base = { id: s.id, name: s.sk, levels: s.lvs.map(l => `Level ${l}`).join(' and '), status, score, kind, last: m?.last ?? null, missed: misses.get(s.id) ?? 0 };
-    if (!m || kind === 'locked') return { ...base, band: null, depth: 0, peakBand: null, peakDepth: 0, dueIn: null };
+    if (!m || kind === 'locked') return { ...base, band: null, depth: 0, peakBand: null, peakDepth: 0, dueIn: null, skipBand: null, skipDepth: 0, skipDueIn: null, skipScore: score };
     const since = m.last ? Math.max(0, -daysUntil(m.last)) : 0;
-    const now = placeOn(m, since), peak = placeOn(m, 0);
-    return { ...base, band: now.band, depth: now.depth, dueIn: now.dueIn, peakBand: peak.band, peakDepth: peak.depth };
+    const now = placeOn(m, since), peak = placeOn(m, 0), skip = placeOn(m, since + SKIP_DAYS);
+    /* the same curve skillScore draws, read SKIP_DAYS further on; nothing is saved */
+    const skipScore = Math.round(m.s * Math.pow(0.5, (since + SKIP_DAYS) / (4 + 2 * Math.min(m.n, 10))));
+    return { ...base, band: now.band, depth: now.depth, dueIn: now.dueIn, peakBand: peak.band, peakDepth: peak.depth,
+      skipBand: skip.band, skipDepth: skip.depth, skipDueIn: skip.dueIn, skipScore };
   });
 }
 

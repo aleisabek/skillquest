@@ -41,7 +41,8 @@ export function Core({ dial, nextName, active, onKey, onFocus, coreRef }: {
   );
 }
 
-export interface Spot { node: SkillNode; x: number; y: number; px: number; py: number; angle: number }
+/** x, y: where it sits now; px, py: right after its last practice (the glide start); sx, sy: after B14's skip preview */
+export interface Spot { node: SkillNode; x: number; y: number; px: number; py: number; sx: number; sy: number; angle: number }
 
 /** the next-up skill's beacon: a ring that breathes (transform and opacity), still under Calm */
 export function Beacon({ at }: { at: Spot | undefined }) {
@@ -49,27 +50,28 @@ export function Beacon({ at }: { at: Spot | undefined }) {
   return <circle className="b-orb-beacon" cx={at.x} cy={at.y} r={NODE_R + 9} aria-hidden="true" />;
 }
 
-export function Nodes({ spots, settled, active, selected, next, dim, onHover, onSelect, onKey, onFocusNode, nodeRef }: {
-  spots: Spot[]; settled: boolean; active: string | null; selected: string | null; next: string | null; dim: (n: SkillNode) => boolean;
-  onHover: (id: string | null) => void; onSelect: (id: string) => void; onKey: (id: string, e: KeyboardEvent) => void;
+export function Nodes({ spots, settled, skip, active, selected, next, dim, onHover, onSelect, onZoom, onKey, onFocusNode, nodeRef }: {
+  spots: Spot[]; settled: boolean; skip: boolean; active: string | null; selected: string | null; next: string | null; dim: (n: SkillNode) => boolean;
+  onHover: (id: string | null) => void; onSelect: (id: string) => void; onZoom: (id: string) => void; onKey: (id: string, e: KeyboardEvent) => void;
   onFocusNode: (id: string, e: FocusEvent) => void; nodeRef: (id: string, el: SVGGElement | null) => void;
 }) {
   return (
     <g className="b-orb-nodes">
-      {spots.map(({ node: n, x, y, px, py }) => {
-        const tx = settled ? x : px, ty = settled ? y : py;
+      {spots.map(({ node: n, x, y, px, py, sx, sy }) => {
+        const tx = !settled ? px : skip ? sx : x, ty = !settled ? py : skip ? sy : y;
+        const kind = skip && n.skipBand === 'now' && n.kind !== 'due' ? 'due' : n.kind;
         return (
-          <g key={n.id} ref={el => nodeRef(n.id, el)} className="b-orb-node" data-kind={n.kind}
+          <g key={n.id} ref={el => nodeRef(n.id, el)} className="b-orb-node" data-kind={kind} data-moved={skip && (sx !== x || sy !== y) || undefined}
             data-selected={selected === n.id || undefined} data-next={next === n.id || undefined} data-dim={dim(n) || undefined}
             data-missed={n.missed > 0 || undefined}
             style={{ transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)` }}
             tabIndex={active === n.id ? 0 : -1} role="button" aria-pressed={selected === n.id} aria-label={sayNode(n, next === n.id)}
             onPointerEnter={(e: PointerEvent) => { if (e.pointerType !== 'touch') onHover(n.id); }} onPointerLeave={() => onHover(null)}
-            onFocus={e => onFocusNode(n.id, e)} onClick={() => onSelect(n.id)} onKeyDown={e => onKey(n.id, e)}>
+            onFocus={e => onFocusNode(n.id, e)} onClick={() => onSelect(n.id)} onDoubleClick={() => onZoom(n.id)} onKeyDown={e => onKey(n.id, e)}>
             <g className="b-orb-body">
               {n.missed > 0 && <circle className="b-orb-rim" r={NODE_R + 4.5} />}
               <circle className="b-orb-disc" r={NODE_R} />
-              <text className="b-orb-glyph" y={4.5} aria-hidden="true">{KIND[n.kind].glyph}</text>
+              <text className="b-orb-glyph" y={4.5} aria-hidden="true">{KIND[kind].glyph}</text>
             </g>
             <text className="b-orb-label" y={NODE_R + 14} aria-hidden="true">{shortName(n.name)}</text>
           </g>
@@ -88,5 +90,20 @@ export function Legend() {
       <li data-kind="missed"><i aria-hidden="true" />Red rim: an open Terminal miss</li>
       <li data-kind="next"><i aria-hidden="true" />Beacon: the app’s practise-next pick</li>
     </ul>
+  );
+}
+
+/** B14's skip preview: a faint ghost where each skill sits now and a line to where it would drift (static marks;
+    only the nodes themselves move, by transform) */
+export function Trails({ spots }: { spots: Spot[] }) {
+  return (
+    <g className="b-orb-trails" aria-hidden="true">
+      {spots.filter(s => s.sx !== s.x || s.sy !== s.y).map(s => (
+        <g key={s.node.id}>
+          <line x1={s.x} y1={s.y} x2={s.sx} y2={s.sy} />
+          <circle cx={s.x} cy={s.y} r={NODE_R} />
+        </g>
+      ))}
+    </g>
   );
 }

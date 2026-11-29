@@ -2651,6 +2651,99 @@ html[data-motion="calm"] :is(.b-orb-node:hover, .b-orb-node:focus-visible) .b-or
   :is(.b-orb-node:hover, .b-orb-node:focus-visible) .b-orb-body { transform: none; }
 }
 
+/* ── B14 · ORBITAL CORE ZOOM, SKIP PREVIEW AND TOUR (same trial; orbital/zoom.tsx, orbital/tour.tsx) ───────────────
+   Zoom: the new level grows out of the node you entered (or settles back into it on the way out): one transform and
+   opacity animation from that point. The skill level reuses the node look; generators carry "L1" / "L2" in words.
+   Skip preview: the nodes glide (the existing transform transition) to where they would be; a dashed trail and a
+   faint ghost stay where they are now. Tour: a callout beside its target and a Learn-blue dashed ring on it.
+   Existing tokens only. Calm and reduced motion: every swap is instant. */
+.b-orb-zoomed { transform-box: view-box; }
+.b-orb-zoomed[data-zoom="in"] { animation: b-orb-zin .42s var(--ease) both; }
+.b-orb-zoomed[data-zoom="out"] { animation: b-orb-zout .36s var(--ease) both; }
+@keyframes b-orb-zin { from { transform: scale(.28); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes b-orb-zout { from { transform: scale(1.9); opacity: 0; } to { transform: none; opacity: 1; } }
+.b-orb-card-do { display: flex; flex-wrap: wrap; gap: 6px; }
+.b-orb-row-do { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+/* the breadcrumb */
+.b-orb-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.b-orb-crumbs li + li::before { content: "›"; color: var(--mute); margin-right: 4px; }
+.b-orb-crumb { font: inherit; color: var(--ink2); background: none; border: 1px solid transparent; border-radius: 8px; padding: 3px 8px; }
+button.b-orb-crumb { cursor: pointer; border-color: var(--line); }
+button.b-orb-crumb:hover { color: var(--ink); border-color: var(--line2); }
+button.b-orb-crumb:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.b-orb-crumb[aria-current] { color: var(--ink); font-weight: 600; }
+/* the minimap */
+.b-orb-mini { position: absolute; left: 4px; top: 4px; width: 92px; height: 92px; padding: 4px; border: 1px solid var(--line2); border-radius: 50%;
+  background: var(--deep); cursor: pointer; }
+.b-orb-mini svg { display: block; width: 100%; height: 100%; }
+.b-orb-mini:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.b-orb-mini-ring { fill: none; stroke: var(--line2); stroke-width: 6; }
+.b-orb-mini-core { fill: var(--panel2); stroke: var(--line2); stroke-width: 6; }
+.b-orb-mini-dot { fill: var(--mute); }
+.b-orb-mini-dot[data-here] { fill: var(--fx-learn); }
+/* the skill level */
+.b-orb-zcentre .b-orb-disc { stroke-width: 2.4; }
+.b-orb-zcentre text { text-anchor: middle; fill: var(--ink); font-size: 13px; font-weight: 600; }
+.b-orb-zcentre text[data-sub] { fill: var(--ink2); font-size: 11px; font-weight: 400; }
+.b-orb-zcentre .b-orb-glyph { font-size: 16px; }
+.b-orb-zcentre[data-kind="due"] .b-orb-disc { fill: var(--fx-due-deep); stroke: var(--fx-due); }
+.b-orb-zcentre[data-kind="decaying"] .b-orb-disc { fill: var(--deep); stroke: var(--fx-due-quiet); stroke-dasharray: 7 4; }
+.b-orb-zcentre[data-kind="steady"] .b-orb-disc { fill: var(--fx-practice-deep); stroke: var(--fx-practice-quiet); }
+.b-orb-zcentre[data-kind="strong"] .b-orb-disc { fill: var(--fx-practice-deep); stroke: var(--fx-practice); }
+.b-orb-zcentre:is([data-kind="new"], [data-kind="locked"]) .b-orb-disc { fill: var(--deep); stroke: var(--signal); stroke-dasharray: 7 4; }
+.b-orb-gen { cursor: pointer; outline: none; }
+.b-orb-gen .b-orb-disc { fill: var(--panel2); stroke: var(--line2); stroke-width: 1.4; }
+.b-orb-gen[data-lv="2"] .b-orb-disc { stroke: var(--signal); }
+.b-orb-gen .b-orb-glyph { font-size: 11.5px; fill: var(--ink2); }
+.b-orb-gen:hover .b-orb-body, .b-orb-gen:focus-visible .b-orb-body { transform: scale(1.12); }
+.b-orb-gen:focus-visible .b-orb-disc { stroke: var(--focus-ring); stroke-width: 3; }
+.b-orb-tether { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 4; }
+/* the task level */
+.b-orb-task { display: grid; gap: 10px; align-content: start; min-height: 340px; padding: 18px 18px 18px 112px; border: 1px solid var(--line2); border-radius: 14px;
+  background: var(--deep); }
+.b-orb-task h3 { margin: 0; font-size: 15px; color: var(--ink); outline: none; }
+.b-orb-task .b-kicker { margin: 0; }
+.b-orb-task-q { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; font: 400 14px/1.5 var(--mono); color: var(--ink); }
+.b-orb-task-q > span { color: var(--fx-practice); }
+.b-orb-task details { font-size: 13px; color: var(--ink2); }
+.b-orb-task summary { cursor: pointer; color: var(--ink2); }
+.b-orb-task details p { margin: 6px 0 0; }
+.b-orb-task code { display: inline-block; margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: var(--panel2); font: 400 13px var(--mono); color: var(--ink); }
+.b-orb-task-do { display: flex; flex-wrap: wrap; gap: 8px; }
+/* the skip preview */
+.b-orb-skipnote { margin: 0; padding: 6px 10px; border-left: 2px solid var(--fx-due-quiet); }
+.b-orb-skipnote b { color: var(--ink); }
+.b-orb-trails line { stroke: var(--fx-due-quiet); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.b-orb-trails circle { fill: none; stroke: var(--line2); stroke-width: 1; stroke-dasharray: 2 3; }
+.b-orb-trails { animation: b-orb-fadein .5s var(--ease) both; }
+@keyframes b-orb-fadein { from { opacity: 0; } to { opacity: 1; } }
+.b-orb-svg[data-skip] .b-orb-node { transition-duration: .7s, .25s; }
+/* the tour */
+.b-orb-tour { position: absolute; z-index: 3; width: 260px; transform: translate(-50%, -100%); display: grid; gap: 6px; padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--fx-learn) 50%, var(--line2)); border-radius: 12px; background: var(--panel2);
+  box-shadow: 0 12px 36px rgb(0 0 0 / .45); font-size: 13px; animation: b-orb-fadein .25s var(--ease) both; }
+.b-orb-tour[data-below] { transform: translate(-50%, 0); }
+.b-orb-tour h3 { margin: 0; font-size: 14px; color: var(--ink); }
+.b-orb-tour p { margin: 0; color: var(--ink2); }
+.b-orb-tour .b-kicker { margin: 0; }
+.b-orb-tour-do { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+.b-orb-tour-mark { fill: none; stroke: var(--fx-learn); stroke-width: 2; stroke-dasharray: 6 5; }
+.b-orb-tour-mark[data-rings] { stroke-width: 1.4; opacity: .7; }
+@media (max-width: 760px) {
+  .b-orb-task { padding: 14px; min-height: 0; }
+  .b-orb-task + .b-orb-mini { display: none; }
+  .b-orb-mini { width: 64px; height: 64px; }
+  .b-orb-tour { position: static; transform: none; width: auto; margin-top: 8px; }
+  .b-orb-tour[data-below] { transform: none; }
+  .b-orb-zcentre text { font-size: 21px; } .b-orb-zcentre text[data-sub] { font-size: 16px; }
+}
+html[data-motion="calm"] :is(.b-orb-zoomed, .b-orb-trails, .b-orb-tour) { animation: none; }
+html[data-motion="calm"] .b-orb-gen:is(:hover, :focus-visible) .b-orb-body { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .b-orb-zoomed, .b-orb-trails, .b-orb-tour { animation: none; }
+  .b-orb-gen:is(:hover, :focus-visible) .b-orb-body { transform: none; }
+}
+
 /* ── B11 · BLACK BOX on Guide › Watch (trial, off by default; BetaBlackBox.tsx) ───────────────────────────────────
    The Learn room's colour (data-action="learn": --a) for the recording; the seal in Due amber; a pick pinned in Review
    green or Wrong red. Existing tokens only, no new tints. Only transform and opacity move; Calm stills both. */
