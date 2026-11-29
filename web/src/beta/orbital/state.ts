@@ -8,8 +8,10 @@
    Nothing is written.
 
    URGENCY (distance from the core) is the engine's own forgetting curve read forwards: a skill's score halves after
-   4 + 2 × sessions (up to 10) days without practice (learning.js skillScore). The review line is 60, the score under
-   which the engine starts calling a practised skill "Needs review" (skillStatus). So:
+   4 + 2 × sessions (up to 10) days without practice (learning.js skillScore). The review line is 60: the engine's own
+   line for "Needs review" (skillStatus), which it applies once a skill has 3+ sessions or once scored 60+; before that
+   it still says "Learning". Orbital marks every practised skill under 60 "Due" either way (the app's practise-next
+   order, recommend, also puts it first), and the card shows the engine's word beside it ("Due · Learning"). So:
      score under 60 now                      → Due now (deeper in the band the further under the line)
      still at 60+ today, under it tomorrow   → Today
      under it within 7 days                  → This week
