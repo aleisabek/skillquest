@@ -90,11 +90,10 @@ html[data-accent="graphite"] {
 .b-light::before { content: ""; position: absolute; left: 50%; top: 46%; width: min(1300px, 110vw); aspect-ratio: 1.5;
   translate: -50% -50%; border-radius: 50%; filter: blur(34px);
   background: radial-gradient(closest-side, color-mix(in srgb, var(--signal) 15%, transparent), color-mix(in srgb, var(--signal) 6.5%, transparent) 42%, color-mix(in srgb, var(--signal) 4.5%, transparent) 68%, transparent);
-  animation: b-breathe 9s ease-in-out infinite alternate; }
-@keyframes b-breathe { from { opacity: .55; scale: .94; } to { opacity: 1; scale: 1.05; } }
+  opacity: .8; }
 
 /* ---------- the shell ---------- */
-.b-app { --railw: 72px; position: relative; z-index: 1; display: grid; grid-template-columns: var(--railw) minmax(0, 1fr); transition: grid-template-columns .6s var(--ease); grid-template-rows: 48px 1fr 64px; gap: 8px; padding: 8px; height: 100vh; height: 100dvh; }
+.b-app { --railw: 72px; position: relative; z-index: 1; display: grid; grid-template-columns: var(--railw) minmax(0, 1fr); grid-template-rows: 48px 1fr 64px; gap: 8px; padding: 8px; height: 100vh; height: 100dvh; }
 /* THE HEADER: Stable's telemetry strip. The numbers come first as small mono labels with their values; the track
    picker, the Beta tag and settings sit at the far end. Solid, flat and quiet. */
 .b-top { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 14px; padding: 0 8px 0 16px; min-width: 0; white-space: nowrap; overflow: hidden;
@@ -126,7 +125,7 @@ html[data-accent="graphite"] {
 /* one marker for the whole rail: a lit bar on the inner edge and a soft wash, gliding to the current page */
 .b-navpill { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; transform-origin: 0 0;
   background: linear-gradient(90deg, color-mix(in srgb, var(--actInk) 15%, transparent), transparent); box-shadow: inset 2px 0 0 var(--actInk); }
-.b-nav { position: relative; display: grid; justify-items: center; gap: 5px; width: 100%; padding: 10px 0 9px; border: 0; background: none; cursor: pointer; color: var(--mute); transition: color .15s; }
+.b-nav { position: relative; display: grid; justify-items: center; gap: 5px; width: 100%; padding: 10px 0 9px; border: 0; background: none; cursor: pointer; color: var(--mute); transition: none; }
 .b-nav svg { width: 19px; height: 19px; }
 .b-nav span { font: 600 9px/1.1 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .b-nav:hover { color: var(--ink); }
@@ -168,7 +167,7 @@ html[data-accent="graphite"] {
     calc(var(--ex) + var(--ex) * .2) calc(var(--ey) + var(--ey) * .2) 1px 0 color-mix(in srgb, var(--signal) 10%, transparent),
     var(--shadow-2), inset 0 1px 0 rgba(255, 255, 255, .05);
   transform: perspective(1300px) translateZ(calc(var(--z) * var(--k))) rotateY(calc(var(--ty) * 1deg)) rotateX(calc(var(--tx) * 1deg));
-  transition: transform .25s var(--ease), box-shadow .25s var(--ease);
+  transition: transform .25s var(--ease);
 }
 .b-glass[data-z="front"] { --z: 50px; } .b-glass[data-z="near"] { --z: 30px; } .b-glass[data-z="mid"] { --z: 20px; }
 .b-glass[data-z="back"] { --z: -40px; } .b-glass[data-z="far"] { --z: -60px; }
@@ -189,7 +188,7 @@ html[data-accent="graphite"] {
 
 /* ---------- buttons ---------- */
 .b-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 14px; white-space: nowrap; cursor: pointer;
-  border-radius: 7px; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); font-weight: 550; font-size: 13px; transition: border-color .15s, background .15s; }
+  border-radius: 7px; border: 1px solid var(--line2); background: var(--panel2); color: var(--ink); font-weight: 550; font-size: 13px; transition: none; }
 .b-btn:hover:not(:disabled) { border-color: var(--lineHi); background: var(--hover); }
 .b-btn:disabled { opacity: .45; cursor: default; }
 /* the main button is polished metal: lit from above (Hi > act > Lo), a hairline highlight on the top edge, a soft
@@ -310,7 +309,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 
 /* scene pictures (Scene.tsx draws the SVG with these class names; the colours come from the --sq-* names above) */
 .sq-scene { display: block; width: 100%; height: auto; max-height: 52vh; font-family: var(--body); }
-.sq-scene .sc { transition: opacity var(--sq-dur-4) var(--sq-ease-out), fill var(--sq-dur-4) var(--sq-ease-out), stroke var(--sq-dur-4) var(--sq-ease-out), transform var(--sq-dur-4) var(--sq-ease-out); }
+.sq-scene .sc { transition: opacity var(--sq-dur-4) var(--sq-ease-out), transform var(--sq-dur-4) var(--sq-ease-out); }
 .sq-scene text { fill: var(--sq-text); font-size: 15px; }
 .sq-scene .sc-head, .sq-scene .sc-res { fill: var(--sq-text); font-size: 16px; font-weight: 700; }
 .sq-scene .sc-cell { fill: transparent; stroke: var(--sq-border-strong); stroke-width: 1; }
@@ -351,7 +350,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .sq-scene .sc-pk { fill: var(--sq-accent); stroke: var(--sq-surface); stroke-width: 2; }
 .sq-scene .sc-pk.bad { fill: var(--sq-bad); }
 .sq-scene .sc-flight.two .sc-pk { fill: var(--sq-accent-2); } .sq-scene .sc-flight.two .sc-pkring { stroke: var(--sq-accent-2); }
-.sq-scene .sc-pkring { fill: none; stroke: var(--sq-accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: b-ping calc(var(--sq-dur-4) * 4) var(--sq-ease-out) infinite; }
+.sq-scene .sc-pkring { fill: none; stroke: var(--sq-accent); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: b-ping calc(var(--sq-dur-4) * 4) var(--sq-ease-out) 2; }
 .sq-scene .sc-flight.bad .sc-pkring { stroke: var(--sq-bad); }
 @keyframes b-ping { 0% { opacity: .9; transform: scale(.5); } 100% { opacity: 0; transform: scale(1.8); } }
 .sq-scene .hide { opacity: 0; } .sq-scene .ghost { opacity: .15; } .sq-scene .skip { opacity: .4; }
@@ -551,7 +550,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-railtrack ol::before { content: ""; position: absolute; left: 50%; top: 20px; bottom: 20px; border-left: 1px dotted color-mix(in srgb, var(--signal) 45%, transparent); }
 .b-station2 { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; padding: 4px 0; border: 0; border-radius: 6px; background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .b-station2 i { position: relative; z-index: 1; flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; font: 600 11px var(--mono); font-style: normal; color: var(--ink2);
-  border: 1px solid color-mix(in srgb, var(--signal) 45%, transparent); background: var(--bg); transition: border-color .15s, box-shadow .15s; }
+  border: 1px solid color-mix(in srgb, var(--signal) 45%, transparent); background: var(--bg); transition: none; }
 .b-station2 > span { display: none; min-width: 0; }
 .b-station2 b { display: block; font: 500 12.5px/1.3 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b-station2 small { display: block; margin-top: 2px; font: 600 9.5px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
@@ -569,7 +568,7 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 /* Kit and Look at the foot */
 .b-railfoot { margin-top: auto; width: 100%; display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
 .b-railbtn, .b-rail .sq-kitbtn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 38px; padding: 0; border: 0; border-radius: 6px;
-  background: none; color: var(--mute); font: 500 12px var(--mono); cursor: pointer; transition: color .15s; }
+  background: none; color: var(--mute); font: 500 12px var(--mono); cursor: pointer; transition: none; }
 .b-rail .sq-kitbtn { font-size: 18px; line-height: 1; }
 .b-rail .sq-kitbtn span { font: 500 12px var(--mono); }
 .b-railbtn svg { width: 18px; height: 18px; }
@@ -689,8 +688,8 @@ html[data-motion="calm"] .b-btn[data-kind="main"]::after { display: none; }
 .b-station:focus-visible .b-node { outline: 2px solid var(--signal); outline-offset: 4px; }
 .b-station[data-at="top"] { left: 50%; top: 12.67%; } .b-station[data-at="right"] { left: 87.33%; top: 50%; }
 .b-station[data-at="bottom"] { left: 50%; top: 87.33%; } .b-station[data-at="left"] { left: 12.67%; top: 50%; }
-.b-node { position: absolute; left: 0; top: 0; width: 15px; height: 15px; translate: -50% -50%; border-radius: 50%; border: 1.5px solid var(--signal); background: var(--bg); transition: box-shadow .2s; }
-.b-station > span { position: absolute; font: 600 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; transition: color .15s; }
+.b-node { position: absolute; left: 0; top: 0; width: 15px; height: 15px; translate: -50% -50%; border-radius: 50%; border: 1.5px solid var(--signal); background: var(--bg); transition: none; }
+.b-station > span { position: absolute; font: 600 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; transition: none; }
 .b-station[data-at="top"] > span { left: 0; bottom: 17px; translate: -50% 0; }
 .b-station[data-at="right"] > span { left: 17px; top: 0; translate: 0 -50%; }
 .b-station[data-at="bottom"] > span { left: 0; top: 17px; translate: -50% 0; }
@@ -1282,7 +1281,7 @@ html[data-accent="night"] {
 .b-study .b-glass { --ty: calc(clamp(-6, var(--lean) - var(--mx) * 1.6, 6) * var(--k)); --tx: calc(clamp(-2, var(--rx) + var(--my) * 1.4, 2) * var(--k)); }
 
 /* the question: before Answer it carries the brighter rim; once the reason shows, Evidence takes the light */
-.b-studycard { z-index: 1; transition: transform .25s var(--ease), box-shadow .25s var(--ease), translate var(--swing) var(--door-ease); }
+.b-studycard { z-index: 1; transition: transform .25s var(--ease), translate var(--swing) var(--door-ease); }
 .b-study .b-studycard::before { top: 0; transition: opacity .5s var(--ease); }
 .b-study[data-evidence="closed"] .b-studycard::before { left: 4%; right: 4%; height: 2px; box-shadow: 0 0 16px color-mix(in srgb, var(--rim) 70%, transparent); }
 .b-study[data-evidence="open"] .b-studycard::before { opacity: .5; }
@@ -1297,7 +1296,7 @@ html[data-accent="night"] {
 .b-evdoor { position: relative; transform-origin: left center; will-change: transform;
   transform: translateX(0px) perspective(900px) rotateY(0deg); transition: transform var(--swing) var(--door-ease); }
 .b-evhinge:not([data-open]) .b-evdoor { transform: translateX(var(--shift, 0px)) perspective(900px) rotateY(78deg); }
-.b-hinges, .b-evtab { transition: translate var(--swing) var(--door-ease), opacity .25s var(--ease) .5s, color .15s; }
+.b-hinges, .b-evtab { transition: translate var(--swing) var(--door-ease), opacity .25s var(--ease) .5s; }
 .b-evidence { padding: 20px 28px 20px 22px; }
 /* the words: they fade in once the door is mostly open, and fade out first when it closes */
 .b-evbody { position: relative; min-height: 0; max-height: calc(var(--room) - 40px); overflow: auto; scrollbar-width: thin; padding-right: 4px;
@@ -1319,7 +1318,7 @@ html[data-accent="night"] {
   background: linear-gradient(180deg, color-mix(in srgb, var(--rim) 80%, #fff), color-mix(in srgb, var(--signal) 55%, var(--deep))); box-shadow: 0 0 6px color-mix(in srgb, var(--rim) 35%, transparent); }
 .b-hinges i::after { content: ""; position: absolute; right: 8px; top: 0; width: 8px; height: 22px; border-radius: 4px;
   background: linear-gradient(90deg, var(--actLo), color-mix(in srgb, var(--actHi) 85%, #fff) 45%, var(--act) 60%, var(--actLo));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 10px -2px color-mix(in srgb, var(--actHi) 60%, transparent); transition: box-shadow .2s, filter .2s; }
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 0 10px -2px color-mix(in srgb, var(--actHi) 60%, transparent); transition: none; }
 .b-hinges:hover i::after, .b-hinges:focus-visible i::after { filter: brightness(1.2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 0 16px 0 color-mix(in srgb, var(--actHi) 75%, transparent); }
 
 /* the stronger corner reflection moves to Evidence when it has a reason to show */
@@ -1344,7 +1343,7 @@ html[data-accent="night"] {
 @keyframes b-decide-edge { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
 /* the answers: a picked row lifts toward you and lights in Steel Mist (the button lights with it, below) */
-.b-study .b-opt { transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .2s, background .2s; }
+.b-study .b-opt { transition: transform .25s var(--ease); }
 .b-study .b-opt[aria-pressed="true"] { transform: translateY(-2px);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--signal) 55%, transparent), 0 10px 22px -12px color-mix(in srgb, var(--signal) 70%, transparent), inset 0 1px 0 color-mix(in srgb, var(--rim) 30%, transparent); }
 .b-verdictline { margin: 4px 0 0; font-size: 14px; }
@@ -1413,7 +1412,7 @@ html[data-motion="calm"] .b-evidence[data-open] .b-decide[data-light="margin"]::
   background: color-mix(in srgb, var(--deep) 72%, transparent); color: var(--actHi); text-shadow: none;
   border-color: color-mix(in srgb, var(--act) 72%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--act) 22%, transparent), 0 0 14px -6px color-mix(in srgb, var(--act) 55%, transparent);
-  transition: background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease); }
+  transition: none; }
 .b-dock .b-btn[data-kind="main"][data-tone="smoked"]:hover:not(:focus-visible):not(:disabled) { background: color-mix(in srgb, var(--act) 16%, var(--deep)); }
 .b-dock .b-btn[data-kind="main"][data-tone="smoked"]:not(:focus-visible) kbd { border-color: color-mix(in srgb, var(--act) 45%, transparent); color: var(--actHi); }
 .b-dock .b-btn[data-kind="main"][data-tone="smoked"]:not(:focus-visible)::after { display: none; }
@@ -1520,7 +1519,7 @@ html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data
 
 /* the plate: a cut-cornered slab on a soft shadow, tilting toward the pointer */
 .b-plate { --cut: 9px; position: relative; flex: none; align-self: center; width: 58px; margin: 4px 0 18px; perspective: 480px; cursor: default;
-  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .55)) drop-shadow(0 0 14px color-mix(in srgb, var(--act) 18%, transparent)); transition: filter .4s; }
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .55)) drop-shadow(0 0 14px color-mix(in srgb, var(--act) 18%, transparent)); transition: none; }
 .b-app[data-rail="wide"] .b-plate { --cut: 12px; align-self: stretch; width: auto; margin: 6px 22px 26px 20px; perspective: 700px; }
 /* its outline and lift come from that filter, which (unlike a box-shadow) follows the cut corners */
 .b-plate:hover { filter: drop-shadow(0 14px 16px rgba(0, 0, 0, .6)) drop-shadow(0 0 20px color-mix(in srgb, var(--act) 32%, transparent)); }
@@ -1593,9 +1592,9 @@ html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data
 
 /* ---------- the rail icons ---------- */
 .b-ic { flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
-  transition: transform .35s var(--ease), filter .35s, color .2s; }
+  transition: transform .35s var(--ease); }
 .b-ic * { transform-box: fill-box; transform-origin: center; }
-.b-ic .hot { transition: stroke .2s, fill .4s; }
+.b-ic .hot { transition: none; }
 /* the current page: its icon in steel with its key part in the accent; pointing at any icon lights it and lifts it */
 .b-rail .b-nav[aria-current="page"] svg.b-ic { color: var(--ink2); }
 .b-rail .b-nav[aria-current="page"] .b-ic .hot { stroke: var(--actInk); }
@@ -1716,7 +1715,7 @@ html[data-motion="calm"] .b-plate-sheen { display: none; }
   box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .8), inset 0 1px 0 color-mix(in srgb, var(--rim) 12%, transparent);
   transform-origin: left center; --lift: 0px;
   transform: perspective(1300px) translateZ(var(--dz)) translateY(var(--lift)) rotateY(calc(7deg * var(--k, 1)));
-  transition: transform .3s var(--ease), border-color .3s var(--ease), box-shadow .3s var(--ease); }
+  transition: transform .3s var(--ease); }
 .b-deckcard[data-n="1"] { --dz: 10px; inset: -24px -18px 24px 22px; }
 .b-deckcard[data-n="2"] { --dz: -8px; inset: -46px -36px 60px 44px; opacity: .75; }
 .b-deckcard:is(:hover, :focus-visible) { --lift: -8px; border-color: color-mix(in srgb, var(--signal) 45%, transparent);
@@ -1831,7 +1830,7 @@ li:not([data-age="shut"]) .b-rung i { border-color: var(--signal); color: var(--
   font: 600 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; text-align: left;
   border: 1px solid color-mix(in srgb, var(--rim) 12%, transparent); border-radius: 8px;
   background: linear-gradient(160deg, color-mix(in srgb, var(--hover) 38%, transparent), color-mix(in srgb, var(--deep) 55%, transparent));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 9%, transparent); transition: border-color .25s var(--ease), color .25s var(--ease); }
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 9%, transparent); transition: none; }
 .b-traytab > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .b-traytab small { margin-left: auto; flex: none; font: 500 11px var(--mono); letter-spacing: 0; text-transform: none; color: var(--mute); }
 .b-traytab small b { color: var(--signal); font-weight: 600; }
@@ -1919,7 +1918,7 @@ html[data-motion="calm"] :is(.b-traytab, .b-traytab i) { transition: none; }
   border-radius: 999px; border: 1px solid color-mix(in srgb, var(--rim) 18%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--rim) 8%, transparent), color-mix(in srgb, var(--deep) 60%, transparent));
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 16%, transparent), var(--shadow-1);
-  transition: color .25s var(--ease), border-color .25s var(--ease), box-shadow .25s var(--ease); }
+  transition: none; }
 .b-expand i { width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
 .b-expand[aria-expanded="true"] i { transform: translateY(2px) rotate(-135deg); }
 .b-expand::before { content: ""; position: absolute; left: 18%; right: 18%; top: -1px; height: 1px;
@@ -1931,7 +1930,7 @@ html[data-motion="calm"] :is(.b-traytab, .b-traytab i) { transition: none; }
 .b-taskbody[data-clipped] ~ .b-expand { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 42%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 18%, transparent), 0 0 24px -9px color-mix(in srgb, var(--signal) 90%, transparent); }
 html:not([data-motion="calm"]) .b-taskbody[data-clipped] ~ .b-expand::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
-  box-shadow: 0 0 18px -4px color-mix(in srgb, var(--signal) 70%, transparent); opacity: 0; animation: b-expand-breathe 3.2s var(--ease) infinite; }
+  box-shadow: 0 0 18px -4px color-mix(in srgb, var(--signal) 70%, transparent); opacity: 0; animation: b-expand-breathe 3.2s var(--ease) 3; }
 @keyframes b-expand-breathe { 50% { opacity: 1; } }
 html[data-motion="calm"] .b-expand { transition: none; }
 @media (min-width: 761px) {
@@ -2252,7 +2251,7 @@ html[data-motion="calm"] .b-soundbtn svg { animation: none; }
 .b-trial { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 36px; padding: 6px 10px;
   border-radius: var(--r-ctl); border: 1px solid var(--border-interactive); background: transparent; color: var(--ink2); font: 500 12px var(--mono); text-align: left; cursor: pointer; }
 .b-trial > i { flex: none; position: relative; width: 30px; height: 16px; border-radius: 8px; border: 1px solid var(--border-interactive); }
-.b-trial > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--mute); transition: translate .2s var(--ease), background .2s; }
+.b-trial > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--mute); transition: translate .2s var(--ease); }
 .b-trial[aria-checked="true"] { color: var(--ink); }
 .b-trial[aria-checked="true"] > i { border-color: var(--focus-ring); }
 .b-trial[aria-checked="true"] > i::after { translate: 14px 0; background: var(--focus-ring); }
@@ -2265,7 +2264,7 @@ html[data-motion="calm"] .b-trial > i::after { transition: none; }
 .b-calmbadge[aria-disabled="true"] { cursor: default; }
 .b-calmbadge > i { flex: none; position: relative; width: 22px; height: 12px; border-radius: 6px; border: 1px solid var(--border-interactive); }
 .b-calmbadge > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--mute);
-  transition: translate var(--m-toggle) var(--ease), background var(--m-toggle); }
+  transition: translate var(--m-toggle) var(--ease); }
 .b-calmbadge[aria-checked="true"] { color: var(--ink); }
 .b-calmbadge[aria-checked="true"] > i { border-color: var(--focus-ring); }
 .b-calmbadge[aria-checked="true"] > i::after { translate: 10px 0; background: var(--focus-ring); }
@@ -2296,8 +2295,8 @@ html[data-motion="calm"] .b-calmbadge > i::after { transition: none; }
   --m-bob-1: 6s; --m-bob-2: 7.5s; --m-bob-3: 9s; --m-bob-amp: 3px;
   --m-scan: 14s; --m-spring: cubic-bezier(.34, 1.56, .64, 1);
 }
-.b-glass { transition: transform var(--m-settle) var(--ease), box-shadow var(--m-settle) var(--ease); }
-.b-trial > i::after { transition: translate var(--m-toggle) var(--ease), background var(--m-toggle); }
+.b-glass { transition: transform var(--m-settle) var(--ease); }
+.b-trial > i::after { transition: translate var(--m-toggle) var(--ease); }
 
 /* the current-mission pill (pill scroll): one word in the action colour, scrolled up into its pill */
 .b-kickrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
@@ -2335,7 +2334,7 @@ html[data-motion="calm"] .b-calmbadge > i::after { transition: none; }
 .b-world[aria-checked="true"] .b-world-scene { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 45%, transparent); }
 .b-world > i { flex: none; position: relative; width: 30px; height: 16px; border-radius: 8px; border: 1px solid var(--border-interactive); }
 .b-world > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--mute);
-  transition: translate var(--m-toggle) var(--ease), background var(--m-toggle); }
+  transition: translate var(--m-toggle) var(--ease); }
 .b-world[aria-checked="true"] > i { border-color: var(--focus-ring); }
 .b-world[aria-checked="true"] > i::after { translate: 14px 0; background: var(--focus-ring); }
 .b-world[aria-disabled="true"] { cursor: not-allowed; opacity: .75; }
@@ -2564,7 +2563,7 @@ html[data-motion="calm"] .b-glass[data-lean][data-lean] { --lean: 0; }
 .b-orb-core text[data-sub] { fill: var(--mute); font-size: 10px; font-weight: 400; }
 /* the beacon breathes: a ring, scaled and faded (transform and opacity only) */
 .b-orb-beacon { fill: none; stroke: var(--fx-learn); stroke-width: 1.6; opacity: .55; transform-box: fill-box; transform-origin: center;
-  animation: b-orb-breathe 2.6s var(--ease) infinite; pointer-events: none; }
+  animation: b-orb-breathe 2.6s var(--ease) 3; pointer-events: none; }
 @keyframes b-orb-breathe { 0%, 100% { transform: scale(1); opacity: .6; } 50% { transform: scale(1.22); opacity: .18; } }
 /* nodes: placed by a CSS transform so the decay glide can move them (from the last practice to now) */
 .b-orb-node { cursor: pointer; outline: none; transition: transform 1.4s var(--ease), opacity .25s var(--ease); }
@@ -2926,7 +2925,7 @@ html[data-motion="calm"] .b-dev-node { transition: none; } html[data-motion="cal
   font: 12px/1.35 var(--mono); color: var(--ink); border-radius: 10px; rotate: var(--tilt, 0deg);
   border: 1px solid color-mix(in oklch, var(--a) 30%, var(--line)); background: color-mix(in srgb, var(--deep) 72%, transparent);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 1px 1px rgb(0 0 0 / .25), 0 6px 14px -8px rgb(0 0 0 / .6);
-  transition: translate .18s var(--ease), border-color .18s var(--ease); }
+  transition: translate .18s var(--ease); }
 .b-pin-dot { position: absolute; left: 9px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--a);
   box-shadow: 0 0 0 3px color-mix(in oklch, var(--a) 16%, transparent); }
 .b-pin-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
@@ -2973,7 +2972,7 @@ html[data-motion="calm"] .b-pin[data-link]::after, html[data-motion="calm"] .b-w
    to the terminal's left, or over its run sheet when there is no room, always ending above the code input; it slides
    and fades (transform and opacity), the landed node glides, and the line to the next-up skill draws itself by a
    scaleX transform. Existing tokens only. Calm and reduced motion: nothing moves, the line is drawn. */
-.b-deb { transform-box: view-box; transform-origin: 0 0; animation: b-deb-sway 9s ease-in-out infinite alternate; }
+.b-deb { transform-box: view-box; transform-origin: 0 0; animation: b-deb-sway 9s ease-in-out 2 alternate; }
 @keyframes b-deb-sway { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
 .b-deb-piece { cursor: pointer; }
 .b-deb-hit { fill: transparent; }
