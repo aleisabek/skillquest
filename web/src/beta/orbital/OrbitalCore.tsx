@@ -21,13 +21,18 @@
      - TOUR: three steps on the first visit (core, rings, beacon), skippable, remembered; "Tour" plays it again.
      - Every level also works as a list.
    Under Calm or reduced motion nothing moves: it opens at rest, the beacon is a still ring, the skip preview and the
-   zoom are instant swaps. It reads the app's data only and saves nothing but the tour's "seen". Left for B17: the
-   Terminal peek and the mistake debris. */
+   zoom are instant swaps. It reads the app's data only and saves nothing but the tour's "seen".
+   B17 adds the mistake DEBRIS (debris.tsx): each open Terminal miss orbits its skill, clustered by level, read from the
+   Evidence Wall's own store; a piece, or its row in the card or the List view, opens the wall's retry drawer. The
+   Terminal peek beside Hands-on's terminal (peek.tsx) draws the same map small. */
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type SyntheticEvent } from 'react';
 import { switchEdition } from '../../edition';
+import type { Review } from '../../review/journal';
+import { WallDrawer } from '../BetaReview';
 import { motionOn } from '../sq-motion';
-import { BANDS, VIEW, angleOf, pointAt, radiusOf, type BandId } from './config';
-import { Bands, Beacon, Core, Legend, Nodes, Trails, type Spot } from './layers';
+import { BANDS, VIEW, type BandId } from './config';
+import { DebrisList, DebrisRing, sayDebris, useDebris, type Cluster } from './debris';
+import { Bands, Beacon, Core, Legend, Nodes, Trails, spotsOf, type Spot } from './layers';
 import { FILTERS, KIND, SKIP_DAYS, bandName, coreDial, dueWords, lastWords, nextUp, sayNode, terminalSkills, type FilterId, type SkillNode } from './state';
 import { TourCallout, TourMark, markTourSeen, tourSeen, tourSteps } from './tour';
 import { Breadcrumb, GenList, Minimap, SkillLevel, TaskPanel, genSpots, generatorsOf, sampleOf, sayGen, type Crumb } from './zoom';
@@ -38,8 +43,9 @@ const RING_ORDER: (BandId | 'tray')[] = ['now', 'today', 'week', 'later', 'tray'
 const toStable = () => switchEdition('stable');
 
 /** the pinned or looked-at skill's card: what it is, where it stands, and the one thing to do about it */
-function Card({ n, next, spot, floating, onEnter, onLeave, onZoom }: {
+function Card({ n, next, spot, floating, onEnter, onLeave, onZoom, debris, onDebris }: {
   n: SkillNode; next: boolean; spot?: Spot; floating: boolean; onEnter: () => void; onLeave: () => void; onZoom?: () => void;
+  debris?: Cluster[]; onDebris?: (id: string) => void;
 }) {
   const left = spot ? (spot.x / VIEW) * 100 : 0, top = spot ? (spot.y / VIEW) * 100 : 0;
   const style = floating && spot ? { left: `${left}%`, top: `${top}%` } : undefined;
@@ -55,9 +61,10 @@ function Card({ n, next, spot, floating, onEnter, onLeave, onZoom }: {
         <dt>State</dt><dd>{KIND[n.kind].word}{n.status !== 'New' && n.kind !== 'locked' ? ` · ${n.status} · score ${n.score}` : ''}</dd>
         <dt>Due</dt><dd>{bandName(n.band)}: {dueWords(n)}</dd>
         <dt>Last practised</dt><dd>{lastWords(n.last)}</dd>
-        {n.missed > 0 && <><dt>Misses</dt><dd>{n.missed} open in the mistake journal</dd></>}
+        {n.missed > 0 && <><dt>Misses</dt><dd>{n.missed} open in the mistake journal, in orbit as debris</dd></>}
         <dt>Levels</dt><dd>{n.levels}</dd>
       </dl>
+      {onDebris && <DebrisList clusters={debris} onOpen={onDebris} compact />}
       <div className="b-orb-card-do">
         {onZoom && <button type="button" className="b-btn" data-size="s" onClick={onZoom}>Zoom in ⤢</button>}
         <button type="button" className="b-btn" data-kind="main" data-size="s" onClick={toStable} disabled={n.kind === 'locked'}
@@ -73,18 +80,17 @@ interface Zoom { skill: string | null; gen: number | null }
 /** which way the last zoom went and where from (in view units), so the new level grows out of, or back into, it */
 interface ZoomFx { dir: 'in' | 'out'; x: number; y: number; k: number }
 
-function Instrument({ apiRef }: { apiRef: { current: { esc: () => boolean } | null } }) {
+function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolean } | null }; review: Review }) {
   // read once per opening: the dialog's contents mount when it opens
   const { nodes, next, dial } = useMemo(() => {
     const ns = terminalSkills();
     return { nodes: ns, next: nextUp(ns)?.id ?? null, dial: coreDial() };
   }, []);
-  const spots: Spot[] = useMemo(() => nodes.map((n, i) => {
-    if (!n.band) return null;
-    const a = angleOf(i + 0.5, nodes.length), now = pointAt(radiusOf(n.band, n.depth), a), was = pointAt(radiusOf(n.peakBand!, n.peakDepth), a);
-    const skip = pointAt(radiusOf(n.skipBand ?? n.band, n.skipDepth), a);
-    return { node: n, x: now.x, y: now.y, px: was.x, py: was.y, sx: skip.x, sy: skip.y, angle: a };
-  }).filter((s): s is Spot => !!s), [nodes]);
+  const spots: Spot[] = useMemo(() => spotsOf(nodes), [nodes]);
+  /* B17 · the debris: the Evidence Wall's store, live (a miss cleared in the drawer leaves the map at once) */
+  const debris = useDebris();
+  const [drawer, setDrawer] = useState<string | null>(null);
+  const openDebris = (id: string) => setDrawer(id);
   const tray = nodes.filter(n => !n.band);
   const byId = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes]);
   const spotOf = (id: string | null) => spots.find(s => s.node.id === id);
@@ -207,6 +213,7 @@ function Instrument({ apiRef }: { apiRef: { current: { esc: () => boolean } | nu
   const focusId = (id: string) => { setActive(id); requestAnimationFrame(() => (els.current.get(id) as HTMLElement | undefined)?.focus()); };
   apiRef.current = {
     esc: () => {
+      if (drawer) return true;   // the drawer's own Esc closes it (a guard: its cancel is not this dialog's)
       if (tour !== null) { endTour('Tour skipped.'); return true; }
       if (zoom.skill) { zoomOut(); return true; }
       if (!selected) return false;
@@ -328,7 +335,7 @@ function Instrument({ apiRef }: { apiRef: { current: { esc: () => boolean } | nu
             <Minimap spots={spots} skill={zSkill.id} onHome={home} />
           </div>
           <div className="b-orb-side">
-            <Card n={zSkill} next={zSkill.id === next} floating={false} onEnter={() => undefined} onLeave={() => undefined} />
+            <Card n={zSkill} next={zSkill.id === next} floating={false} onEnter={() => undefined} onLeave={() => undefined} debris={debris.map.get(zSkill.id)} onDebris={openDebris} />
             <p className="b-small b-orb-hint">Esc, or the breadcrumb, goes back to the skill’s generators.</p>
           </div>
         </div>
@@ -346,7 +353,7 @@ function Instrument({ apiRef }: { apiRef: { current: { esc: () => boolean } | nu
               <Minimap spots={spots} skill={zSkill.id} onHome={home} />
             </div>
             <div className="b-orb-side">
-              <Card n={zSkill} next={zSkill.id === next} floating={false} onEnter={() => undefined} onLeave={() => undefined} />
+              <Card n={zSkill} next={zSkill.id === next} floating={false} onEnter={() => undefined} onLeave={() => undefined} debris={debris.map.get(zSkill.id)} onDebris={openDebris} />
               <p className="b-small b-orb-hint">Each generator makes a fresh task every time, the same way Stable’s Terminal drill does. Enter or click one to see a task it makes.</p>
             </div>
           </div>
@@ -355,7 +362,7 @@ function Instrument({ apiRef }: { apiRef: { current: { esc: () => boolean } | nu
         <div className="b-orb-grid">
           <div className="b-orb-stage">
             <svg viewBox={`0 0 ${VIEW} ${VIEW}`} className="b-orb-svg" role="group" data-skip={skip || undefined}
-              aria-label={`Orbital Core: ${spots.length} practised Terminal skills on four rings, nearer the core is more urgent; ${tray.length} not yet observed. Arrows go round a ring, Page Up and Page Down change rings, Enter zooms in. Hold Shift to preview ${SKIP_DAYS} days ahead.`}>
+              aria-label={`Orbital Core: ${spots.length} practised Terminal skills on four rings, nearer the core is more urgent; ${tray.length} not yet observed. ${debris.total ? `${debris.total} open Terminal miss${debris.total === 1 ? '' : 'es'} orbit their skills as debris: each skill's card lists them. ` : ''}Arrows go round a ring, Page Up and Page Down change rings, Enter zooms in. Hold Shift to preview ${SKIP_DAYS} days ahead.`}>
               <g className="b-orb-zoomed" key={`c${fx?.k ?? 0}`} data-zoom={fx?.dir} style={fxStyle}>
                 <Bands counts={counts} />
                 {tour !== null && <TourMark step={steps[tour]!} />}
@@ -365,11 +372,12 @@ function Instrument({ apiRef }: { apiRef: { current: { esc: () => boolean } | nu
                 <Beacon at={shownSpotOf(next)} />
                 <Nodes spots={spots} settled={settled} skip={skip} active={active} selected={selected} next={next} dim={n => !matches(n)}
                   onHover={hoverOn} onSelect={id => { setActive(id); pick(selected === id ? null : id); }} onZoom={zoomTo} onKey={onKey} onFocusNode={onFocusNode}
-                  nodeRef={(id, el) => { if (el) els.current.set(id, el); else els.current.delete(id); }} />
+                  nodeRef={(id, el) => { if (el) els.current.set(id, el); else els.current.delete(id); }}
+                  extra={n => { const c = debris.map.get(n.id); return c && !skip ? <DebrisRing clusters={c} onOpen={openDebris} /> : null; }} />
               </g>
             </svg>
             {card && card.band && !skip && tour === null && <Card n={card} next={card.id === next} spot={spotOf(card.id)} floating
-              onEnter={() => hoverOn(card.id)} onLeave={() => hoverOn(null)} onZoom={() => zoomTo(card.id)} />}
+              onEnter={() => hoverOn(card.id)} onLeave={() => hoverOn(null)} onZoom={() => zoomTo(card.id)} debris={debris.map.get(card.id)} onDebris={openDebris} />}
             {tour !== null && <TourCallout steps={steps} i={tour} onSkip={() => endTour('Tour skipped. Tour, in the bar, plays it again.')}
               onNext={() => (tour + 1 < steps.length ? setTour(tour + 1) : endTour('Tour done. Tour, in the bar, plays it again.'))} />}
           </div>
@@ -387,13 +395,14 @@ function Instrument({ apiRef }: { apiRef: { current: { esc: () => boolean } | nu
                         onClick={() => pick(selected === n.id ? null : n.id)} onDoubleClick={() => zoomTo(n.id)}
                         onKeyDown={e => { if (e.key !== ' ') onKey(n.id, e); }}>
                         <i aria-hidden="true">{KIND[n.kind].glyph}</i>{n.name}
+                        {n.missed > 0 && <small className="b-orb-tdeb" aria-hidden="true"> · {n.missed} debris</small>}
                       </button>
                     </li>
                   ))}
                 </ul>
               ) : <p className="b-small">Every Terminal skill has been practised at least once.</p>}
             </section>
-            {card && !card.band && <Card n={card} next={card.id === next} floating={false} onEnter={() => hoverOn(card.id)} onLeave={() => hoverOn(null)} onZoom={() => zoomTo(card.id)} />}
+            {card && !card.band && <Card n={card} next={card.id === next} floating={false} onEnter={() => hoverOn(card.id)} onLeave={() => hoverOn(null)} onZoom={() => zoomTo(card.id)} debris={debris.map.get(card.id)} onDebris={openDebris} />}
             {!card && (
               <p className="b-small b-orb-hint">
                 {nextNode ? <>Next up: <b>{nextNode.name}</b>. Press Enter on the core to jump to it. </> : null}
@@ -405,8 +414,9 @@ function Instrument({ apiRef }: { apiRef: { current: { esc: () => boolean } | nu
           </div>
         </div>
       ) : (
-        <ListView nodes={nodes} next={next} matches={matches} skip={skip} onZoom={zoomTo} />
+        <ListView nodes={nodes} next={next} matches={matches} skip={skip} onZoom={zoomTo} debris={debris.map} onDebris={openDebris} />
       )}
+      {drawer && <WallDrawer key={drawer} r={review} id={drawer} onClose={() => setDrawer(null)} />}
       <p className="b-small b-orb-plain">
         Distance is the engine’s own forgetting curve read forwards: a skill comes nearer as its score fades toward the review line
         (60), and moves out when practice lifts it. It only redraws what the app already knows; it changes no progress, scoring or
@@ -418,8 +428,9 @@ function Instrument({ apiRef }: { apiRef: { current: { esc: () => boolean } | nu
 
 /** the same instrument as rows: each band in order of urgency (most urgent first), then the tray. Under the skip
     preview the rows regroup by where they would be in SKIP_DAYS days. */
-function ListView({ nodes, next, matches, skip, onZoom }: {
+function ListView({ nodes, next, matches, skip, onZoom, debris, onDebris }: {
   nodes: SkillNode[]; next: string | null; matches: (n: SkillNode) => boolean; skip: boolean; onZoom: (id: string) => void;
+  debris: Map<string, Cluster[]>; onDebris: (id: string) => void;
 }) {
   const band = (n: SkillNode) => (skip ? n.skipBand : n.band), depth = (n: SkillNode) => (skip ? n.skipDepth : n.depth);
   const groups: { id: BandId | 'tray'; name: string; rows: SkillNode[] }[] = [
@@ -438,7 +449,8 @@ function ListView({ nodes, next, matches, skip, onZoom }: {
                   <i className="b-orb-chipglyph" data-kind={n.kind} aria-hidden="true">{KIND[n.kind].glyph}</i>
                   <span className="b-orb-row-main">
                     <b>{n.name}</b>{n.id === next && <span className="b-chip" data-tone="learn">Next up</span>}
-                    <span className="b-small">{KIND[n.kind].word} · {skip && n.band && n.skipBand !== n.band ? `now ${bandName(n.band)}, score ${n.score} → ${n.skipScore}` : dueWords(n)} · last practised {lastWords(n.last)}{n.missed ? ` · ${n.missed} open miss${n.missed === 1 ? '' : 'es'}` : ''}</span>
+                    <span className="b-small">{KIND[n.kind].word} · {skip && n.band && n.skipBand !== n.band ? `now ${bandName(n.band)}, score ${n.score} → ${n.skipScore}` : dueWords(n)} · last practised {lastWords(n.last)}{n.missed ? ` · ${sayDebris(debris.get(n.id))}` : ''}</span>
+                    <DebrisList clusters={debris.get(n.id)} onOpen={onDebris} compact />
                   </span>
                   <span className="b-orb-row-do">
                     <button type="button" className="b-btn" data-size="s" onClick={() => onZoom(n.id)} aria-label={`Zoom in to ${n.name}’s generators`}>Zoom ⤢</button>
@@ -456,12 +468,15 @@ function ListView({ nodes, next, matches, skip, onZoom }: {
 }
 
 /** the dock button and the dialog it opens; render it only while the trial is on */
-export function OrbitalCore() {
+export function OrbitalCore({ review }: { review: Review }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const api = useRef<{ esc: () => boolean } | null>(null);
   const [open, setOpen] = useState(false);
   /* Esc ends the tour, then zooms out a level, then unpins; only an Esc with none of those left closes the map */
-  const onCancel = (e: SyntheticEvent<HTMLDialogElement>) => { if (api.current?.esc()) e.preventDefault(); };
+  const onCancel = (e: SyntheticEvent<HTMLDialogElement>) => {
+    if (e.target !== e.currentTarget) return;   // B17: the retry drawer's own cancel (a dialog inside this one)
+    if (api.current?.esc()) e.preventDefault();
+  };
   return (
     <>
       <button type="button" className="b-btn" data-kind="quiet" aria-haspopup="dialog" aria-controls={DIALOG_ID}
@@ -469,12 +484,12 @@ export function OrbitalCore() {
       <dialog ref={dlg} id={DIALOG_ID} className="b-orb" aria-labelledby={`${DIALOG_ID}-t`} onCancel={onCancel}
         /* the close event can land after a quick reopen (it arrived ~200 ms late in testing): only a dialog that is still
            closed empties the map */
-        onClose={() => { if (!dlg.current?.open) setOpen(false); }}>
+        onClose={e => { if (e.target === e.currentTarget && !dlg.current?.open) setOpen(false); }}>
         <header className="b-orb-head">
           <h2 id={`${DIALOG_ID}-t`}>Orbital Core <span className="b-chip">Trial</span></h2>
           <button type="button" className="b-btn" data-size="s" onClick={() => dlg.current?.close()} aria-label="Close the skills map">Close</button>
         </header>
-        {open && <Instrument apiRef={api} />}
+        {open && <Instrument apiRef={api} review={review} />}
       </dialog>
     </>
   );

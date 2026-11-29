@@ -343,8 +343,8 @@ export function BetaApp() {
     stage = <BetaGuideStage guide={guide} onLab={openLab} onStable={toStable} />;
     dock = <BetaGuideDock guide={guide} />;
   } else if (page === 'handson') {
-    stage = <BetaHandsOnStage bench={bench} onStudy={() => studyTrack('linux')} onStable={toStable} />;
-    dock = <BetaHandsOnDock bench={bench} />;
+    stage = <BetaHandsOnStage bench={bench} review={review} onStudy={() => studyTrack('linux')} onStable={toStable} />;
+    dock = <BetaHandsOnDock bench={bench} review={review} />;
   } else {
     stage = <BetaReviewStage review={review} onStudy={() => studyTrack(trackId)} onDueCards={studyDue} />;
     dock = <BetaReviewDock review={review} onStudy={studyTrack} onGoStudy={() => studyTrack(trackId)} onDueCards={studyDue} />;

@@ -173,7 +173,7 @@ function RetryCard({ r }: { r: Review }) {
 /* B12 · THE WALL'S DRAWER: a pin opens at the side, with the wall still behind it. A missed question that is due
    retries through Review's own flow (start, pick, answer: recorded exactly as from the list, keys 1–9 pick); any other
    pin shows as the item card shows it, with how it clears. Esc or Close shuts it, and focus goes back to the pin. */
-function WallDrawer({ r, id, onClose }: { r: Review; id: string; onClose: () => void }) {
+export function WallDrawer({ r, id, onClose }: { r: Review; id: string; onClose: () => void }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const [want, setWant] = useState(false);
   /* opens as a modal (focus is held inside, Esc closes it); focus starts on Retry when there is one */

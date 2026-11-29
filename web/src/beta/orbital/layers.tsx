@@ -1,8 +1,8 @@
 /* B13 · THE ORBITAL CORE INSTRUMENT, piece 3 of 4: the LAYERS, each its own small component, drawn back to front:
    the time bands, the core with Today's dial, the next-up beacon and the skill nodes. Swap or restyle one without
    touching the others; the look lives in beta.css "B13 · ORBITAL CORE". */
-import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react';
-import { BANDS, CENTER, CORE_R, DIAL_R, NODE_R, shortName } from './config';
+import type { FocusEvent, KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import { BANDS, CENTER, CORE_R, DIAL_R, NODE_R, VIEW, angleOf, pointAt, radiusOf, shortName } from './config';
 import { KIND, sayNode, type CoreDial, type SkillNode } from './state';
 
 /** the four bands as rings, each named at the top of the band (words, so the distance never speaks alone) */
@@ -44,14 +44,28 @@ export function Core({ dial, nextName, active, onKey, onFocus, coreRef }: {
 /** x, y: where it sits now; px, py: right after its last practice (the glide start); sx, sy: after B14's skip preview */
 export interface Spot { node: SkillNode; x: number; y: number; px: number; py: number; sx: number; sy: number; angle: number }
 
+/** every practised skill's spot (the tray's skills have none); B17 moved this here so the Terminal peek draws the
+    same map. `from` (B17) overrides one skill's glide start: where it sat before the task that just landed it. */
+export function spotsOf(nodes: SkillNode[], from?: { id: string; band: SkillNode['band']; depth: number }): Spot[] {
+  return nodes.map((n, i) => {
+    if (!n.band) return null;
+    const a = angleOf(i + 0.5, nodes.length), now = pointAt(radiusOf(n.band, n.depth), a);
+    const was = from?.id === n.id ? (from.band ? pointAt(radiusOf(from.band, from.depth), a) : pointAt(VIEW / 2 - 4, a)) : pointAt(radiusOf(n.peakBand!, n.peakDepth), a);
+    const skip = pointAt(radiusOf(n.skipBand ?? n.band, n.skipDepth), a);
+    return { node: n, x: now.x, y: now.y, px: was.x, py: was.y, sx: skip.x, sy: skip.y, angle: a };
+  }).filter((s): s is Spot => !!s);
+}
+
 /** the next-up skill's beacon: a ring that breathes (transform and opacity), still under Calm */
 export function Beacon({ at }: { at: Spot | undefined }) {
   if (!at) return null;
   return <circle className="b-orb-beacon" cx={at.x} cy={at.y} r={NODE_R + 9} aria-hidden="true" />;
 }
 
-export function Nodes({ spots, settled, skip, active, selected, next, dim, onHover, onSelect, onZoom, onKey, onFocusNode, nodeRef }: {
+export function Nodes({ spots, settled, skip, active, selected, next, dim, onHover, onSelect, onZoom, onKey, onFocusNode, nodeRef, extra }: {
   spots: Spot[]; settled: boolean; skip: boolean; active: string | null; selected: string | null; next: string | null; dim: (n: SkillNode) => boolean;
+  /** B17: drawn inside the node, so it travels with it (the debris) */
+  extra?: (n: SkillNode) => ReactNode;
   onHover: (id: string | null) => void; onSelect: (id: string) => void; onZoom: (id: string) => void; onKey: (id: string, e: KeyboardEvent) => void;
   onFocusNode: (id: string, e: FocusEvent) => void; nodeRef: (id: string, el: SVGGElement | null) => void;
 }) {
@@ -74,6 +88,7 @@ export function Nodes({ spots, settled, skip, active, selected, next, dim, onHov
               <text className="b-orb-glyph" y={4.5} aria-hidden="true">{KIND[kind].glyph}</text>
             </g>
             <text className="b-orb-label" y={NODE_R + 14} aria-hidden="true">{shortName(n.name)}</text>
+            {extra?.(n)}
           </g>
         );
       })}

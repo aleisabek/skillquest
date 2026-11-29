@@ -6,6 +6,8 @@
 import { Floor } from './BetaToday';
 import { Kinetic, PermSwitch, revealLines, useHandsOnFx, useLabPassedFx, useParallax, useStack, useTrialOn, wordTick } from './BetaFx';
 import { OrbitalCore } from './orbital/OrbitalCore';
+import { TerminalPeek } from './orbital/peek';
+import type { Review } from '../review/journal';
 import { Devices } from './BetaDevices';
 import { beatFreeIn, lineReveal } from './sq-motion';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -245,8 +247,9 @@ function Terminal({ bench, lab }: { bench: Labs; lab: Lab }) {
 }
 
 type Tab = 'labs' | 'task' | 'term';
-export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; onStudy: () => void; onStable: () => void }) {
+export function BetaHandsOnStage({ bench, review, onStudy, onStable }: { bench: Labs; review: Review; onStudy: () => void; onStable: () => void }) {
   const { lab } = bench;
+  const orbital = useTrialOn('orbital');   // B17 · the Terminal orbit peek rides on the Orbital Core trial
   const [tab, setTab] = useState<Tab>('task');
   // Stable's "Enter code" asks for the lab view; on a phone that means the Terminal tab, where the code input is
   useEffect(() => { if (bench.view === 'list') setTab('labs'); }, [bench.view]);
@@ -272,7 +275,7 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
     /* B5 · §3.6 Stacked Depth: the three layers drift against the mouse by depth (the list least, the terminal most;
        beta.css "B5"), paused while the whole lab is laid out to read. The room is the Apply room (data-action), so
        the open lab's row wears the doing colour. */
-    <div ref={root} className="b-hands" data-tab={tab} data-full={full || undefined} data-action="apply">
+    <div ref={root} className="b-hands" data-tab={tab} data-full={full || undefined} data-action="apply" data-orbit={(orbital && !!lab) || undefined}>
       <Floor />
       <div className="b-hands-tabs b-seg" role="group" aria-label="Show">
         <button className="b-btn" data-size="s" aria-pressed={tab === 'labs'} onClick={() => show('labs')}>Labs</button>
@@ -283,11 +286,12 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
       <LabList bench={bench} onStable={onStable} />
       {lab && <Task bench={bench} lab={lab} full={full} setFull={setFull} onStudy={onStudy} onStable={onStable} />}
       {lab && <Terminal bench={bench} lab={lab} />}
+      {orbital && lab && <TerminalPeek review={review} root={root} labId={lab.id} />}
     </div>
   );
 }
 
-export function BetaHandsOnDock({ bench }: { bench: Labs }) {
+export function BetaHandsOnDock({ bench, review }: { bench: Labs; review: Review }) {
   const { lab, labs, nextOpen } = bench;
   const total = lab?.hints.length ?? 0;
   const orbital = useTrialOn('orbital');   // B9, rebuilt in B13 · the Orbital Core trial, off by default
@@ -310,7 +314,7 @@ export function BetaHandsOnDock({ bench }: { bench: Labs }) {
       <div className="b-progress b-grow" aria-hidden="true">
         {labs.map(l => <i key={l.id} data-r={bench.passedOn(l.id) ? 'right' : bench.hintsOpened(l.id) > 0 ? 'assisted' : undefined} data-now={(l.id === lab?.id && !bench.passedOn(l.id)) || undefined} />)}
       </div>
-      {orbital && <OrbitalCore />}
+      {orbital && <OrbitalCore review={review} />}
       <button className="b-btn" data-kind="quiet" disabled={!lab} onClick={() => lab && bench.copy(`sq-lab start ${lab.id}`)} title="Copy the command that starts this lab" aria-label="Copy lab command">⧉ Copy</button>
       <button className="b-btn" disabled={!lab || bench.hintsShown >= total} onClick={bench.hint} aria-label={total > 0 ? `Hint, ${bench.hintsShown} of ${total} shown` : 'Hint'}>
         Hint {total > 0 && <b>{bench.hintsShown}/{total}</b>} <kbd>H</kbd>

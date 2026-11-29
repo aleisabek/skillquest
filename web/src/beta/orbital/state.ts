@@ -54,8 +54,9 @@ export interface SkillNode {
 /** how far ahead the skip preview looks */
 export const SKIP_DAYS = 3;
 
-interface Mastery { s: number; n: number; last: string | null }
-const masteryOf = (id: string): Mastery | undefined =>
+export interface Mastery { s: number; n: number; last: string | null }
+/** the saved practice record behind a skill's score (read only) */
+export const masteryOf = (id: string): Mastery | undefined =>
   ((engine.getState() as unknown as { mastery?: Record<string, Mastery> }).mastery ?? {})[id];
 
 /** the band, the depth into it and the days left, for a score of `s` saved `since` days ago (skillScore's own curve) */
