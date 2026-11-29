@@ -15,8 +15,12 @@ for (const [fam, file] of [['Inter', 'inter'], ['JetBrains Mono', 'jetbrains-mon
   expect(new RegExp("@font-face\\{font-family:'" + fam + "'[^}]*url\\(data:font/woff2;base64,d09GM").test(style), fam + ' is embedded as a woff2 data: URL');
   expect(fs.existsSync(path.join(root, 'src', 'fonts', file + '.woff2')), fam + ' font file is in src/fonts');
 }
-const lic = fs.readdirSync(path.join(root, 'src', 'fonts')).filter(f => /^OFL-.*\.txt$/.test(f));
-expect(lic.length === 4, 'each embedded font has its OFL license file in src/fonts');
+// every font file in src/fonts has its own OFL file (Beta's Tektur made it five, so a fixed count of 4 broke)
+const fontDir = fs.readdirSync(path.join(root, 'src', 'fonts'));
+for (const f of fontDir.filter(f => f.endsWith('.woff2'))) {
+  const want = 'OFL-' + f.replace('.woff2', '').replace(/-/g, '') + '.txt';
+  expect(fontDir.includes(want), f + ' has its OFL license file (' + want + ') in src/fonts');
+}
 
 console.log(bad ? bad + ' failure(s)' : 'offline fonts: ' + urls.length + ' embedded url(s), nothing loaded from outside');
 process.exit(bad ? 1 : 0);

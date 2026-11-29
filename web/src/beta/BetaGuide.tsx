@@ -31,8 +31,22 @@ function LessonList({ guide }: { guide: Guide }) {
   }, [chosen, guide.area]);
   const groups = guide.areas.filter(a => guide.area === 'all' || a.name === guide.area);
   const areaRead = (name: string) => guide.lessons.filter(l => l.area === name && guide.readOn(l.id)).length;
+  /* B18 roving tabindex: the list is ONE Tab stop (the open lesson, else the first shown), so the 102 rows no longer
+     sit between the filters and the reader. ↑ ↓ Home End move between rows; Enter or Space opens one, as before. */
+  const shownIds = groups.flatMap(a => guide.shown.filter(l => l.area === a.name).map(l => l.id));
+  const stop = chosen && shownIds.includes(chosen) ? chosen : shownIds[0];
+  const rove = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const t = e.target as HTMLElement;
+    if (!t.classList.contains('b-lesson') || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const rows = [...(box.current?.querySelectorAll<HTMLButtonElement>('.b-lesson') ?? [])];
+    const i = rows.indexOf(t as HTMLButtonElement);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    e.preventDefault();
+    rows.forEach((r, k) => { r.tabIndex = k === next ? 0 : -1; });
+    rows[next]?.focus();
+  };
   return (
-    <div ref={box} className="b-flat b-lessons" aria-label="Lessons">
+    <div ref={box} className="b-flat b-lessons" aria-label="Lessons" onKeyDown={rove}>
       <label className="b-field"><span className="b-kicker">Find</span>
         <input className="b-search" type="search" value={guide.query} onChange={e => guide.setQuery(e.target.value)} placeholder="permissions, dns, iam…" aria-label="Search lessons by topic" spellCheck={false} />
       </label>
@@ -55,7 +69,7 @@ function LessonList({ guide }: { guide: Guide }) {
               const says = !open ? 'Locked: preview only.' : read ? `Read on ${read}.` : 'Not read yet.';
               return (
                 <div key={l.id} role="listitem">
-                  <button className="b-lesson" data-lesson={l.id} data-read={read ? '' : undefined} aria-current={on ? 'true' : undefined} onClick={() => guide.select(l.id)}>
+                  <button className="b-lesson" data-lesson={l.id} data-read={read ? '' : undefined} aria-current={on ? 'true' : undefined} tabIndex={l.id === stop ? 0 : -1} onClick={() => guide.select(l.id)}>
                     <span><b>{l.name}</b> <i className="b-pill">{levelsOf(l)}</i></span>
                     <small>{!open ? '⊘ locked · preview only' : read ? `read ${read}` : 'not read yet'}</small>
                     <span className="b-sr">{says}</span>

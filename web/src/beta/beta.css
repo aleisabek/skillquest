@@ -2188,6 +2188,10 @@ html[data-motion="calm"] .b-film-card[data-dup] { display: none; }
     animation: b-fadeside linear both; animation-timeline: scroll(self inline);
     -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--b-ft), #000 calc(100% - var(--b-fb)), transparent);
     mask-image: linear-gradient(to right, transparent, #000 var(--b-ft), #000 calc(100% - var(--b-fb)), transparent); }
+  /* B18: Calm runs no animation at all, scroll-linked ones included (they showed as "running" in the Calm check).
+     The scrollers keep plain edges there; the fades are a nicety, never the only sign that more is below. */
+  html[data-motion="calm"] :is(.b-lessons, .b-read, .b-tiles, .sq-kit-body, .b-taskbody, .b-studycard > .b-col, .b-evbody, .b-railtrack ol, .b-dock, .b-chapters) {
+    animation: none; -webkit-mask-image: none; mask-image: none; }
 }
 
 /* ---------- DARK-UI RULES (Reel 43) ---------- */
