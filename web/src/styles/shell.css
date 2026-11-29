@@ -639,6 +639,9 @@
 .sq-ls-group { display: grid; gap: .4rem; min-width: 0; }
 /* the pane: its size comes from the card's grid, never from the lesson, so it can be a size container */
 .sq-ls { overflow: hidden; container: sq-lesson / size; }
+/* Nov 29: on a short window (1280x600 at the largest text size) the lesson's own padding and gaps took 85px and left
+   the reading area under 96px. There, they tighten so the page keeps real room. */
+@media (max-height: 660px) { .sq-ls { padding: .55rem .9rem; gap: .45rem; } }
 .sq-ls > .sq-wb-head > .sq-zone { min-width: 0; flex: 1 1 auto; }
 /* the interview line under the newcomer answer (Nov 27): quieter, set apart by a rule */
 .sq-ls-interview { display: grid; gap: .2rem; padding-top: .5rem; border-top: 1px solid var(--sq-border); }
@@ -1382,3 +1385,10 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-perm-say .sq-mark { color: var(--tone); }
 .sq-perm-say[data-tone="ok"] { --tone: var(--sq-ok); }
 .sq-perm-say[data-tone="bad"] { --tone: var(--sq-bad); }
+/* Nov 29: the columns may shrink below their widest no-wrap line, and the file line and verdict wrap, so the
+   permissions box never pushes the lab pane sideways on a phone (layout check: 390x844 and 360x640, the permissions lab) */
+.sq-perm, .sq-perm-row { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.sq-perm-line { min-width: 0; }
+.sq-perm-say { min-width: 0; }
+.sq-perm-say > span { min-width: 0; overflow-wrap: anywhere; }
+.sq-perm-meta { min-width: 0; white-space: normal; overflow-wrap: anywhere; }

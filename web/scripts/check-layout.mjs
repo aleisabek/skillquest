@@ -326,7 +326,10 @@ const today = (() => { const d = new Date(); d.setHours(d.getHours() - 4); retur
           rules(say, 'opened');
           const filters = qa('.sq-rv-filter button');
           if (filters.length !== 4) say(`${filters.length} filters, not 4`);
-          if (!q('.sq-mbar .sq-segs i')) say('the mastery bar is empty');
+          // the bar belongs to a populated journal: once nothing is due or fading, Review shows its Next review pane
+          // instead, by design (Nov 25, Review.tsx). The first look retries the seeded mistake, so later looks are clear.
+          if (!q('.sq-rv-next') && !q('.sq-mbar .sq-segs i')) say('the mastery bar is empty');
+          if (q('.sq-rv-next') && q('.sq-mbar')) say('the mastery bar shows although nothing is due or fading');
           for (const f of filters) {
             await backToList(say, 'filter');
             f.click(); await frame();
@@ -605,7 +608,11 @@ const today = (() => { const d = new Date(); d.setHours(d.getHours() - 4); retur
           const panes = qa('.sq-wb-list, .sq-wb-lab').filter(visible);
           if (!panes.length) say(`neither the list nor the bench is shown (${step})`);
           for (const p of panes) {
-            if (p.scrollWidth > p.clientWidth + 1) say(`a pane overflows sideways (${step})`);
+            if (p.scrollWidth > p.clientWidth + 1) {
+              const edge = p.getBoundingClientRect().right;
+              const wide = [...p.querySelectorAll('*')].filter(c => { const r = c.getBoundingClientRect(); return r.width > 0 && r.right > edge + 1; }).pop();
+              say(`a pane overflows sideways (${step}${wide ? `; ${wide.tagName.toLowerCase()}.${[...wide.classList].join('.')} "${wide.textContent.trim().slice(0, 30)}"` : ''})`);
+            }
             const r = p.getBoundingClientRect();
             if (r.bottom > card.bottom + 0.5 || r.right > card.right + 0.5) say(`a pane runs out of the card (${step})`);
           }
@@ -947,6 +954,9 @@ async function main() {
       const load = new Promise(r => { loaded = r; });
       await send('Page.navigate', { url: pathToFileURL(html).href });
       await within(load, 30000, 'page load'); await sleep(300);
+      // measure in the real faces: the fonts are embedded but still decode after load, and the first look walked used to
+      // be measured in the fallback face (Nov 29: the phone Hands-on overflow and the 1280x600 Guide height, first look only)
+      await send('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => document.fonts.size)', awaitPromise: true, returnByValue: true });
       await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: seedId });
       const seeded = (await send('Runtime.evaluate', { expression: `(() => { const S = JSON.parse(localStorage.getItem('skillquest-web-v1') || '{}'); return !!S.lessons?.[${JSON.stringify(OLD_READ.id)}] && !(S.xp > 0) && !localStorage.getItem('skillquest-web:labs'); })()`, returnByValue: true })).result.result.value;
       if (!seeded) { bad++; console.log(`FAIL ${size.name}: the size did not start from the seed save`); }
