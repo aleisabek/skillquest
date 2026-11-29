@@ -2514,75 +2514,141 @@ html[data-motion="calm"] .b-glass[data-lean][data-lean] { --lean: 0; }
 @media (prefers-reduced-motion: reduce) { .b-glass[data-lean][data-lean] { --lean: 0; } }
 
 /* ============================================================================================================
-   B9 · ORBITAL CORE (opt-in trial, off by default: Look › Trials › "Orbital Core: Terminal skills map").
-   The Hands-on dock's "Skills map" opens a dialog: the Terminal skills on rings around a core (beta/orbital/).
-   State encoding (state.ts): practised = bright Practice cyan, its halo scaled by the practice score (--glow);
-   needs review = dim Due amber; not practised yet = dark and outlined (silence, not zero); locked = muted Locked.
-   Next up = a Learn-blue line from the core. Motion is transform and opacity only, and none under Calm.
+   B13 · ORBITAL CORE INSTRUMENT (opt-in trial, off by default: Look › Trials › "Orbital Core: Terminal skills map").
+   B9's map rebuilt with SOC Scope merged in (beta/orbital/). The Hands-on dock's "Skills map" opens a dialog: four
+   rings of urgency around a core (Due now nearest), Today's loop as the core's dial, a Learn-blue beacon on the
+   next-up skill, a card on hover, focus or pin, filter chips and a List view. Every node carries a glyph and a label:
+   ! due (Due amber), ↓ decaying (dashed quiet amber), · holding (dim Practice cyan), ✓ strong (bright Practice cyan),
+   ? not yet observed (dashed, in the tray); an open Terminal miss is a thin hollow Wrong-red rim.
+   Existing tokens only. Motion is transform and opacity only (the decay glide, the beacon's breath, hover growth),
+   and none under Calm or reduced motion: then it is a static map.
    ============================================================================================================ */
-.b-orb { width: min(1040px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px 20px 18px; border-radius: 16px;
-  color: var(--ink); background: #051714; border: 1px solid var(--line);   /* solid: the room's panel tone, so the page behind does not read through */
+.b-orb { width: min(1080px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 16px 20px 18px; border-radius: 16px;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--line);   /* solid: the page behind does not read through */
   box-shadow: 0 24px 80px rgb(0 0 0 / .55); overflow: auto; }
 .b-orb::backdrop { background: rgb(2 8 9 / .72); }
 .b-orb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .b-orb-head h2 { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: center; }
-.b-orb-body-grid { display: grid; grid-template-columns: minmax(0, 600px) minmax(220px, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 760px) { .b-orb-body-grid { grid-template-columns: 1fr; } .b-orb { padding: 12px; } }
-.b-orb-svg { width: 100%; height: auto; display: block; max-height: calc(100dvh - 120px); }
+.b-orb-inst { display: grid; gap: 10px; }
+.b-orb-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.b-orb-chips, .b-orb-views { display: flex; flex-wrap: wrap; gap: 6px; }
+.b-orb-fchip { cursor: pointer; min-height: 28px; font: inherit; font-size: 13px; }
+.b-orb-fchip b { color: var(--ink); font-weight: 600; }
+.b-orb-fchip[aria-pressed="true"] { color: var(--ink); border-color: var(--fx-practice); background: color-mix(in srgb, var(--fx-practice) 14%, var(--bg2)); }
+.b-orb-fchip:focus-visible, .b-orb-tnode:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.b-orb-fnote { margin: 0; }
+.b-orb-grid { display: grid; grid-template-columns: minmax(0, 600px) minmax(230px, 1fr); gap: 20px; align-items: start; }
+.b-orb-stage { position: relative; }
+.b-orb-svg { width: 100%; height: auto; display: block; max-height: calc(100dvh - 170px); overflow: visible; }
 .b-orb-side { display: flex; flex-direction: column; gap: 14px; }
-.b-orb-sel { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; min-height: 108px; }
-.b-orb-plain b { color: var(--ink); }
-/* layers */
-.b-orb-rings circle { fill: none; stroke: var(--signal); stroke-opacity: .18; }
-.b-orb-spokes line { stroke: var(--signal); stroke-opacity: .12; transition: stroke-opacity .25s var(--ease); }
-.b-orb-spokes line[data-lit] { stroke-opacity: .85; }
-.b-orb-next { stroke: var(--fx-learn); stroke-width: 1.5; stroke-dasharray: 4 5; opacity: .7; }
-.b-orb-unlock { stroke: var(--fx-learn); stroke-width: 1.5; transform-box: fill-box; transform-origin: left center; }
-.b-orb-unlock[data-draw] { animation: b-orb-draw .9s var(--ease) both; }
-@keyframes b-orb-draw { from { transform: scaleX(0); } }
-.b-orb-core circle { fill: var(--panel, #051714); stroke: var(--fx-review); stroke-opacity: .6; }
-.b-orb-core text { fill: var(--ink); font-size: 12px; text-anchor: middle; }
-.b-orb-core text[data-sub] { fill: var(--mute); font-size: 10px; }
-/* nodes */
-.b-orb-node { cursor: pointer; outline: none; }
-.b-orb-node text { fill: var(--ink2, var(--ink)); font-size: 11px; text-anchor: middle; pointer-events: none; }
-.b-orb-body { transition: transform .3s var(--ease); }
-.b-orb-node:hover .b-orb-body, .b-orb-node:focus-visible .b-orb-body { transform: scale(1.12); }
-.b-orb-node:focus-visible .b-orb-disc { stroke: var(--fx-practice); stroke-width: 2.4; }
-.b-orb-node[data-selected] .b-orb-disc { stroke: var(--ink); stroke-width: 2; }
-.b-orb-node[data-next] .b-orb-disc { stroke: var(--fx-learn); stroke-width: 2; }
-.b-orb-node[data-pop] .b-orb-body { animation: b-orb-pop .6s var(--ease); }
-@keyframes b-orb-pop { 40% { transform: scale(1.45); } }
-.b-orb-halo { opacity: 0; }
-.b-orb-node[data-state="practised"] .b-orb-disc { fill: var(--fx-practice); }
-.b-orb-node[data-state="practised"] .b-orb-halo { fill: var(--fx-practice); opacity: calc(.12 + .3 * var(--glow, 1)); }
-.b-orb-node[data-state="decaying"] .b-orb-disc { fill: var(--fx-due); fill-opacity: .55; }
-.b-orb-node[data-state="decaying"] .b-orb-halo { fill: var(--fx-due); opacity: .1; }
-.b-orb-node[data-state="unmeasured"] .b-orb-disc { fill: var(--deep, #050f10); stroke: var(--signal); stroke-dasharray: 3 3; }
-.b-orb-node[data-state="locked"] .b-orb-disc { fill: var(--fx-locked-deep); stroke: var(--fx-locked); stroke-opacity: .5; }
-.b-orb-node[data-state="locked"] text { fill: var(--fx-locked); }
-/* legend */
-.b-orb-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; color: var(--ink2, var(--ink)); }
+.b-orb-plain { margin: 0; }
+/* the bands: hairline rings, the nearer ones a touch brighter; their names sit at the top of each band */
+.b-orb-bands circle { fill: none; stroke: var(--signal); stroke-opacity: .14; }
+.b-orb-bands circle[data-band="now"] { stroke: var(--fx-due); stroke-opacity: .32; }
+.b-orb-bands circle[data-band="today"] { stroke-opacity: .22; }
+.b-orb-bands circle[data-band="edge"] { stroke-dasharray: 2 5; stroke-opacity: .2; }
+.b-orb-bands text { fill: var(--mute); font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; text-anchor: middle;
+  paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+.b-orb-bands text[data-band="now"] { fill: var(--fx-due-quiet); }
+/* the core and Today's dial */
+.b-orb-core { cursor: default; outline: none; }
+.b-orb-core-disc { fill: var(--deep); stroke: var(--line2); }
+.b-orb-core:focus-visible .b-orb-core-disc { stroke: var(--focus-ring); stroke-width: 3; }
+.b-orb-q { fill: none; stroke: var(--signal); stroke-opacity: .2; stroke-width: 4; stroke-linecap: round; }
+.b-orb-q[data-done] { stroke: var(--fx-review); stroke-opacity: 1; }
+.b-orb-core text { fill: var(--ink); font-size: 13px; font-weight: 600; text-anchor: middle; pointer-events: none; }
+.b-orb-core text[data-sub] { fill: var(--mute); font-size: 10px; font-weight: 400; }
+/* the beacon breathes: a ring, scaled and faded (transform and opacity only) */
+.b-orb-beacon { fill: none; stroke: var(--fx-learn); stroke-width: 1.6; opacity: .55; transform-box: fill-box; transform-origin: center;
+  animation: b-orb-breathe 2.6s var(--ease) infinite; pointer-events: none; }
+@keyframes b-orb-breathe { 0%, 100% { transform: scale(1); opacity: .6; } 50% { transform: scale(1.22); opacity: .18; } }
+/* nodes: placed by a CSS transform so the decay glide can move them (from the last practice to now) */
+.b-orb-node { cursor: pointer; outline: none; transition: transform 1.4s var(--ease), opacity .25s var(--ease); }
+.b-orb-node[data-dim] { opacity: .22; }
+.b-orb-body { transition: transform .25s var(--ease); }
+.b-orb-node:hover .b-orb-body, .b-orb-node:focus-visible .b-orb-body { transform: scale(1.14); }
+.b-orb-disc { stroke-width: 1.4; }
+.b-orb-node:focus-visible .b-orb-disc { stroke: var(--focus-ring); stroke-width: 3; }
+.b-orb-node[data-selected] .b-orb-disc { stroke: var(--ink); stroke-width: 2.4; }
+.b-orb-glyph { font: 700 13px var(--mono); text-anchor: middle; pointer-events: none; }
+.b-orb-label { fill: var(--ink2); font-size: 11px; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.b-orb-rim { fill: none; stroke: var(--fx-wrong); stroke-width: 1.2; }
+.b-orb-node[data-kind="due"] .b-orb-disc { fill: var(--fx-due-deep); stroke: var(--fx-due); }
+.b-orb-node[data-kind="due"] .b-orb-glyph { fill: var(--fx-due); }
+.b-orb-node[data-kind="decaying"] .b-orb-disc { fill: var(--deep); stroke: var(--fx-due-quiet); stroke-dasharray: 5 3; }
+.b-orb-node[data-kind="decaying"] .b-orb-glyph { fill: var(--fx-due-quiet); }
+.b-orb-node[data-kind="steady"] .b-orb-disc { fill: var(--fx-practice-deep); stroke: var(--fx-practice-quiet); }
+.b-orb-node[data-kind="steady"] .b-orb-glyph { fill: var(--fx-practice-quiet); }
+.b-orb-node[data-kind="strong"] .b-orb-disc { fill: var(--fx-practice); stroke: var(--fx-practice); }
+.b-orb-node[data-kind="strong"] .b-orb-glyph { fill: var(--deep); }
+/* the floating card: beside its node on a desktop, under the map on a phone */
+.b-orb-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel2);
+  box-shadow: 0 12px 36px rgb(0 0 0 / .45); font-size: 13px; }
+.b-orb-card[data-floating] { position: absolute; z-index: 2; width: 224px; font-size: 12.5px; transform: translate(24px, -50%); }
+.b-orb-card[data-floating][data-side="left"] { transform: translate(calc(-100% - 24px), -50%); }
+.b-orb-card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.b-orb-card-top b { color: var(--ink); font-size: 14px; }
+.b-orb-card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; }
+.b-orb-card dt { color: var(--mute); }
+.b-orb-card dd { margin: 0; color: var(--ink2); }
+.b-orb-chipglyph { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; font: 700 12px var(--mono); font-style: normal;
+  border: 1.4px solid var(--signal); color: var(--signal); }
+.b-orb-chipglyph[data-kind="due"] { border-color: var(--fx-due); color: var(--fx-due); background: var(--fx-due-deep); }
+.b-orb-chipglyph[data-kind="decaying"] { border-color: var(--fx-due-quiet); color: var(--fx-due-quiet); border-style: dashed; }
+.b-orb-chipglyph[data-kind="steady"] { border-color: var(--fx-practice-quiet); color: var(--fx-practice-quiet); background: var(--fx-practice-deep); }
+.b-orb-chipglyph[data-kind="strong"] { border-color: var(--fx-practice); background: var(--fx-practice); color: var(--deep); }
+.b-orb-chipglyph[data-kind="new"] { border-style: dashed; }
+.b-orb-chipglyph[data-kind="locked"] { border-color: var(--fx-locked); color: var(--fx-locked); }
+/* the tray: skills never practised, outside the rings (silence, not zero) */
+.b-orb-tray { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--line2); border-radius: 12px; }
+.b-orb-tray h3 { margin: 0; }
+.b-orb-tray ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.b-orb-tnode { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px 2px 4px; border: 1px dashed var(--line2);
+  border-radius: 999px; background: var(--deep); color: var(--ink2); font: inherit; font-size: 12.5px; cursor: pointer; transition: opacity .25s var(--ease); }
+.b-orb-tnode > i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px dashed var(--signal); font: 700 11px var(--mono); font-style: normal; color: var(--signal); }
+.b-orb-tnode[data-next] { border-color: var(--fx-learn); border-style: solid; }
+.b-orb-tnode[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
+.b-orb-tnode[data-dim] { opacity: .3; }
+.b-orb-hint { margin: 0; }
+.b-orb-hint b { color: var(--ink); }
+/* the key */
+.b-orb-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; color: var(--ink2); }
 .b-orb-legend li { display: flex; gap: 10px; align-items: center; }
-.b-orb-legend i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
-.b-orb-legend [data-state="practised"] i { background: var(--fx-practice); box-shadow: 0 0 0 4px color-mix(in srgb, var(--fx-practice) 30%, transparent); }
-.b-orb-legend [data-state="decaying"] i { background: color-mix(in srgb, var(--fx-due) 55%, transparent); }
-.b-orb-legend [data-state="unmeasured"] i { border: 1px dashed var(--signal); }
-.b-orb-legend [data-state="locked"] i { background: var(--fx-locked-deep); border: 1px solid var(--fx-locked); }
-.b-orb-legend [data-state="next"] i { border-radius: 0; height: 0; border-top: 2px dashed var(--fx-learn); }
-/* Calm and reduced motion: nothing moves. The lit spoke stays (a state, not motion). */
-html[data-motion="calm"] :is(.b-orb-body, .b-orb-spokes line) { transition: none; }
-html[data-motion="calm"] :is(.b-orb-node[data-pop] .b-orb-body, .b-orb-unlock[data-draw]) { animation: none; }
+.b-orb-legend i { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; border-radius: 50%; font: 700 11px var(--mono); font-style: normal; border: 1.4px solid var(--signal); color: var(--signal); }
+.b-orb-legend [data-kind="due"] i { border-color: var(--fx-due); color: var(--fx-due); background: var(--fx-due-deep); }
+.b-orb-legend [data-kind="decaying"] i { border-color: var(--fx-due-quiet); color: var(--fx-due-quiet); border-style: dashed; }
+.b-orb-legend [data-kind="steady"] i { border-color: var(--fx-practice-quiet); color: var(--fx-practice-quiet); background: var(--fx-practice-deep); }
+.b-orb-legend [data-kind="strong"] i { border-color: var(--fx-practice); background: var(--fx-practice); color: var(--deep); }
+.b-orb-legend [data-kind="new"] i { border-style: dashed; }
+.b-orb-legend [data-kind="missed"] i { border-color: var(--fx-wrong); border-width: 1.2px; }
+.b-orb-legend [data-kind="next"] i { border-color: var(--fx-learn); }
+/* the List view */
+.b-orb-list { display: grid; gap: 14px; }
+.b-orb-list h3 { margin: 0 0 6px; }
+.b-orb-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.b-orb-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.b-orb-row[data-next] { border-color: color-mix(in srgb, var(--fx-learn) 55%, var(--line)); }
+.b-orb-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.b-orb-row-main b { color: var(--ink); }
+.b-orb-row-main .b-small { flex-basis: 100%; }
+@media (max-width: 760px) {
+  .b-orb { padding: 12px; }
+  .b-orb-grid { grid-template-columns: 1fr; }
+  .b-orb-card[data-floating] { position: static; width: auto; transform: none; margin-top: 8px; }
+  .b-orb-card[data-floating][data-side="left"] { transform: none; }
+  /* the SVG shrinks to about half on a phone, so its text is drawn larger to stay legible (about 10 px on screen) */
+  .b-orb-label { font-size: 19px; } .b-orb-core text { font-size: 21px; } .b-orb-core text[data-sub] { font-size: 15px; }
+  .b-orb-bands text { font-size: 17px; } .b-orb-glyph { font-size: 18px; }
+  .b-orb-row { grid-template-columns: auto 1fr; } .b-orb-row > .b-btn { grid-column: 2; justify-self: start; }
+}
+/* Calm and reduced motion: a static map. No glide, no breath, no hover growth; dimming still shows (a state). */
+html[data-motion="calm"] :is(.b-orb-node, .b-orb-body, .b-orb-tnode) { transition: none; }
+html[data-motion="calm"] .b-orb-beacon { animation: none; }
 html[data-motion="calm"] :is(.b-orb-node:hover, .b-orb-node:focus-visible) .b-orb-body { transform: none; }
 @media (prefers-reduced-motion: reduce) {
-  .b-orb-body, .b-orb-spokes line { transition: none; }
-  .b-orb-node[data-pop] .b-orb-body, .b-orb-unlock[data-draw] { animation: none; }
+  .b-orb-node, .b-orb-body, .b-orb-tnode { transition: none; }
+  .b-orb-beacon { animation: none; }
   :is(.b-orb-node:hover, .b-orb-node:focus-visible) .b-orb-body { transform: none; }
-}
-/* the SVG shrinks to about half on a phone, so its text is drawn larger to stay legible (about 10 px on screen);
-   after the base rules so it wins */
-@media (max-width: 760px) {
-  .b-orb-node text { font-size: 19px; } .b-orb-core text { font-size: 20px; } .b-orb-core text[data-sub] { font-size: 14px; }
 }
 
 /* ── B11 · BLACK BOX on Guide › Watch (trial, off by default; BetaBlackBox.tsx) ───────────────────────────────────

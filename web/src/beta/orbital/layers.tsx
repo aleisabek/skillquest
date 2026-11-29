@@ -1,75 +1,92 @@
-/* B9 · THE ORBITAL CORE, piece 3 of 4: the LAYERS. Each is its own small component, drawn in this order (back to
-   front): rings, spokes, the next-up line, the core, the nodes. Swap or restyle one without touching the others; the
-   look lives in beta.css "B9 · ORBITAL CORE". */
-import type { KeyboardEvent } from 'react';
-import { CENTER, CORE, HALO_R, NODE_R, RINGS, shortName, type Placed } from './config';
-import { STATE_TEXT, type SkillNode } from './state';
+/* B13 · THE ORBITAL CORE INSTRUMENT, piece 3 of 4: the LAYERS, each its own small component, drawn back to front:
+   the time bands, the core with Today's dial, the next-up beacon and the skill nodes. Swap or restyle one without
+   touching the others; the look lives in beta.css "B13 · ORBITAL CORE". */
+import type { FocusEvent, KeyboardEvent, PointerEvent } from 'react';
+import { BANDS, CENTER, CORE_R, DIAL_R, NODE_R, shortName } from './config';
+import { KIND, sayNode, type CoreDial, type SkillNode } from './state';
 
-export function Rings() {
-  return <g className="b-orb-rings">{RINGS.map((r, i) => <circle key={i} cx={CENTER.x} cy={CENTER.y} r={r.r} />)}</g>;
-}
-
-/** one line from the core to each node; the hovered, focused or selected one is lit */
-export function Spokes({ nodes, lit }: { nodes: Placed<SkillNode>[]; lit: string | null }) {
+/** the four bands as rings, each named at the top of the band (words, so the distance never speaks alone) */
+export function Bands({ counts }: { counts: Record<string, number> }) {
   return (
-    <g className="b-orb-spokes">
-      {nodes.map(n => <line key={n.item.id} x1={CENTER.x} y1={CENTER.y} x2={n.x} y2={n.y} data-lit={lit === n.item.id || undefined} />)}
-    </g>
-  );
-}
-
-/** a line from one point to another, grown from its start with scaleX (transform only); `draw` plays it once */
-export function DrawnLine({ from, to, draw, className }: { from: { x: number; y: number }; to: { x: number; y: number }; draw: boolean; className: string }) {
-  const len = Math.hypot(to.x - from.x, to.y - from.y), ang = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
-  return (
-    <g transform={`translate(${from.x} ${from.y}) rotate(${ang})`}>
-      <line className={className} x1={0} y1={0} x2={len} y2={0} data-draw={draw || undefined} />
-    </g>
-  );
-}
-
-export function Core({ count }: { count: number }) {
-  return (
-    <g className="b-orb-core">
-      <circle cx={CENTER.x} cy={CENTER.y} r={CORE.r} />
-      <text x={CENTER.x} y={CENTER.y - 2}>{CORE.label}</text>
-      <text x={CENTER.x} y={CENTER.y + 14} data-sub="">{CORE.sub(count)}</text>
-    </g>
-  );
-}
-
-export function Nodes({ nodes, selected, next, popped, onLight, onSelect }: {
-  nodes: Placed<SkillNode>[]; selected: string | null; next: string | null; popped: readonly string[];
-  onLight: (id: string | null) => void; onSelect: (id: string) => void;
-}) {
-  const key = (id: string) => (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(id); } };
-  return (
-    <g className="b-orb-nodes">
-      {nodes.map(({ item: n, x, y }) => (
-        <g key={n.id} className="b-orb-node" data-state={n.state} data-selected={selected === n.id || undefined}
-          data-next={next === n.id || undefined} data-pop={popped.includes(n.id) || undefined}
-          transform={`translate(${x} ${y})`} style={{ ['--glow' as string]: n.glow }}
-          tabIndex={0} role="button" aria-pressed={selected === n.id}
-          aria-label={`${n.name}: ${n.status === 'New' ? 'not practised yet' : n.status}${next === n.id ? ', next up' : ''}`}
-          onPointerEnter={() => onLight(n.id)} onPointerLeave={() => onLight(null)}
-          onFocus={() => onLight(n.id)} onBlur={() => onLight(null)}
-          onClick={() => onSelect(n.id)} onKeyDown={key(n.id)}>
-          <g className="b-orb-body">
-            <circle className="b-orb-halo" r={HALO_R} />
-            <circle className="b-orb-disc" r={NODE_R} />
-          </g>
-          <text y={NODE_R + 14}>{shortName(n.name)}</text>
-        </g>
+    <g className="b-orb-bands" aria-hidden="true">
+      {BANDS.map((b, i) => <circle key={b.id} cx={CENTER.x} cy={CENTER.y} r={b.to} data-band={b.id} data-i={i} />)}
+      <circle cx={CENTER.x} cy={CENTER.y} r={BANDS[0]!.from} data-band="edge" />
+      {BANDS.map(b => (
+        <text key={b.id} x={CENTER.x} y={CENTER.y - b.to + 13} data-band={b.id}>{b.name} · {counts[b.id] ?? 0}</text>
       ))}
     </g>
   );
 }
 
+/* the core: Today's loop as four quarters of a ring (the same four steps as Today's dial), lit when done, with the
+   count in words in the middle. Enter on it jumps to the next-up skill. */
+const quarter = (i: number) => {
+  const gap = 0.14, a0 = (i * 90 - 90) * Math.PI / 180 + gap, a1 = ((i + 1) * 90 - 90) * Math.PI / 180 - gap;
+  const p = (a: number) => `${(CENTER.x + DIAL_R * Math.cos(a)).toFixed(1)} ${(CENTER.y + DIAL_R * Math.sin(a)).toFixed(1)}`;
+  return `M${p(a0)} A${DIAL_R} ${DIAL_R} 0 0 1 ${p(a1)}`;
+};
+export function Core({ dial, nextName, active, onKey, onFocus, coreRef }: {
+  dial: CoreDial; nextName: string | null; active: boolean;
+  onKey: (e: KeyboardEvent) => void; onFocus: () => void; coreRef: (el: SVGGElement | null) => void;
+}) {
+  const said = dial.planned ? `Today’s loop: ${dial.doneCount} of 4 steps done` : 'Today’s loop is not planned yet: open Today to plan it';
+  return (
+    <g ref={coreRef} className="b-orb-core" role="button" tabIndex={active ? 0 : -1} onKeyDown={onKey} onFocus={onFocus}
+      aria-label={`${said}.${nextName ? ` Press Enter to jump to the next-up skill, ${nextName}.` : ''}`}>
+      <circle className="b-orb-core-disc" cx={CENTER.x} cy={CENTER.y} r={CORE_R} />
+      {dial.done.map((d, i) => <path key={i} className="b-orb-q" d={quarter(i)} data-done={d || undefined} />)}
+      <text x={CENTER.x} y={CENTER.y - 3}>{dial.planned ? `${dial.doneCount} of 4` : 'Today'}</text>
+      <text x={CENTER.x} y={CENTER.y + 12} data-sub="">{dial.planned ? 'done today' : 'not planned'}</text>
+    </g>
+  );
+}
+
+export interface Spot { node: SkillNode; x: number; y: number; px: number; py: number; angle: number }
+
+/** the next-up skill's beacon: a ring that breathes (transform and opacity), still under Calm */
+export function Beacon({ at }: { at: Spot | undefined }) {
+  if (!at) return null;
+  return <circle className="b-orb-beacon" cx={at.x} cy={at.y} r={NODE_R + 9} aria-hidden="true" />;
+}
+
+export function Nodes({ spots, settled, active, selected, next, dim, onHover, onSelect, onKey, onFocusNode, nodeRef }: {
+  spots: Spot[]; settled: boolean; active: string | null; selected: string | null; next: string | null; dim: (n: SkillNode) => boolean;
+  onHover: (id: string | null) => void; onSelect: (id: string) => void; onKey: (id: string, e: KeyboardEvent) => void;
+  onFocusNode: (id: string, e: FocusEvent) => void; nodeRef: (id: string, el: SVGGElement | null) => void;
+}) {
+  return (
+    <g className="b-orb-nodes">
+      {spots.map(({ node: n, x, y, px, py }) => {
+        const tx = settled ? x : px, ty = settled ? y : py;
+        return (
+          <g key={n.id} ref={el => nodeRef(n.id, el)} className="b-orb-node" data-kind={n.kind}
+            data-selected={selected === n.id || undefined} data-next={next === n.id || undefined} data-dim={dim(n) || undefined}
+            data-missed={n.missed > 0 || undefined}
+            style={{ transform: `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)` }}
+            tabIndex={active === n.id ? 0 : -1} role="button" aria-pressed={selected === n.id} aria-label={sayNode(n, next === n.id)}
+            onPointerEnter={(e: PointerEvent) => { if (e.pointerType !== 'touch') onHover(n.id); }} onPointerLeave={() => onHover(null)}
+            onFocus={e => onFocusNode(n.id, e)} onClick={() => onSelect(n.id)} onKeyDown={e => onKey(n.id, e)}>
+            <g className="b-orb-body">
+              {n.missed > 0 && <circle className="b-orb-rim" r={NODE_R + 4.5} />}
+              <circle className="b-orb-disc" r={NODE_R} />
+              <text className="b-orb-glyph" y={4.5} aria-hidden="true">{KIND[n.kind].glyph}</text>
+            </g>
+            <text className="b-orb-label" y={NODE_R + 14} aria-hidden="true">{shortName(n.name)}</text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** the key: every glyph and mark in words */
 export function Legend() {
+  const kinds = ['due', 'decaying', 'steady', 'strong', 'new'] as const;
   return (
     <ul className="b-orb-legend">
-      {(Object.keys(STATE_TEXT) as (keyof typeof STATE_TEXT)[]).map(k => <li key={k} data-state={k}><i aria-hidden="true" />{STATE_TEXT[k]}</li>)}
-      <li data-state="next"><i aria-hidden="true" />Next up: the app's own practise-next pick</li>
+      {kinds.map(k => <li key={k} data-kind={k}><i aria-hidden="true">{KIND[k].glyph}</i>{KIND[k].word}</li>)}
+      <li data-kind="missed"><i aria-hidden="true" />Red rim: an open Terminal miss</li>
+      <li data-kind="next"><i aria-hidden="true" />Beacon: the app’s practise-next pick</li>
     </ul>
   );
 }

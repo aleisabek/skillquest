@@ -290,7 +290,7 @@ export function BetaHandsOnStage({ bench, onStudy, onStable }: { bench: Labs; on
 export function BetaHandsOnDock({ bench }: { bench: Labs }) {
   const { lab, labs, nextOpen } = bench;
   const total = lab?.hints.length ?? 0;
-  const orbital = useTrialOn('orbital');   // B9 · the Orbital Core trial, off by default
+  const orbital = useTrialOn('orbital');   // B9, rebuilt in B13 · the Orbital Core trial, off by default
   const toCode = () => {
     bench.setView('lab');
     window.dispatchEvent(new Event('b-open-term'));

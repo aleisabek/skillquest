@@ -98,7 +98,7 @@ export const TRIALS = [
   { id: 'dual', name: 'Dual Reality: user and root, side by side', note: 'B15, a pilot inside the Black Box (switch that on too): in the Linux permissions lesson, the first sealed prediction splits the frame into a Normal user terminal and a Root terminal running the same commands; once you predict, the lines that differ light up' },
   { id: 'devices', name: 'Device diagram on Hands-on', note: 'B11, Codex’s idea rebuilt: a Devices tab on the lab card with a laptop, a server, a router and a firewall; each opens its part of the lab’s own brief' },
   { id: 'wall', name: 'Evidence Wall on Review', note: 'B12, the second of the five directions: Review’s mistake journal as a wall of Terminal skill lanes; misses are pinned, strung together when they share a skill and a level, and open in a side drawer' },
-  { id: 'orbital', name: 'Orbital Core: Terminal skills map', note: 'B7 direction, built to review: a Skills map button on Hands-on opens the Terminal skills on rings around a core, glow showing each skill’s state' },
+  { id: 'orbital', name: 'Orbital Core: Terminal skills map', note: 'B13, with SOC Scope merged in: a Skills map button on Hands-on opens the Terminal skills on four rings of urgency (Due now, Today, This week, Later), Today’s loop as the core’s dial, a next-up beacon, a card with a Practise button, filters and a list view' },
 ] as const;
 type TrialId = (typeof TRIALS)[number]['id'];
 const readTrials = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(TRIALS_KEY) ?? '{}') ?? {}; } catch { return {}; } };
