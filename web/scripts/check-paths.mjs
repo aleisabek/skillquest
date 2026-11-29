@@ -246,7 +246,7 @@ try {
   // open the track the engine's own way (a started skill keeps its track open) with a merge import, then walk the path
   {
     const S = await b.evaluate(() => window.sqP.saved());
-    const day = await b.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+    const day = await b.evaluate(() => { const d = new Date(Date.now() - 4 * 3600e3); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
     const file = path.join(out, 'cloud-open.json');
     fs.writeFileSync(file, JSON.stringify({ ...S, mastery: { ...(S.mastery ?? {}), 'quiz:cloud:IAM & least privilege': { s: 10, n: 1, right: 0, last: day } } }));
     await b.evaluate(async () => { document.querySelector('.sq-lookbtn').click(); await window.sqP.frame(); });

@@ -16,7 +16,10 @@ import { LAB_SETUP, type Lab } from '../handson/labs';
 import { lineReveal } from './sq-motion';
 
 type Dev = 'laptop' | 'router' | 'firewall' | 'server';
-const NET = /\b(networks?|router|routes?|gateway|subnet|IPs?|IP address|address(es)?|internet|localhost|https?:\/\/\S+|ports?|ssh|remote|sweep)\b/i;
+const NET = /\b(networks?|router|routes?|gateway|subnet|IPs?|IP address|address(es)?|internet|https?:\/\/\S+|ports?|ssh|remote|sweep)\b/i;
+/* B18 (Codex review 150): a line about this same machine (localhost, 127.0.0.1) is the server's business, never the
+   router's: a service down on localhost is not a network fault, and the diagram must not teach that it is */
+const LOCAL = /\blocalhost\b|\b127\.0\.0\.1\b|\b0\.0\.0\.0\b|::1\b/i;
 /* a firewall line is about what is let in or out; a port alone is the network's business, not a rule to change */
 const EDGE = /\b(firewall|ufw|iptables|nftables|public|internet|blocked|expos\w*)\b/i;
 
@@ -43,7 +46,9 @@ export function Devices({ lab, copy }: { lab: Lab; copy: (text: string) => void 
   /* the chosen part's lines arrive one after another (B2's line reveal; still under Calm) */
   useEffect(() => { if (panel.current) lineReveal(panel.current.querySelectorAll(':scope > *')); }, [dev, lab.id]);
   const lines = [lab.summary, lab.goal, ...lab.mission].filter((t): t is string => !!t && !!t.trim());
-  const net = [...new Set(lines.filter(t => NET.test(t)))];
+  /* in a lab whose brief points at localhost, a line that only names a port is about that same machine too */
+  const oneBox = lines.some(t => LOCAL.test(t));
+  const net = [...new Set(lines.filter(t => NET.test(t) && !LOCAL.test(t) && !(oneBox && !NET.test(t.replace(/\bports?\b/gi, '')))))];
   const edge = [...new Set(lines.filter(t => EDGE.test(t)))];
   const has: Record<Dev, boolean> = { laptop: true, server: true, router: net.length > 0, firewall: edge.length > 0 };
   const choose = (d: Dev) => { last.current = d; setDev(cur => (cur === d ? null : d)); };

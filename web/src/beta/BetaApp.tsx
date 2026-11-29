@@ -250,7 +250,8 @@ export function BetaApp() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const el = e.target as HTMLElement | null;
+      /* a key aimed at the document itself has no .closest (ledger B10): treat it as aimed at nothing */
+      const el = e.target instanceof Element ? e.target : null;
       if (e.repeat) {
         if ((e.key === 'Enter' || e.key === ' ') && !el?.closest('input, textarea, select, [contenteditable]')) e.preventDefault();
         return;

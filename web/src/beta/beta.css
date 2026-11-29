@@ -959,6 +959,11 @@ html[data-motion="calm"] .sq-scene .sc-pkring, html[data-motion="calm"] .sq-m-li
 /* the quiet buttons are smoked glass with a lit top lip */
 .b-btn:not([data-kind]) { background: linear-gradient(180deg, color-mix(in srgb, var(--rim) 7%, var(--panel2)), var(--panel2));
   border-color: color-mix(in srgb, var(--signal) 32%, var(--line2)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 14%, transparent); }
+/* B18 (ledger B1): the smoked glass above came later than the pressed state and won, so in Look › Motion and the other
+   pairs the pressed button read dimmer than the unpressed one. The pressed one is lit again, the brighter of the two. */
+.b-btn:not([data-kind])[aria-pressed="true"] { border-color: var(--signal); color: var(--ink);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--signal) 22%, var(--panel2)), color-mix(in srgb, var(--signal) 12%, var(--panel2)));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--rim) 22%, transparent), 0 0 12px -4px color-mix(in srgb, var(--signal) 70%, transparent); }
 .b-dock .b-btn[data-kind="main"] { min-height: 44px; }
 /* the dock's current step box glows like the button it leads to */
 .b-segs i[data-now] { box-shadow: 0 0 14px 0 color-mix(in srgb, var(--actHi) 55%, transparent), inset 0 0 8px color-mix(in srgb, var(--actHi) 35%, transparent); }
@@ -2024,7 +2029,8 @@ html[data-motion="calm"] .b-film-card[data-dup] { display: none; }
 /* THE HERO MOMENT (a new rank): the word in the middle of the screen, tiny and blurred to sharp (sq-motion heroWord);
    a faint pixel scatter behind it (under 15%) and one Pulse Amber sparkle on the landing. Never over anything that
    has to be read for long: it holds under a second and goes. */
-.b-hero { inset: 0 !important; width: auto !important; height: auto !important; display: grid; place-items: center; z-index: 70 !important; }
+/* B18 (ledger B2): its own class, so the !important placement never lands on Today's .b-hero card */
+.b-heromoment { inset: 0 !important; width: auto !important; height: auto !important; display: grid; place-items: center; z-index: 70 !important; }
 .b-hero-scatter { position: absolute; inset: 0; opacity: 0; }
 .b-hero-scatter > i { position: absolute; width: 4px; height: 4px; background: var(--fx-practice); opacity: .12; }
 .b-hero-scatter > i:nth-child(3n) { background: var(--ink); opacity: .1; width: 3px; height: 3px; }
@@ -3038,3 +3044,17 @@ html[data-motion="calm"] :is(.b-peek, .b-peek[data-open], .b-peek-map .b-orb-nod
   :is(.b-deb, .b-deb-piece[data-fresh] .b-deb-shard, .b-peek-map .b-peek-line) { animation: none !important; }
   :is(.b-peek, .b-peek[data-open], .b-peek-map .b-orb-node, .b-deb-shard) { transition: none; }
 }
+
+/* ---------- B18 · CALM, EVERYWHERE (Codex review 150: Study still moved under Calm) ----------
+   The per-part Calm rules above lost on specificity in places (.b-evhinge[data-open] .b-evtab beat them) and missed
+   others (.b-hinges, Study's options). This last rule is the backstop: under Calm every CSS transition and animation
+   jumps straight to its end state (no transition at all; an animation gets a near-zero duration, one run, no delay, so it lands on its last frame), so nothing moves and nothing that
+   arrives by animation is left invisible. The WAAPI helpers in sq-motion.ts skip themselves under Calm already. */
+html[data-motion="calm"] *, html[data-motion="calm"] *::before, html[data-motion="calm"] *::after {
+  transition: none !important;
+  animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+
+/* B18 (ledger B12): Review's journal scrolls in an inner box. The aside keeps its height cap and its glass rim
+   (::before/::after), which no longer scroll with the content and cross the panel. */
+.b-rvlist { overflow: hidden; grid-template-rows: minmax(0, 1fr); }
+.b-rvlist > .b-rvscroll { overflow: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }

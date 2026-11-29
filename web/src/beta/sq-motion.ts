@@ -193,7 +193,7 @@ export function heroWord(word: string, kicker: string, { land = 620, hold = 900,
   if (!motionOn()) { staticHero(word, kicker, delay + land + hold); return 0; }
   beatUntil = performance.now() + delay + land + hold + 320;
   const box = overlay();
-  box.className = 'b-hero';
+  box.className = 'b-heromoment';
   box.innerHTML = '<div class="b-hero-scatter"></div><div class="b-hero-text"><span class="b-hero-kicker"></span><b class="b-hero-word"></b><i class="b-hero-spark"></i></div>';
   box.querySelector('.b-hero-kicker')!.textContent = kicker;
   box.querySelector('.b-hero-word')!.textContent = word;
@@ -219,7 +219,7 @@ export function heroWord(word: string, kicker: string, { land = 620, hold = 900,
    blur, scatter or sparkle. It is simply there, then simply gone. Still aria-hidden, and still silent (it returns 0). */
 function staticHero(word: string, kicker: string, ms: number): void {
   const box = overlay();
-  box.className = 'b-hero'; box.dataset.still = '';
+  box.className = 'b-heromoment'; box.dataset.still = '';
   box.innerHTML = '<div class="b-hero-text"><span class="b-hero-kicker"></span><b class="b-hero-word"></b></div>';
   box.querySelector('.b-hero-kicker')!.textContent = kicker;
   box.querySelector('.b-hero-word')!.textContent = word;

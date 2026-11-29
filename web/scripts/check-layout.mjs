@@ -239,7 +239,9 @@ const WALK = async (LABS, GUIDE) => {
       {
         const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
         const visible = el => !!el && el.getClientRects().length > 0;
-        const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+        // the study day, as the engine counts it (src/engine.js dayStr): it starts at 4 a.m., so a run after midnight looks
+// under the evening before (before Nov 29 this used the calendar date and failed every counter between 0 and 4 a.m.)
+const today = (() => { const d = new Date(); d.setHours(d.getHours() - 4); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
         const primary = () => q('.sq-dock [data-kind="primary"]');
         const sayAs = name => msg => { const k = `${tile.dataset.theme} / ${layout} / ${name}: ${msg}`; if (!seen.has(k)) { seen.add(k); problems.push(k); } };
         const rules = (say, step) => {

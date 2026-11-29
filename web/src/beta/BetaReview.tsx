@@ -51,6 +51,8 @@ function List({ r, onStudy, onDueCards, pin, onPin }: { r: Review; onStudy: () =
   return (
     <div className="b-deck">
     <aside className="b-glass b-deep b-col b-rvlist" data-z="near" data-lean="right" aria-label="Mistake journal">
+      {/* B18 (ledger B12): the panel scrolls inside this, so the glass rim on the aside stays put */}
+      <div className="b-col b-rvscroll">
       {/* B12 · with the Evidence Wall trial on, the wall is the journal's view: it leads the panel, in place of the
           strip, and the mastery bar follows it */}
       {onPin && <EvidenceWall current={pin} onOpen={onPin} />}
@@ -94,6 +96,7 @@ function List({ r, onStudy, onDueCards, pin, onPin }: { r: Review; onStudy: () =
           <button className="b-btn" data-size="s" data-kind="quiet" onClick={onStudy}>Go to Study →</button>
         </div>
       )}
+      </div>
     </aside>
     </div>
   );
