@@ -91,7 +91,9 @@ function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolea
   const debris = useDebris();
   const [drawer, setDrawer] = useState<string | null>(null);
   const openDebris = (id: string) => setDrawer(id);
-  const tray = nodes.filter(n => !n.band);
+  /* off the rings: Learning skills first (practised, not due yet), then the never-practised tray */
+  const learning = nodes.filter(n => n.kind === 'learning'), unseen = nodes.filter(n => !n.band && n.kind !== 'learning');
+  const tray = [...learning, ...unseen];
   const byId = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes]);
   const spotOf = (id: string | null) => spots.find(s => s.node.id === id);
 
@@ -388,11 +390,13 @@ function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolea
               onNext={() => (tour + 1 < steps.length ? setTour(tour + 1) : endTour('Tour done. Tour, in the bar, plays it again.'))} />}
           </div>
           <div className="b-orb-side">
-            <section className="b-orb-tray" aria-label="Not yet observed">
-              <h3 className="b-kicker">Not yet observed · {tray.length}</h3>
-              {tray.length ? (
+            {[{ name: 'Learning, not due yet', rows: learning, none: 'No skill is in early practice.' },
+              { name: 'Not yet observed', rows: unseen, none: 'Every Terminal skill has been practised at least once.' }].map(grp => (
+            <section key={grp.name} className="b-orb-tray" aria-label={grp.name}>
+              <h3 className="b-kicker">{grp.name} · {grp.rows.length}</h3>
+              {grp.rows.length ? (
                 <ul>
-                  {tray.map(n => (
+                  {grp.rows.map(n => (
                     <li key={n.id}>
                       <button type="button" ref={el => { if (el) els.current.set(n.id, el); else els.current.delete(n.id); }}
                         className="b-orb-tnode" data-kind={n.kind} data-next={n.id === next || undefined} data-dim={!matches(n) || undefined}
@@ -406,8 +410,9 @@ function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolea
                     </li>
                   ))}
                 </ul>
-              ) : <p className="b-small">Every Terminal skill has been practised at least once.</p>}
+              ) : <p className="b-small">{grp.none}</p>}
             </section>
+            ))}
             {card && !card.band && <Card n={card} next={card.id === next} floating={false} onEnter={() => hoverOn(card.id)} onLeave={() => hoverOn(null)} onZoom={() => zoomTo(card.id)} debris={debris.map.get(card.id)} onDebris={openDebris} />}
             {!card && (
               <p className="b-small b-orb-hint">
@@ -439,15 +444,16 @@ function ListView({ nodes, next, matches, skip, onZoom, debris, onDebris }: {
   debris: Map<string, Cluster[]>; onDebris: (id: string) => void;
 }) {
   const band = (n: SkillNode) => (skip ? n.skipBand : n.band), depth = (n: SkillNode) => (skip ? n.skipDepth : n.depth);
-  const groups: { id: BandId | 'tray'; name: string; rows: SkillNode[] }[] = [
+  const groups: { id: BandId | 'learning' | 'tray'; name: string; rows: SkillNode[] }[] = [
     ...BANDS.map(b => ({ id: b.id, name: b.name, rows: nodes.filter(n => band(n) === b.id && matches(n)).sort((p, q) => depth(q) - depth(p)) })),
-    { id: 'tray', name: 'Not yet observed', rows: nodes.filter(n => !n.band && matches(n)) },
+    { id: 'learning', name: 'Learning, not due yet', rows: nodes.filter(n => n.kind === 'learning' && matches(n)) },
+    { id: 'tray', name: 'Not yet observed', rows: nodes.filter(n => !n.band && n.kind !== 'learning' && matches(n)) },
   ];
   return (
     <div className="b-orb-list">
       {groups.map(g => (
         <section key={g.id} aria-label={`${g.name}${skip ? ` in ${SKIP_DAYS} days` : ''}, ${g.rows.length} skill${g.rows.length === 1 ? '' : 's'}`}>
-          <h3 className="b-kicker">{g.name}{skip && g.id !== 'tray' ? ` in ${SKIP_DAYS} days` : ''} · {g.rows.length}</h3>
+          <h3 className="b-kicker">{g.name}{skip && g.id !== 'tray' && g.id !== 'learning' ? ` in ${SKIP_DAYS} days` : ''} · {g.rows.length}</h3>
           {g.rows.length ? (
             <ul>
               {g.rows.map(n => (
