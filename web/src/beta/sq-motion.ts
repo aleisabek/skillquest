@@ -162,23 +162,39 @@ export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, 
   const anim = strip.animate([{ transform: `${T}(0)` }, { transform: `${T}(-50%)` }], { duration: loop, iterations: PASSES, easing: 'linear' });
   /* B10 · Calm §B 2: it picks up where it stopped (after Calm, or the sheet closing), with no catch-up run */
   const at = filmAt.get(strip); if (at) anim.currentTime = at;
-  /* the visible pause control (WCAG 2.2.2) holds it until it is pressed again; hover and focus only pause it a while */
-  const pause = () => anim.pause(), play = () => { if (anim.playState === 'finished') return; if (!held && !win.matches(':hover') && !win.contains(document.activeElement)) anim.play(); };
-  if (held) anim.pause();
-  win.addEventListener('pointerenter', pause); win.addEventListener('pointerleave', play);
-  win.addEventListener('focusin', pause); win.addEventListener('focusout', () => setTimeout(play));
+  /* Codex 151: the crossing watch reads geometry only while the strip is running: it stops on pause, on finish and on
+     stop, and starts again on play. Every listener is named, so stop removes them all (reopening adds no extra ones). */
   let raf = 0; const crossed = new Set<number>();
   const watch = () => {
+    raf = 0;
+    if (anim.playState !== 'running') return;
     const w = win.getBoundingClientRect(), mid = axis === 'x' ? w.left + w.width / 2 : w.top + w.height / 2;
     strip.querySelectorAll<HTMLElement>('[data-card]').forEach(card => {
-      const k = Number(card.dataset.card), r = card.getBoundingClientRect();
+      const k = Number(card.dataset.card); if (crossed.has(k)) return;
+      const r = card.getBoundingClientRect();
       const [a, b] = axis === 'x' ? [r.left, r.right] : [r.top, r.bottom];
-      if (!crossed.has(k) && a <= mid && b >= mid && anim.playState === 'running') { crossed.add(k); onCross?.(k); }
+      if (a <= mid && b >= mid) { crossed.add(k); onCross?.(k); }
     });
     raf = requestAnimationFrame(watch);
   };
-  raf = requestAnimationFrame(watch);
-  const stop = () => { const t = anim.currentTime; if (typeof t === 'number') filmAt.set(strip, t); anim.cancel(); cancelAnimationFrame(raf); win.removeEventListener('pointerenter', pause); win.removeEventListener('pointerleave', play); };
+  const unwatch = () => { cancelAnimationFrame(raf); raf = 0; };
+  const rewatch = () => { if (!raf) raf = requestAnimationFrame(watch); };
+  /* the visible pause control (WCAG 2.2.2) holds it until it is pressed again; hover and focus only pause it a while */
+  const pause = () => { anim.pause(); unwatch(); };
+  const play = () => { if (anim.playState === 'finished') return; if (!held && !win.matches(':hover') && !win.contains(document.activeElement)) { anim.play(); rewatch(); } };
+  let later = 0;
+  const focusOut = () => { clearTimeout(later); later = window.setTimeout(play); };
+  anim.finished.then(unwatch, () => {});
+  if (held) anim.pause();
+  win.addEventListener('pointerenter', pause); win.addEventListener('pointerleave', play);
+  win.addEventListener('focusin', pause); win.addEventListener('focusout', focusOut);
+  if (!held) rewatch();
+  const stop = () => {
+    const t = anim.currentTime; if (typeof t === 'number') filmAt.set(strip, t);
+    anim.cancel(); unwatch(); clearTimeout(later);
+    win.removeEventListener('pointerenter', pause); win.removeEventListener('pointerleave', play);
+    win.removeEventListener('focusin', pause); win.removeEventListener('focusout', focusOut);
+  };
   return Object.assign(stop, { hold: (on: boolean) => { held = on; if (on) pause(); else play(); } });
 }
 
