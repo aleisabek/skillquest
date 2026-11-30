@@ -271,6 +271,7 @@ export function BetaReviewStage({ review: r, onStudy, onDueCards }: { review: Re
         );
       })}
       <section ref={item} className="b-glass b-deep b-col b-rvitem" data-z="near" data-lean="left" aria-label="Review item" aria-live="polite" data-flash={answered || cleared || undefined}>
+        {(answered || cleared) && <i className="b-flashring" aria-hidden="true" />}
         {row ? (r.retry && !wallRetry ? <RetryCard r={r} /> : <Detail row={row} />)
           : r.rows.length ? <p className="b-small">Choose an item in the list to see it or retry it.</p>
             : r.clear ? <NextReview r={r} /> : <p className="b-small">{EMPTY[r.filter]}</p>}

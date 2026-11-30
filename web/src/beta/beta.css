@@ -1130,8 +1130,9 @@ html[data-motion="calm"] .b-floor { transition: none; }
 .b-studycard[data-flip] { transform-origin: 50% 50%; }
 .b-studycard[data-flip="out"] { animation: b-flipout 220ms cubic-bezier(.55, 0, .9, .45) forwards; }
 .b-studycard[data-flip="in"] { animation: b-flipin 380ms cubic-bezier(.15, .6, .3, 1) both; }
-@keyframes b-flipout { to { rotate: y 90deg; filter: brightness(1.35); } }
-@keyframes b-flipin { from { rotate: y -90deg; filter: brightness(1.35); } }
+/* Codex 151: the rotation alone (no brightness: transform and opacity only) */
+@keyframes b-flipout { to { rotate: y 90deg; } }
+@keyframes b-flipin { from { rotate: y -90deg; } }
 html[data-motion="calm"] .b-studycard { animation: none !important; }
 
 @media (max-width: 760px) { .b-railshape { display: none; } .b-floor { top: calc(100% - 40px); } }
@@ -1508,15 +1509,19 @@ html[data-motion="calm"] .b-evidence[data-open] .b-decide[data-light="margin"]::
 @media (max-width: 760px) { .b-backto span { display: none; } }
 
 /* ---------- Light hand-offs (flash.ts): one short brass highlight on the object that explains what just happened ---------- */
-@keyframes b-flash { from { outline-color: color-mix(in srgb, var(--actInk) 75%, transparent); box-shadow: 0 0 22px -4px color-mix(in srgb, var(--actInk) 45%, transparent); } }
+/* Codex 151: the highlight is its own ring layer (.b-flashring, drawn while data-flash is on) that fades out: opacity only */
 /* Codex 150 §1.4: the bits switch at once; a highlight layer over each changed bit fades out (opacity only) */
 @keyframes b-flash-bit { from { opacity: 1; } to { opacity: 0; } }
-[data-flash]:not(.b-permbits) { outline: 1px solid transparent; outline-offset: 2px; animation: b-flash 1s ease-out; }
+.b-hintlist li { position: relative; }
+.b-flashring { position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; z-index: 2;
+  outline: 1px solid color-mix(in srgb, var(--actInk) 75%, transparent); box-shadow: 0 0 22px -4px color-mix(in srgb, var(--actInk) 45%, transparent);
+  opacity: 0; animation: b-flash-bit 1s ease-out; }
+html[data-motion="calm"] .b-flashring { display: none; }
 .b-permbits { display: contents; }
 .b-permbits[data-flash] .sq-perm-trio i[data-change] { position: relative; }
 .b-permbits[data-flash] .sq-perm-trio i[data-change]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: color-mix(in srgb, var(--actInk) 40%, transparent); opacity: 0; animation: b-flash-bit 1s ease-out; }
-html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data-flash] .sq-perm-trio i, html[data-motion="calm"] .b-permbits[data-flash] .sq-perm-trio i::after { animation: none; }
+html[data-motion="calm"] .b-permbits[data-flash] .sq-perm-trio i, html[data-motion="calm"] .b-permbits[data-flash] .sq-perm-trio i::after { animation: none; }
 
 /* =====================================================================================================================
    THE NAMEPLATE AND THE RAIL ICONS (Alei, 2026-11-27: "high quality, not a plain tab stuck on there: lighting,
@@ -1544,15 +1549,14 @@ html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data
 .b-app[data-rail="wide"] .b-plate-body { padding: 17px 14px 14px; gap: 12px; }
 .b-plate:hover .b-plate-body { translate: 0 -2px; }
 
-/* the rim: a bevel of the accent metal, lit by a light that slowly travels round it */
+/* the rim: a bevel of the accent metal, lit from one side */
 .b-plate-rim, .b-plate-face, .b-plate-gloss, .b-plate-spec, .b-plate-sheen { position: absolute; pointer-events: none; }
 .b-plate-rim { inset: 0; z-index: -3;
   background: conic-gradient(from var(--b-rimang),
     color-mix(in srgb, var(--actHi) 55%, #fff) 0deg, var(--actHi) 22deg, color-mix(in srgb, var(--act) 55%, #000) 80deg,
     color-mix(in srgb, var(--actInk) 30%, #05080c) 160deg, color-mix(in srgb, var(--act) 70%, #000) 230deg,
     var(--actInk) 300deg, color-mix(in srgb, var(--actHi) 55%, #fff) 360deg);
-  animation: b-rimlight 16s linear infinite; }
-@keyframes b-rimlight { to { --b-rimang: 575deg; } }
+  }   /* Codex 151: the rim's light stays where it is (only the nameplate's sheen may loop) */
 /* the face: dark glass, lit from above, with a deep inner edge so the rim reads as a raised bevel */
 .b-plate-face { inset: 1.5px; z-index: -2;
   clip-path: polygon(calc(var(--cut) - .6px) 0, 100% 0, 100% calc(100% - var(--cut) + .6px), calc(100% - var(--cut) + .6px) 100%, 0 100%, 0 calc(var(--cut) - .6px));
@@ -1595,7 +1599,7 @@ html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data
   background: linear-gradient(90deg, var(--act), var(--actHi)); }
 .b-plate-loop i[data-on]::before { transform: none; }
 .b-plate-loop i[data-on]::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .9), transparent); transform: translateX(-120%); animation: b-looprun 4.5s ease-in-out infinite; }
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .9), transparent); transform: translateX(-120%); animation: b-looprun 4.5s ease-in-out 2; }   /* Codex 151: twice, then still */
 .b-plate-loop i:nth-child(2)::after { animation-delay: .18s; } .b-plate-loop i:nth-child(3)::after { animation-delay: .36s; } .b-plate-loop i:nth-child(4)::after { animation-delay: .54s; }
 @keyframes b-looprun { 0%, 70% { transform: translateX(-120%); } 90%, 100% { transform: translateX(260%); } }
 /* a finished day: the plate's own glow warms */
@@ -1630,21 +1634,23 @@ html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data
 @keyframes b-ic-turn { 0% { opacity: 1; transform: none; } 45% { transform: scaleX(.12) skewY(-10deg); } 85% { opacity: 1; transform: scaleX(-1); } 100% { opacity: 0; transform: scaleX(-1); } }
 @keyframes b-ic-dim { 0%, 30% { opacity: .35; } }
 /* Hands-on: the prompt nudges, a command types out and the cursor blinks at its end */
-.b-ic[data-ic="handson"] .typed { stroke-dasharray: 6.2; stroke-dashoffset: 6.2; }
+/* Codex 151: the command types out by growing from its left end (scaleX in 4 steps, not stroke offset) */
+.b-ic[data-ic="handson"] .typed { transform-box: fill-box; transform-origin: left center; transform: scaleX(0); }
 .b-ic[data-ic="handson"] .bar { opacity: .45; }
 :is(:hover, :focus-visible) > .b-ic[data-ic="handson"] .prompt { animation: b-ic-nudge .35s var(--ease); }
 :is(:hover, :focus-visible) > .b-ic[data-ic="handson"] .typed { animation: b-ic-type .6s steps(4) .1s forwards; }
 :is(:hover, :focus-visible) > .b-ic[data-ic="handson"] .cur { animation: b-ic-curmove .6s steps(4) .1s forwards, b-ic-blink .5s steps(1) .75s 3; }
 @keyframes b-ic-nudge { 50% { transform: translateX(1.2px); } }
-@keyframes b-ic-type { to { stroke-dashoffset: 0; } }
+@keyframes b-ic-type { to { transform: scaleX(1); } }
 @keyframes b-ic-curmove { to { transform: translateX(6.2px); } }
 @keyframes b-ic-blink { 50% { opacity: 0; } }
 /* Review: the loop turns once and the tick draws itself */
-.b-ic[data-ic="review"] .tick { stroke-dasharray: 9; stroke-dashoffset: 0; }
+/* Codex 151: the tick sets in (opacity and scale, not stroke offset) */
+.b-ic[data-ic="review"] .tick { transform-box: fill-box; transform-origin: left bottom; }
 :is(:hover, :focus-visible) > .b-ic[data-ic="review"] .loop { animation: b-ic-spin .9s var(--ease); }
 :is(:hover, :focus-visible) > .b-ic[data-ic="review"] .tick { animation: b-ic-draw .5s .55s both; }
 @keyframes b-ic-spin { from { transform: rotate(-360deg); } }
-@keyframes b-ic-draw { from { stroke-dashoffset: 9; } }
+@keyframes b-ic-draw { from { opacity: 0; transform: scale(.4); } }
 /* Guide: the compass needle swings and settles */
 .b-ic[data-ic="guide"] .marks { opacity: .5; }
 :is(:hover, :focus-visible) > .b-ic[data-ic="guide"] .needle { animation: b-ic-swing 1.3s var(--ease); }
