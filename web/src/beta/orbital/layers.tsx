@@ -73,7 +73,7 @@ export function Nodes({ spots, settled, skip, active, selected, next, dim, onHov
     <g className="b-orb-nodes">
       {spots.map(({ node: n, x, y, px, py, sx, sy }) => {
         const tx = !settled ? px : skip ? sx : x, ty = !settled ? py : skip ? sy : y;
-        const kind = skip && n.skipBand === 'now' && n.kind !== 'due' ? 'due' : n.kind;
+        const kind = skip && n.skipBand === 'now' && n.kind !== 'due' && n.kind !== 'learning' ? 'due' : n.kind;
         return (
           <g key={n.id} ref={el => nodeRef(n.id, el)} className="b-orb-node" data-kind={kind} data-moved={skip && (sx !== x || sy !== y) || undefined}
             data-selected={selected === n.id || undefined} data-next={next === n.id || undefined} data-dim={dim(n) || undefined}
@@ -98,7 +98,7 @@ export function Nodes({ spots, settled, skip, active, selected, next, dim, onHov
 
 /** the key: every glyph and mark in words */
 export function Legend() {
-  const kinds = ['due', 'decaying', 'steady', 'strong', 'new'] as const;
+  const kinds = ['due', 'learning', 'decaying', 'steady', 'strong', 'new'] as const;
   return (
     <ul className="b-orb-legend">
       {kinds.map(k => <li key={k} data-kind={k}><i aria-hidden="true">{KIND[k].glyph}</i>{KIND[k].word}</li>)}

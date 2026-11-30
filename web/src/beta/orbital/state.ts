@@ -25,9 +25,10 @@ import { BANDS, LATER_DAYS, type BandId } from './config';
 export const REVIEW_LINE = 60;
 
 /** the icon a node carries (never colour alone): the word, and a one-character glyph drawn in the node */
-export type Kind = 'due' | 'decaying' | 'strong' | 'steady' | 'new' | 'locked';
+export type Kind = 'due' | 'learning' | 'decaying' | 'strong' | 'steady' | 'new' | 'locked';
 export const KIND: Record<Kind, { word: string; glyph: string }> = {
   due: { word: 'Due', glyph: '!' },
+  learning: { word: 'Learning', glyph: '~' },
   decaying: { word: 'Decaying', glyph: '↓' },
   strong: { word: 'Strong', glyph: '✓' },
   steady: { word: 'Holding', glyph: '·' },
@@ -76,7 +77,9 @@ export function placeOn(m: Mastery, since: number): { band: BandId; depth: numbe
 function kindOf(s: LegacySkill, m: Mastery | undefined, score: number, status: string): Kind {
   if (!engine.trackOpen(s.tid)) return 'locked';
   if (!m) return 'new';
-  if (score < REVIEW_LINE) return 'due';
+  /* Codex 150: the engine's own word (src/learning.js skillStatus). Under the line after under 3 sessions and never
+     60+ is early practice ("Learning"), not a skill that has faded and is due for review ("Needs review") */
+  if (score < REVIEW_LINE) return status === 'Needs review' ? 'due' : 'learning';
   if (status.startsWith('Strong')) return 'strong';
   if (score <= Math.round(m.s) - 10) return 'decaying';
   return 'steady';
@@ -112,7 +115,7 @@ export function nextUp(nodes: SkillNode[]): SkillNode | undefined {
 /* ---------- the filter chips ---------- */
 export type FilterId = 'due' | 'decaying' | 'strong' | 'missed';
 export const FILTERS: readonly { id: FilterId; label: string; says: string; test: (n: SkillNode) => boolean }[] = [
-  { id: 'due', label: 'Due', says: 'due now or today', test: n => n.band === 'now' || n.band === 'today' },
+  { id: 'due', label: 'Due', says: 'due now or today', test: n => n.kind !== 'learning' && (n.band === 'now' || n.band === 'today') },
   { id: 'decaying', label: 'Decaying', says: 'needing review, or 10 or more points under their last practice', test: n => n.status === 'Needs review' || n.kind === 'decaying' },
   { id: 'strong', label: 'Strong', says: 'Strong, or Strong once', test: n => n.status.startsWith('Strong') },
   { id: 'missed', label: 'Missed', says: 'with an open Terminal miss in the mistake journal', test: n => n.missed > 0 },
@@ -141,13 +144,19 @@ export function lastWords(day: string | null): string {
 export function dueWords(n: SkillNode): string {
   if (n.kind === 'locked') return 'Its track is locked';
   if (n.dueIn === null) return 'Not practised yet, so there is nothing to forget';
+  if (n.kind === 'learning') return `Still learning: under ${REVIEW_LINE} after early practice, not due for review yet`;
   if (n.dueIn === 0) return `Under the review line (${REVIEW_LINE}) now`;
   if (n.dueIn === 1) return 'Drops under the review line tomorrow: practise today to hold it';
   return n.dueIn > LATER_DAYS ? `Holds for more than ${LATER_DAYS} days` : `Drops under the review line in ${n.dueIn} days`;
 }
 /** everything a screen reader hears for one skill */
+/** where a skill stands in time, in words: a Learning skill is never called Due (Codex 150) */
+export function whenWords(n: SkillNode): string {
+  return n.kind === 'learning' ? 'not due yet' : n.band ? bandName(n.band) : 'not practised yet';
+}
+
 export function sayNode(n: SkillNode, next: boolean): string {
-  const parts = [n.name, KIND[n.kind].word, bandName(n.band)];
+  const parts = [n.name, KIND[n.kind].word, whenWords(n)];
   if (n.status !== 'New' && n.kind !== 'locked') parts.push(`score ${n.score}`, `last practised ${lastWords(n.last)}`);
   if (n.missed) parts.push(`${n.missed} open miss${n.missed === 1 ? '' : 'es'}`);
   if (next) parts.push('next up');

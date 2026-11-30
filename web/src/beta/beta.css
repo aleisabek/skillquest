@@ -2590,6 +2590,9 @@ html[data-motion="calm"] .b-glass[data-lean][data-lean] { --lean: 0; }
 .b-orb-rim { fill: none; stroke: var(--fx-wrong); stroke-width: 1.2; }
 .b-orb-node[data-kind="due"] .b-orb-disc { fill: var(--fx-due-deep); stroke: var(--fx-due); }
 .b-orb-node[data-kind="due"] .b-orb-glyph { fill: var(--fx-due); }
+/* Codex 150: Learning (early practice under the line) is the learn tone, not the due red */
+.b-orb-node[data-kind="learning"] .b-orb-disc { fill: var(--deep); stroke: var(--signal); }
+.b-orb-node[data-kind="learning"] .b-orb-glyph { fill: var(--signal); }
 .b-orb-node[data-kind="decaying"] .b-orb-disc { fill: var(--deep); stroke: var(--fx-due-quiet); stroke-dasharray: 5 3; }
 .b-orb-node[data-kind="decaying"] .b-orb-glyph { fill: var(--fx-due-quiet); }
 .b-orb-node[data-kind="steady"] .b-orb-disc { fill: var(--fx-practice-deep); stroke: var(--fx-practice-quiet); }
@@ -2609,6 +2612,7 @@ html[data-motion="calm"] .b-glass[data-lean][data-lean] { --lean: 0; }
 .b-orb-chipglyph { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; font: 700 12px var(--mono); font-style: normal;
   border: 1.4px solid var(--signal); color: var(--signal); }
 .b-orb-chipglyph[data-kind="due"] { border-color: var(--fx-due); color: var(--fx-due); background: var(--fx-due-deep); }
+.b-orb-chipglyph[data-kind="learning"] { border-color: var(--signal); color: var(--signal); }
 .b-orb-chipglyph[data-kind="decaying"] { border-color: var(--fx-due-quiet); color: var(--fx-due-quiet); border-style: dashed; }
 .b-orb-chipglyph[data-kind="steady"] { border-color: var(--fx-practice-quiet); color: var(--fx-practice-quiet); background: var(--fx-practice-deep); }
 .b-orb-chipglyph[data-kind="strong"] { border-color: var(--fx-practice); background: var(--fx-practice); color: var(--deep); }
@@ -2631,6 +2635,7 @@ html[data-motion="calm"] .b-glass[data-lean][data-lean] { --lean: 0; }
 .b-orb-legend li { display: flex; gap: 10px; align-items: center; }
 .b-orb-legend i { display: inline-grid; place-items: center; width: 18px; height: 18px; flex: none; border-radius: 50%; font: 700 11px var(--mono); font-style: normal; border: 1.4px solid var(--signal); color: var(--signal); }
 .b-orb-legend [data-kind="due"] i { border-color: var(--fx-due); color: var(--fx-due); background: var(--fx-due-deep); }
+.b-orb-legend [data-kind="learning"] i { border-color: var(--signal); color: var(--signal); }
 .b-orb-legend [data-kind="decaying"] i { border-color: var(--fx-due-quiet); color: var(--fx-due-quiet); border-style: dashed; }
 .b-orb-legend [data-kind="steady"] i { border-color: var(--fx-practice-quiet); color: var(--fx-practice-quiet); background: var(--fx-practice-deep); }
 .b-orb-legend [data-kind="strong"] i { border-color: var(--fx-practice); background: var(--fx-practice); color: var(--deep); }
@@ -2702,6 +2707,7 @@ button.b-orb-crumb:focus-visible { outline: 2px solid var(--focus-ring); outline
 .b-orb-zcentre text[data-sub] { fill: var(--ink2); font-size: 11px; font-weight: 400; }
 .b-orb-zcentre .b-orb-glyph { font-size: 16px; }
 .b-orb-zcentre[data-kind="due"] .b-orb-disc { fill: var(--fx-due-deep); stroke: var(--fx-due); }
+.b-orb-zcentre[data-kind="learning"] .b-orb-disc { fill: var(--deep); stroke: var(--signal); }
 .b-orb-zcentre[data-kind="decaying"] .b-orb-disc { fill: var(--deep); stroke: var(--fx-due-quiet); stroke-dasharray: 7 4; }
 .b-orb-zcentre[data-kind="steady"] .b-orb-disc { fill: var(--fx-practice-deep); stroke: var(--fx-practice-quiet); }
 .b-orb-zcentre[data-kind="strong"] .b-orb-disc { fill: var(--fx-practice-deep); stroke: var(--fx-practice); }

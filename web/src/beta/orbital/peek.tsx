@@ -23,7 +23,7 @@ import { motionOn } from '../sq-motion';
 import { CENTER, CORE_R, NODE_R, VIEW, shortName } from './config';
 import { DebrisList, DebrisRing, levelWord, useDebris } from './debris';
 import { Bands, spotsOf, type Spot } from './layers';
-import { KIND, bandName, coreDial, masteryOf, nextUp, placeOn, terminalSkills, type Mastery, type SkillNode } from './state';
+import { KIND, bandName, whenWords, coreDial, masteryOf, nextUp, placeOn, terminalSkills, type Mastery, type SkillNode } from './state';
 import { levelOf } from '../BetaWall';
 
 const PANEL_ID = 'b-peek';
@@ -187,7 +187,7 @@ function MiniMap({ nodes, spots, landed, next, landing, debris, onDebris }: {
 const misses = (k: number) => `${WORD[k] ?? k} new miss${k === 1 ? '' : 'es'}`;
 function sentence(l: Landing, n: SkillNode | undefined, next: SkillNode | undefined): string {
   if (!n) return '';
-  const where = n.band ? `${bandName(n.band)}, score ${n.score}` : 'not on the rings yet';
+  const where = n.band ? `${whenWords(n)}, score ${n.score}` : 'not on the rings yet';
   const lv = [...new Set(l.misses.map(e => levelWord(levelOf(e))))];
   const deb = l.misses.length ? ` ${misses(l.misses.length)}${lv.length === 1 ? ` at ${lv[0]}` : ''} became debris.` : '';
   let was = '';
@@ -296,7 +296,7 @@ export function TerminalPeek({ review, root, labId }: { review: Review; root: Re
           ) : (
             <li><span className="b-peek-k">Since last time</span><span>Nothing new has landed. A Terminal drill in Stable, or a lab that credits a Terminal skill, shows here.</span></li>
           )}
-          {next && <li><span className="b-peek-k">Next up</span><span><b>{next.name}</b> · {next.band ? bandName(next.band) : 'not practised yet'}</span></li>}
+          {next && <li><span className="b-peek-k">Next up</span><span><b>{next.name}</b> · {whenWords(next)}</span></li>}
           <li><span className="b-peek-k">Debris</span><span>{debris.total ? `${debris.total} open Terminal miss${debris.total === 1 ? '' : 'es'} in orbit` : 'None: no open Terminal misses.'}</span></li>
         </ul>
         {listClusters && <div className="b-peek-deb"><span className="b-small">{listName}</span><DebrisList clusters={listClusters} onOpen={setDrawer} compact /></div>}
