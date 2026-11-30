@@ -39,7 +39,11 @@ const WIRE: Dev[] = ['laptop', 'router', 'firewall', 'server'];
 
 /** what the lab's own text gives the router and the firewall (the laptop and the server always have a part) */
 function rolesOf(lab: Lab): { net: string[]; edge: string[] } {
-  const { net, edge } = rolesOf(lab);
+  const lines = [lab.summary, lab.goal, ...lab.mission].filter((t): t is string => !!t && !!t.trim());
+  /* in a lab whose brief points at localhost, a line that only names a port is about that same machine too */
+  const oneBox = lines.some(t => LOCAL.test(t));
+  const net = [...new Set(lines.filter(t => NET.test(t) && !LOCAL.test(t) && !(oneBox && !NET.test(t.replace(/\bports?\b/gi, '')))))];
+  const edge = [...new Set(lines.filter(t => EDGE.test(t)))];
   return { net, edge };
 }
 /** Alei, Nov 30 (Codex 150): the diagram is only offered where device roles matter, i.e. the lab's own text gives the
@@ -54,11 +58,7 @@ export function Devices({ lab, copy }: { lab: Lab; copy: (text: string) => void 
   useEffect(() => setDev(null), [lab.id]);
   /* the chosen part's lines arrive one after another (B2's line reveal; still under Calm) */
   useEffect(() => { if (panel.current) lineReveal(panel.current.querySelectorAll(':scope > *')); }, [dev, lab.id]);
-  const lines = [lab.summary, lab.goal, ...lab.mission].filter((t): t is string => !!t && !!t.trim());
-  /* in a lab whose brief points at localhost, a line that only names a port is about that same machine too */
-  const oneBox = lines.some(t => LOCAL.test(t));
-  const net = [...new Set(lines.filter(t => NET.test(t) && !LOCAL.test(t) && !(oneBox && !NET.test(t.replace(/\bports?\b/gi, '')))))];
-  const edge = [...new Set(lines.filter(t => EDGE.test(t)))];
+  const { net, edge } = rolesOf(lab);
   const has: Record<Dev, boolean> = { laptop: true, server: true, router: net.length > 0, firewall: edge.length > 0 };
   const choose = (d: Dev) => { last.current = d; setDev(cur => (cur === d ? null : d)); };
   const close = () => { setDev(null); const d = last.current; if (d) requestAnimationFrame(() => btns.current[d]?.focus()); };
