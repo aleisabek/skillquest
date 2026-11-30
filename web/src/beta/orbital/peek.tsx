@@ -1,6 +1,6 @@
 /* B17 · THE TERMINAL ORBIT PEEK (ORBITAL-CORE-PLAN.md #1, approved). Not a background (every page background was
-   rejected): a small glass panel docked beside Hands-on's terminal. It opens with its glass tab or the O key, and by
-   itself for about 2 s when a Terminal task lands: it shows where the skill landed on the rings (the node glides there
+   rejected): a small glass panel docked beside Hands-on's terminal. It opens with its glass tab or the O key (only
+   then: the automatic peek was dropped after Codex's review 150): it shows where the skill landed on the rings (the node glides there
    from where it sat before), any new misses as debris, and a line that draws itself to the app's next-up skill. Then it
    tucks away, unless the pointer or focus is in it.
 
@@ -14,7 +14,7 @@
    above the completion-code input, so it never covers it. Its words are a list (landed, next up, the debris as buttons
    that open the Evidence Wall's retry drawer), and the sentence is announced. Motion is transform and opacity only;
    under Calm or reduced motion it appears and goes without moving, and the line is already drawn. */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as RKeyboardEvent, type RefObject } from 'react';
 import { daysUntil, engine, type JournalEntry } from '../../engine/engine';
 import type { Review } from '../../review/journal';
 import { useProgress } from '../../state/store';
@@ -28,8 +28,6 @@ import { levelOf } from '../BetaWall';
 
 const PANEL_ID = 'b-peek';
 const SNAP_KEY = 'sq-beta-orbit-peek';
-/** how long an automatic peek stays out */
-const AUTO_MS = 2200;
 const WORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 
 /* ---------- what landed ---------- */
@@ -111,17 +109,26 @@ function usePlace(root: RefObject<HTMLElement | null>, deps: unknown[]): Place |
       });
     }
   }, [root]);
-  useLayoutEffect(() => {
-    measure();
+  /* Codex 150: on first entry the host's ref is not attached yet when a child's layout effect runs, and the terminal
+     can mount after the host, so the tab used to stay missing until a resize. A passive effect runs once every ref is
+     attached; a MutationObserver re-measures (and watches the new terminal) whenever the host's children change. */
+  useEffect(() => {
     const host = root.current;
     const ro = new ResizeObserver(measure);
-    if (host) { ro.observe(host); host.querySelectorAll(':scope > .b-term, :scope > .b-term .b-term-entry').forEach(el => ro.observe(el)); }
+    const watch = () => {
+      ro.disconnect();
+      if (host) { ro.observe(host); host.querySelectorAll(':scope > .b-term, :scope > .b-term .b-term-entry').forEach(el => ro.observe(el)); }
+      measure();
+    };
+    watch();
+    const mo = new MutationObserver(watch);
+    if (host) mo.observe(host, { childList: true });
     const page = host?.closest('.b-page');
-    let raf = 0;
+    let raf = requestAnimationFrame(measure);
     const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(measure); };
     page?.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
-    return () => { ro.disconnect(); cancelAnimationFrame(raf); page?.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
+    return () => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(raf); page?.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measure, ...deps]);
   return place;
@@ -229,15 +236,8 @@ export function TerminalPeek({ review, root, labId }: { review: Review; root: Re
   const summary = landing ? sentence(landing, landedNode, next) : '';
 
   const tuck = useCallback(() => { window.clearTimeout(timer.current); setOpen(false); setAuto(false); }, []);
-  /* a landing peeks for about 2 s, announced in words */
-  useEffect(() => {
-    if (!landing) return;
-    setOpen(true); setAuto(true); setSay(`Terminal orbit: ${summary}`);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => { if (!held.current) tuck(); }, AUTO_MS);
-    return () => window.clearTimeout(timer.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [landing?.key]);
+  /* Codex 150: no automatic peek (it competed with reading the terminal's result). A landing only fills the panel,
+     shown when the learner opens it with its tab or O. */
   const toggle = useCallback((from: 'tab' | 'key') => {
     window.clearTimeout(timer.current);
     setAuto(false);
