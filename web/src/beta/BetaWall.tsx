@@ -1,5 +1,6 @@
 /* B12 · THE EVIDENCE WALL on Review (B7 direction #31, Codex's still rebuilt). An opt-in trial (Look › Trials), off by
-   default. With it on, the wall is the mistake journal's view and replaces B4's "Waiting to clear" strip (the strip on
+   default. Alei, Nov 30: retries lead until a real pattern exists (three open misses sharing a skill and a level);
+   only then does the wall lead the panel, its lanes grouped by level, empty lanes hidden. With it on, the wall is the mistake journal's view and replaces B4's "Waiting to clear" strip (the strip on
    Today's milestones stays). The list under it stays too: it is the accessible view and holds every other miss.
 
    What it reads, and nothing else: the app's own mistake journal (engine.journal, isOpen) and the skill list
@@ -75,6 +76,16 @@ export function useWall() {
   }, [S, version]);
 }
 
+/** a lane's pins in level groups, in the lane's order (L1, L2, then the notes with no saved level) */
+function groups(pins: Pin[]): { level: number | null; pins: Pin[] }[] {
+  const out: { level: number | null; pins: Pin[] }[] = [];
+  for (const p of pins) {
+    const last = out[out.length - 1];
+    if (last && last.level === p.level) last.pins.push(p); else out.push({ level: p.level, pins: [p] });
+  }
+  return out;
+}
+
 /** the wall itself; `current` is the pin whose drawer is open */
 export function EvidenceWall({ current, onOpen }: { current: string | null; onOpen: (id: string) => void }) {
   const w = useWall();
@@ -100,10 +111,15 @@ export function EvidenceWall({ current, onOpen }: { current: string | null; onOp
       )}
       <div className="b-wall-scroll" tabIndex={-1}>
         <div className="b-wall-lanes">
-          {w.lanes.map(l => (
-            <section key={l.id} className="b-wall-lane" aria-label={`${l.name}: ${l.pins.length ? `${l.pins.filter(p => p.open).length} open, ${l.pins.filter(p => !p.open).length} cleared` : 'no misses'}`} data-quiet={!l.pins.length || undefined}>
+          {/* Alei, Nov 30: lanes with nothing pinned are hidden, and each lane groups its misses by level; notes saved
+              before levels were kept sit in their own ungrouped heap at the end (never strung, no guessing) */}
+          {w.lanes.filter(l => l.pins.length).map(l => (
+            <section key={l.id} className="b-wall-lane" aria-label={`${l.name}: ${l.pins.filter(p => p.open).length} open, ${l.pins.filter(p => !p.open).length} cleared`}>
               <h4>{l.name}</h4>
-              {l.pins.map(p => {
+              {groups(l.pins).map(g => (
+              <div key={g.level ?? 'none'} className="b-wall-lv" role="group" aria-label={g.level ? `Level ${g.level}` : 'Level not saved'} data-unlevelled={g.level === null || undefined}>
+              <span className="b-wall-lvname" aria-hidden="true">{g.level ? `L${g.level}` : 'Level not saved'}</span>
+              {g.pins.map(p => {
                 /* a note with no saved level shows none (the drawer says why it is not strung) */
                 const lv = p.level ? `L${p.level}` : '';
                 /* a missed question retries in the drawer; a Terminal note has nothing to retry there (it clears with
@@ -121,6 +137,8 @@ export function EvidenceWall({ current, onOpen }: { current: string | null; onOp
                   </button>
                 );
               })}
+              </div>
+              ))}
             </section>
           ))}
         </div>

@@ -11,7 +11,7 @@ import { FILTERS, journalRow, type Counts, type Review, type Row } from '../revi
 import { useFlash } from './flash';
 import { Floor } from './BetaToday';
 import { Flap, Milestones, useAnswerFx, useTrialOn } from './BetaFx';
-import { EvidenceWall, levelOf, WALL, wallEntry } from './BetaWall';
+import { EvidenceWall, levelOf, useWall, WALL, wallEntry } from './BetaWall';
 import { lineReveal } from './sq-motion';
 
 const MARK: Record<Row['progress'], string> = { open: '✕', due: '◐', done: '✓' };
@@ -48,6 +48,8 @@ function MasteryBar({ c }: { c: Counts }) {
 function List({ r, onStudy, onDueCards, pin, onPin }: { r: Review; onStudy: () => void; onDueCards: () => void; pin: string | null; onPin: ((id: string) => void) | null }) {
   const cardsDue = dueCardCount();
   const strip = r.rows.filter(x => x.progress !== 'done').slice(0, 8).map(x => ({ k: x.badge.text, v: x.title }));
+  /* Alei, Nov 30 (Codex 150): with the Evidence Wall trial on, retries lead until a real pattern exists */
+  const wall = useWall();
   return (
     <div className="b-deck">
     <aside className="b-glass b-deep b-col b-rvlist" data-z="near" data-lean="right" aria-label="Mistake journal">
@@ -55,12 +57,15 @@ function List({ r, onStudy, onDueCards, pin, onPin }: { r: Review; onStudy: () =
       <div className="b-col b-rvscroll">
       {/* B12 · with the Evidence Wall trial on, the wall is the journal's view: it leads the panel, in place of the
           strip, and the mastery bar follows it */}
-      {onPin && <EvidenceWall current={pin} onOpen={onPin} />}
+      {onPin && wall.patterns.length > 0 && <EvidenceWall current={pin} onOpen={onPin} />}
+      {onPin && !wall.patterns.length && wall.open > 0 && (
+        <p className="b-small b-wall-wait">Evidence wall: your retries come first. The wall appears once three open misses share a Terminal skill and a level.</p>
+      )}
       <MasteryBar c={r.total} />
       {/* B4 · THE MISTAKE-JOURNAL STRIP (§3.1 filmstrip): the items still to clear in this list run sideways, slowly,
           pausing on hover or focus, with its Pause control; a still row you scroll by hand under Calm. A glance at
           what is waiting; the list below is where you pick one. Only with three or more to show. */}
-      {!onPin && strip.length >= 3 && <Milestones items={strip} on axis="x" label="Waiting to clear" />}
+      {(!onPin || !wall.patterns.length) && strip.length >= 3 && <Milestones items={strip} on axis="x" label="Waiting to clear" />}
       {cardsDue > 0 && (
         <div className="b-note" data-cards-due={cardsDue}>
           <span><b>{cardsDue}</b> flashcard{cardsDue === 1 ? '' : 's'} due, from every track. Retries and fading questions are below.</span>
