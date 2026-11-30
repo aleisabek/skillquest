@@ -194,7 +194,7 @@ function MiniMap({ nodes, spots, landed, next, landing, debris, onDebris }: {
 const misses = (k: number) => `${WORD[k] ?? k} new miss${k === 1 ? '' : 'es'}`;
 function sentence(l: Landing, n: SkillNode | undefined, next: SkillNode | undefined): string {
   if (!n) return '';
-  const where = n.band ? `${whenWords(n)}, score ${n.score}` : 'not on the rings yet';
+  const where = n.band || n.kind === 'learning' ? `${whenWords(n)}, score ${n.score}` : 'not on the rings yet';
   const lv = [...new Set(l.misses.map(e => levelWord(levelOf(e))))];
   const deb = l.misses.length ? ` ${misses(l.misses.length)}${lv.length === 1 ? ` at ${lv[0]}` : ''} became debris.` : '';
   let was = '';
@@ -291,7 +291,7 @@ export function TerminalPeek({ review, root, labId }: { review: Review; root: Re
         <MiniMap key={landing?.key ?? 0} nodes={nodes} spots={spots} landed={landed} next={next} landing={landing} debris={debris} onDebris={setDrawer} />
         <ul className="b-peek-facts">
           {landedNode ? (
-            <li><span className="b-peek-k">Landed</span><span><b>{landedNode.name}</b> · {landedNode.band ? `${bandName(landedNode.band)}, score ${landedNode.score}` : 'not on the rings yet'}
+            <li><span className="b-peek-k">Landed</span><span><b>{landedNode.name}</b> · {landedNode.band || landedNode.kind === 'learning' ? `${whenWords(landedNode)}, score ${landedNode.score}` : 'not on the rings yet'}
               {landing?.misses.length ? <> · {misses(landing.misses.length)}</> : null}</span></li>
           ) : (
             <li><span className="b-peek-k">Since last time</span><span>Nothing new has landed. A Terminal drill in Stable, or a lab that credits a Terminal skill, shows here.</span></li>
