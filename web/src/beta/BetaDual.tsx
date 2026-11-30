@@ -71,8 +71,8 @@ export function DualReality({ guide }: { guide: Guide }) {
       <p className="b-dual-lead" aria-live="polite">
         <span className="b-dual-step" aria-hidden="true">{open ? '2' : '1'}</span>
         {open
-          ? <span><b>Now compare.</b> Same file, same commands; only the lines marked ≠ differ.</span>
-          : <span><b>Start here:</b> the app runs as <b>www-data</b>, a normal user. Predict what <code>cat</code> shows it. Root opens after.</span>}
+          ? <span><b>The consequence:</b> the others set applies to www-data, so its <code>cat</code> is denied. Same file, same commands as root; only the lines marked ≠ differ.</span>
+          : <span><b>Start here:</b> the app runs as <b>www-data</b>, a normal user. <b>Which permission set applies to www-data?</b> What <code>cat</code> shows, and Root, open after you answer.</span>}
       </p>
       <div className="b-dual-table" role="table" aria-label="The same commands, run as a normal user and as root">
         <div className="b-dual-tr b-dual-thead" role="row">
