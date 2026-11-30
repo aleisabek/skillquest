@@ -37,6 +37,15 @@ const ROLE: Record<Dev, string> = {
 /** the order on the wire, and where each sits in the 2 × 2 drawing */
 const WIRE: Dev[] = ['laptop', 'router', 'firewall', 'server'];
 
+/** what the lab's own text gives the router and the firewall (the laptop and the server always have a part) */
+function rolesOf(lab: Lab): { net: string[]; edge: string[] } {
+  const { net, edge } = rolesOf(lab);
+  return { net, edge };
+}
+/** Alei, Nov 30 (Codex 150): the diagram is only offered where device roles matter, i.e. the lab's own text gives the
+    router or the firewall a part. A lab that runs on one machine keeps its plain brief. */
+export const hasDeviceRoles = (lab: Lab): boolean => { const r = rolesOf(lab); return r.net.length > 0 || r.edge.length > 0; };
+
 export function Devices({ lab, copy }: { lab: Lab; copy: (text: string) => void }) {
   const [dev, setDev] = useState<Dev | null>(null);
   const last = useRef<Dev | null>(null);

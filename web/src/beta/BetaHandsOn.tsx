@@ -8,7 +8,7 @@ import { Kinetic, PermSwitch, revealLines, useHandsOnFx, useLabPassedFx, usePara
 import { OrbitalCore } from './orbital/OrbitalCore';
 import { TerminalPeek } from './orbital/peek';
 import type { Review } from '../review/journal';
-import { Devices } from './BetaDevices';
+import { Devices, hasDeviceRoles } from './BetaDevices';
 import { beatFreeIn, lineReveal } from './sq-motion';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { hintStage } from '../handson/HandsOn';
@@ -126,7 +126,8 @@ function Copy({ text, what, bench }: { text: string; what: string; bench: Labs }
 
 function Task({ bench, lab, full, setFull, onStudy, onStable }:
   { bench: Labs; lab: Lab; full: boolean; setFull: (v: boolean) => void; onStudy: () => void; onStable: () => void }) {
-  const devices = useTrialOn('devices');   // B11 · the device diagram trial, off by default: it opens on Devices
+  /* B11 · the device diagram trial, off by default: it opens on Devices. Nov 30: only in labs where device roles matter */
+  const devices = useTrialOn('devices') && hasDeviceRoles(lab);
   const [sec, setSec] = useState<Sec>(devices ? 'devices' : 'brief');
   const [clipped, setClipped] = useState(false);
   const body = useRef<HTMLDivElement>(null);
