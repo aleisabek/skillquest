@@ -50,6 +50,16 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
   const [rail] = useState(() => (document.querySelector<HTMLElement>('.b-app')?.dataset.rail === 'narrow' && railPlate() ? 'narrow' : 'wide'));
   const calmAtStart = useRef(calm).current;   // a change of setting mid-play does not restart it
   const done = useRef(onDone); done.current = onDone;
+  /* Codex 151: Calm (Beta's setting or the system's reduced motion) turning on mid-replay ends the intro at once:
+     every running animation and every pending sound cue is cancelled, with no fade */
+  const finishRef = useRef<() => void>(() => {});
+  useEffect(() => { if (calm && !calmAtStart) finishRef.current(); }, [calm, calmAtStart]);
+  useEffect(() => {
+    const mq = matchMedia('(prefers-reduced-motion: reduce)');
+    const on = () => { if (mq.matches) finishRef.current(); };
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
 
   useEffect(() => {
     const box = root.current, w = word.current;
@@ -90,6 +100,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
       if (target) target.style.visibility = '';
     };
     const finish = () => { if (ended) return; stop(); done.current(); };
+    finishRef.current = finish;
     /* any input ends it: a short fade, and the input still reaches the app (nothing is prevented) */
     let skipping = false;
     const skip = () => {
