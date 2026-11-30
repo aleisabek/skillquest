@@ -5,6 +5,7 @@ import { DrillDock, DrillStage, drillStats } from './drill/Drill';
 import { useDrills } from './drill/drills';
 import { ConsoleDock, ConsoleStage, consoleStats, HandsTabs, PracticeList, type ConsoleView, type HandsTab } from './drill/Menus';
 import { engine } from './engine/engine';
+import { takePractiseSkill } from './edition';
 import type { JobList } from './jobprep/JobPrep';
 import { GuideDock, GuideStage } from './guide/Guide';
 import { useGuide } from './guide/lessons';
@@ -81,6 +82,13 @@ export default function App() {
      while it lasts. It is held here, so an exam's clock or a half-typed query survives a trip to another screen. */
   const drills = useDrills();
   const drill = drills.run && drills.run.home === screen ? drills.run : null;
+  /* Beta's Orbital asked to practise one Terminal skill: open Hands-on › Terminal on that skill's drill, once */
+  useEffect(() => {
+    const sk = takePractiseSkill();
+    if (!sk || !engine.allSkills().some(x => x.kind === 'term' && x.sk === sk)) return;
+    setScreen('handson'); setHandsTab('term'); drills.start.term(0, sk);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const consoleKind = onLabs && handsTab !== 'labs' ? handsTab : null;
   /* which console list a narrow card shows (sets or skills); kept here so a finished drill comes back to the same list */
   const [consoleView, setConsoleView] = useState<ConsoleView>('sets');

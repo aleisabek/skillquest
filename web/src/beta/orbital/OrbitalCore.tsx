@@ -26,7 +26,7 @@
    Evidence Wall's own store; a piece, or its row in the card or the List view, opens the wall's retry drawer. The
    Terminal peek beside Hands-on's terminal (peek.tsx) draws the same map small. */
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type SyntheticEvent } from 'react';
-import { switchEdition } from '../../edition';
+import { practiseInStable } from '../../edition';
 import type { Review } from '../../review/journal';
 import { WallDrawer } from '../BetaReview';
 import { motionOn } from '../sq-motion';
@@ -40,7 +40,7 @@ import { Breadcrumb, GenList, Minimap, SkillLevel, TaskPanel, genSpots, generato
 const DIALOG_ID = 'b-orbital';
 const CORE = '·core';
 const RING_ORDER: (BandId | 'tray')[] = ['now', 'today', 'week', 'later', 'tray'];
-const toStable = () => switchEdition('stable');
+const toStable = (skill: string) => practiseInStable(skill);
 
 /** the pinned or looked-at skill's card: what it is, where it stands, and the one thing to do about it */
 function Card({ n, next, spot, floating, onEnter, onLeave, onZoom, debris, onDebris }: {
@@ -59,7 +59,7 @@ function Card({ n, next, spot, floating, onEnter, onLeave, onZoom, debris, onDeb
       </div>
       <dl>
         <dt>State</dt><dd>{KIND[n.kind].word}{n.status !== 'New' && n.kind !== 'locked' ? ` · ${n.status} · score ${n.score}` : ''}</dd>
-        <dt>Due</dt><dd>{bandName(n.band)}: {dueWords(n)}</dd>
+        <dt>Due</dt><dd>{n.kind === 'learning' ? dueWords(n) : `${bandName(n.band)}: ${dueWords(n)}`}</dd>
         <dt>Last practised</dt><dd>{lastWords(n.last)}</dd>
         {n.missed > 0 && <><dt>Misses</dt><dd>{n.missed} open in the mistake journal, in orbit as debris</dd></>}
         <dt>Levels</dt><dd>{n.levels}</dd>
@@ -67,8 +67,8 @@ function Card({ n, next, spot, floating, onEnter, onLeave, onZoom, debris, onDeb
       {onDebris && <DebrisList clusters={debris} onOpen={onDebris} compact />}
       <div className="b-orb-card-do">
         {onZoom && <button type="button" className="b-btn" data-size="s" onClick={onZoom}>Zoom in ⤢</button>}
-        <button type="button" className="b-btn" data-kind="main" data-size="s" onClick={toStable} disabled={n.kind === 'locked'}
-          title={`Beta has no Terminal drill yet: this opens Stable. There, pick Hands-on › Terminal › One skill at a time › ${n.name}.`}>
+        <button type="button" className="b-btn" data-kind="main" data-size="s" onClick={() => toStable(n.name)} disabled={n.kind === 'locked'}
+          title={`Beta has no Terminal drill yet: this opens Stable on a ${n.name} drill.`}>
           Practise in Stable →
         </button>
       </div>
@@ -139,9 +139,12 @@ function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolea
     setSay(`Zoomed in to ${n.name}: ${g.length} task generator${g.length === 1 ? '' : 's'} in orbit, Level 1 inside, Level 2 outside. Enter opens one; Esc zooms out.`);
     if (first !== null && view === 'map') requestAnimationFrame(() => (els.current.get(`g:${first}`) as SVGGElement | undefined)?.focus());
   };
+  const opener = useRef<string | null>(null);
   const openGen = (gid: number) => {
     const g = gens.find(x => x.id === gid); if (!g) return;
     const s = gSpots.find(x => x.g.id === gid);
+    /* Codex 150 §1.8: remember the List's Open button that opened it, so Esc comes back to it */
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement.getAttribute('aria-label') : null;
     fxAt('in', s?.x ?? VIEW / 2, s?.y ?? VIEW / 2);
     setZoom(z => ({ ...z, gen: gid })); setGenActive(gid); setTask(g.sample);
     setSay(`Opened ${sayGen(g)}. Esc goes back to ${zSkill?.name ?? 'the skill'}.`);
@@ -154,7 +157,10 @@ function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolea
       fxAt('out', s?.x ?? VIEW / 2, s?.y ?? VIEW / 2);
       setZoom(z => ({ ...z, gen: null }));
       setSay(`Back to ${zSkill?.name}.`);
+      const label = opener.current; opener.current = null;
       if (view === 'map') requestAnimationFrame(() => (els.current.get(`g:${gid}`) as SVGGElement | undefined)?.focus());
+      /* the List's button is re-rendered when the task closes: find it again by its name once it is back */
+      else requestAnimationFrame(() => (label ? document.querySelector<HTMLElement>(`button[aria-label="${CSS.escape(label)}"]`) : null)?.focus());
       return;
     }
     home();
@@ -331,7 +337,7 @@ function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolea
         <div className="b-orb-grid">
           <div className="b-orb-stage b-orb-zoomed" key={`t${fx?.k ?? 0}`} data-zoom={fx?.dir} style={fxStyle}>
             <TaskPanel skill={zSkill} g={zGen} task={task} headRef={el => { taskHead.current = el; }}
-              onAnother={() => { setTask(sampleOf(zGen.id)); setSay('A new task from the same generator.'); }} onPractise={toStable} />
+              onAnother={() => { setTask(sampleOf(zGen.id)); setSay('A new task from the same generator.'); }} onPractise={() => toStable(zSkill.name)} />
             <Minimap spots={spots} skill={zSkill.id} onHome={home} />
           </div>
           <div className="b-orb-side">
@@ -454,7 +460,7 @@ function ListView({ nodes, next, matches, skip, onZoom, debris, onDebris }: {
                   </span>
                   <span className="b-orb-row-do">
                     <button type="button" className="b-btn" data-size="s" onClick={() => onZoom(n.id)} aria-label={`Zoom in to ${n.name}’s generators`}>Zoom ⤢</button>
-                    <button type="button" className="b-btn" data-size="s" onClick={toStable} disabled={n.kind === 'locked'}
+                    <button type="button" className="b-btn" data-size="s" onClick={() => toStable(n.name)} disabled={n.kind === 'locked'}
                       aria-label={`Practise ${n.name} in Stable`}>Practise →</button>
                   </span>
                 </li>

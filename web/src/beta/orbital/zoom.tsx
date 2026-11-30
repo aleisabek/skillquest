@@ -112,7 +112,7 @@ export function TaskPanel({ skill, g, task, onAnother, onPractise, headRef }: {
       <div className="b-orb-task-do">
         <button type="button" className="b-btn" data-size="s" onClick={onAnother}>Another one</button>
         <button type="button" className="b-btn" data-kind="main" data-size="s" onClick={onPractise} disabled={skill.kind === 'locked'}
-          title={`Beta has no Terminal drill yet: this opens Stable. There, pick Hands-on › Terminal › One skill at a time › ${skill.name}.`}>
+          title={`Beta has no Terminal drill yet: this opens Stable on a ${skill.name} drill.`}>
           Practise in Stable →</button>
       </div>
       <p className="b-small">Nothing here is scored or saved: it shows what the drill would ask. Practise it in Stable to count.</p>

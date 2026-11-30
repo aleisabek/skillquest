@@ -20,6 +20,17 @@ export function resolveEdition(): Edition {
   return 'stable';
 }
 
+/* Codex 150: Orbital's Practise lands on the chosen skill. Beta leaves the skill's name for this tab only
+   (sessionStorage survives the reload), and Stable starts that skill's drill once, then forgets it. */
+const PRACTISE_KEY = 'sq-practise-skill';
+export function practiseInStable(skill: string) {
+  try { sessionStorage.setItem(PRACTISE_KEY, skill); } catch { /* blocked: Stable just opens as usual */ }
+  switchEdition('stable');
+}
+export function takePractiseSkill(): string | null {
+  try { const s = sessionStorage.getItem(PRACTISE_KEY); sessionStorage.removeItem(PRACTISE_KEY); return s; } catch { return null; }
+}
+
 /** Save the choice and reload into it. A link that named an edition is rewritten, or it would win over the choice. */
 export function switchEdition(to: Edition) {
   try { localStorage.setItem(EDITION_KEY, to); } catch { /* blocked: the link below still carries it */ }
