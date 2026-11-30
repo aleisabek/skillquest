@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Nameplate } from './BetaNameplate';
-import { cue, type Cue, type CueOpts } from './sq-sound';
+import { audioLocked, cue, type Cue, type CueOpts } from './sq-sound';
 
 /* BETA'S OPENING (Nov 27). Beta's own, in its glass-room style; Stable keeps its scan-beam opening (motion/Opening.tsx).
    The glass floor lights from the horizon, four glass panes rise off it, one per step of the daily loop (Learn,
@@ -42,14 +42,18 @@ export function BetaOpening({ calm, onEnd }: { calm: boolean; onEnd?: () => void
     window.addEventListener(REPLAY_OPENING, again);
     return () => window.removeEventListener(REPLAY_OPENING, again);
   }, []);
-  return run ? <Show key={run} calm={calm} onDone={() => { setRun(0); onEnd?.(); }} /> : null;
+  return run ? <Show key={run} calm={calm} onDone={() => { setRun(0); onEnd?.(); }} onAgain={() => setRun(n => n + 1)} /> : null;
 }
 
-function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
+function Show({ calm, onDone, onAgain }: { calm: boolean; onDone: () => void; onAgain: () => void }) {
   const root = useRef<HTMLDivElement>(null), word = useRef<HTMLDivElement>(null);
   const [rail] = useState(() => (document.querySelector<HTMLElement>('.b-app')?.dataset.rail === 'narrow' && railPlate() ? 'narrow' : 'wide'));
   const calmAtStart = useRef(calm).current;   // a change of setting mid-play does not restart it
   const done = useRef(onDone); done.current = onDone;
+  const again = useRef(onAgain); again.current = onAgain;
+  /* FIX 6: sound is on but the browser has not let it start (no press yet on this page): the first press turns the sound
+     on and plays the intro again from the start, with sound; the press after that skips it as usual */
+  const [mute] = useState(() => !calm && audioLocked());
   /* Codex 151: Calm (Beta's setting or the system's reduced motion) turning on mid-replay ends the intro at once:
      every running animation and every pending sound cue is cancelled, with no fade */
   const finishRef = useRef<() => void>(() => {});
@@ -105,6 +109,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
     let skipping = false;
     const skip = () => {
       if (ended || skipping) return;
+      if (mute && !calmAtStart) { stop(); again.current(); return; }   // FIX 6: this press woke the sound: start over with it
       skipping = true;
       if (calmAtStart) { finish(); return; }   // Calm: gone at once, no fade
       timers.forEach(clearTimeout);
@@ -170,7 +175,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
     play(box.querySelector('.b-open-back'), [{ opacity: 1 }, { opacity: 1, offset: 0.78, easing: 'ease-in' }, { opacity: 0 }], { duration: FULL - 300 });
     timer = window.setTimeout(finish, FULL);
     return stop;
-  }, [calmAtStart]);
+  }, [calmAtStart, mute]);
 
   return (
     <div ref={root} className="b-open" data-calm={calmAtStart || undefined} aria-hidden="true">
@@ -183,7 +188,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
       </div>
       {/* the visible way out (Nov 28: every action has a back): any key, click or scroll already ends it; this says so.
           Not focusable, since the layer is hidden from screen readers and any key skips it anyway. */}
-      <button type="button" className="b-open-skip" tabIndex={-1}>Skip intro <kbd>any key</kbd></button>
+      <button type="button" className="b-open-skip" tabIndex={-1}>{mute && !calmAtStart ? <>Sound on <kbd>any key</kbd></> : <>Skip intro <kbd>any key</kbd></>}</button>
       {/* the nameplate itself, the same component the rail carries, so the banner that lands is the banner that stays */}
       <div ref={word} className="b-open-plate" data-rail={rail}>
         <i className="b-open-halo" />

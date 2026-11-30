@@ -14,6 +14,8 @@
    WCAG ties reduced motion to motion only), so with only the system asking, sound follows the toggle and the level.
    The AudioContext is made on the first real press, so nothing can play before it. */
 
+import { resolveEdition } from '../edition';
+
 const PREFS = 'skillquest-web:prefs';
 const EVENT = 'sq-sound';
 function prefs(): Record<string, unknown> {
@@ -83,6 +85,17 @@ function unlock(e: Event): void {
   if (ctx && ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) { wakingAt = performance.now(); void ctx.resume(); }
 }
 for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) addEventListener(ev, unlock, { capture: true, passive: true });
+/* FIX 6 (Alei, Nov 30): the intro's sound on the FIRST opening. Switching from Stable reloads the page, so the press that
+   switched does not count here; the context is therefore made at once, as Beta loads (sound on and not the app's own
+   Calm), and asked to run. A browser that allows sound now (it often does right after a press on the same site) plays
+   the intro's cues from the start; one that does not keeps it suspended until the first press (unlock above), and the
+   intro then starts over with sound rather than being skipped (BetaOpening reads audioLocked). Nothing is ever played
+   while suspended. */
+if (resolveEdition() === 'beta' && soundPref() && prefs().motion !== 'calm') {
+  try { build(); const c = ctx as AudioContext | null; if (c && c.state === 'suspended' && !document.hidden) void c.resume(); } catch { /* no audio: the app stays silent */ }
+}
+/** sound is wanted (toggle on, not the app's Calm) but the browser has not let it start yet: it waits for a press */
+export const audioLocked = (): boolean => soundOn() && (!ctx || ctx.state !== 'running') && performance.now() - wakingAt >= 250;
 /* B3 · TAB HIDDEN (§10.6, G7.2): the context sleeps while the tab is hidden, so nothing queues up and plays late, and it
    wakes when the tab comes back (a browser that wants a fresh press for that, Safari, gets it from unlock above). */
 let wakingAt = -Infinity;
