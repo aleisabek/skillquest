@@ -12,7 +12,7 @@ import { cue, type Cue, type CueOpts } from './sq-sound';
 
    It never stands between you and studying: it ignores the pointer, and any key, click, touch or scroll ends it at
    once (the input still reaches the app). Calm (Beta's Motion setting or the system's reduced motion) gets the word
-   and a quick fade, nothing moving. It plays when Beta opens and again from Look and settings: Replay intro. */
+   held still for a moment, then simply gone (no fade; any input ends it at once). It plays when Beta opens and again from Look and settings: Replay intro. */
 
 export const REPLAY_OPENING = 'b-replay-opening';
 const STEPS = ['Learn', 'Practice', 'Apply', 'Review'];
@@ -95,6 +95,7 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
     const skip = () => {
       if (ended || skipping) return;
       skipping = true;
+      if (calmAtStart) { finish(); return; }   // Calm: gone at once, no fade
       timers.forEach(clearTimeout);
       anims.forEach(a => a.pause());
       box.animate([{ opacity: getComputedStyle(box).opacity }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
@@ -104,8 +105,8 @@ function Show({ calm, onDone }: { calm: boolean; onDone: () => void }) {
     addEventListener('keydown', skip, true); addEventListener('pointerdown', skip, true); addEventListener('wheel', skip, { capture: true, passive: true });
 
     if (calmAtStart) {
-      play(w, [{ transform: home }, { transform: home }], { duration: 1 });
-      play(box, [{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: CALM, easing: 'ease-out' });
+      /* Codex 150 §1.3: Calm is a still wordmark, set in place with no animation at all, and it simply goes */
+      w.style.transform = home;
       timer = window.setTimeout(finish, CALM + 20);
       return stop;
     }
