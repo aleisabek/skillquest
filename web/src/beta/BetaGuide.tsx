@@ -4,8 +4,8 @@
    Same state (guide/lessons.ts useGuide) and the same words as Stable's Guide (guide/Guide.tsx). Beta does not page a
    long section into columns: it never calls setParts, so a section is one page and scrolls inside its glass. */
 import { Floor } from './BetaToday';
-import { Kinetic, PermSwitch, useTrialOn, wordTick } from './BetaFx';
-import { BLACK_BOX, BlackBox, useBlackBoxHold } from './BetaBlackBox';
+import { Kinetic, PermSwitch, wordTick } from './BetaFx';
+import { BlackBox, useBlackBoxHere, useBlackBoxHold } from './BetaBlackBox';
 import { lineReveal } from './sq-motion';
 import { useEffect, useRef, useState } from 'react';
 import { PATHS, type PathId } from '../drill/drills';
@@ -102,7 +102,7 @@ function Chapters({ guide }: { guide: Guide }) {
 }
 
 function Watch({ guide }: { guide: Guide }) {
-  const blackBox = useTrialOn(BLACK_BOX);   // B11 · the Black Box trial, off by default
+  const blackBox = useBlackBoxHere(guide);   // the default on lessons with a written prediction (Nov 30); the trial adds the rest
   const { scene, step, picked } = guide;
   if (blackBox) return <BlackBox guide={guide} />;
   const now = scene?.steps[step];

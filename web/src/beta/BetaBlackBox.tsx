@@ -1,5 +1,5 @@
-/* B11 · BLACK BOX on Guide › Watch (DIRECTIONS-COMBINATION step 1; B7 #5). An opt-in trial (Look › Trials), off by
-   default. The lesson's own Watch scene becomes a recording: a timeline under the frame with one mark per step. Watched
+/* B11 · BLACK BOX on Guide › Watch (DIRECTIONS-COMBINATION step 1; B7 #5). Since Nov 30 the default on lessons with a
+   written prediction (useBlackBoxHere); the Look › Trials switch adds it to the other Watch lessons. The lesson's own Watch scene becomes a recording: a timeline under the frame with one mark per step. Watched
    steps are filled, the ones ahead hollow. A step that asks for a prediction is a sealed amber mark: playback pauses on
    it, and nothing moves past it (Play, →, Enter, the dock's Next, a click on the line) until you pick. Once you pick,
    the seal opens and your pick is pinned on it, right in green, missed in red. Back over what you have seen is free.
@@ -24,9 +24,16 @@ function sealBefore(guide: Guide, target: number): number {
   return -1;
 }
 
-/** true while the Black Box holds the lesson at a sealed step (the trial is on, Watch shows, no pick yet) */
-export function useBlackBoxHold(guide: Guide): boolean {
+/** Alei, Nov 30 (Codex review 150): the Black Box is the default on a lesson whose Watch scene has a written prediction;
+    the Look › Trials switch adds it to every other Watch lesson. Stepping by hand (← →, the line, the dock) stays. */
+export function useBlackBoxHere(guide: Guide): boolean {
   const on = useTrialOn(BLACK_BOX);
+  return on || !!guide.scene?.steps.some(s => s.ask);
+}
+
+/** true while the Black Box holds the lesson at a sealed step (it is shown, Watch shows, no pick yet) */
+export function useBlackBoxHold(guide: Guide): boolean {
+  const on = useBlackBoxHere(guide);
   return on && guide.view !== 'list' && guide.kind === 'watch' && !!guide.scene?.steps[guide.step]?.ask && guide.picked === undefined;
 }
 
