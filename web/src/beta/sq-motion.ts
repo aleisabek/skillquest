@@ -147,21 +147,24 @@ export function drawLine(from: Element, to: Element, { dur = 500, color = fx('pr
 /* ── FILMSTRIP (§4.3): a strip twice its window's height, looped upward ─────────────────────────────────────── */
 
 /**
- * Loops the strip upward (translateY 0 to -50%: the strip holds its cards twice) at `loop` ms per full pass,
+ * Runs the strip upward (translateY 0 to -50%: the strip holds its cards twice) at `loop` ms per full pass,
  * pausing while the window is hovered or holds focus. onCross fires once per card (by index) as it crosses the
  * window's centre line. Returns a stop function. Under reduced motion it never moves (the first cards stay in view).
  */
+/* Codex 150 §1.4: no endless loops. The strip runs a few passes, then rests (its last frame shows the same cards as
+   its first); only the nameplate shine may loop. */
+const PASSES = 2;
 export type Film = (() => void) & { hold: (on: boolean) => void };
 const filmAt = new WeakMap<HTMLElement, number>();   // where each strip was when it last stopped
 export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, onCross, held = false, axis = 'y' }: { loop?: number; onCross?: (i: number) => void; held?: boolean; axis?: 'x' | 'y' } = {}): Film {
   if (!motionOn()) return Object.assign(() => {}, { hold: () => {} });
   /* B4 · axis 'x': the strip runs sideways (A16, sideways achievements: a journey, not a vertical list) */
   const T = axis === 'x' ? 'translateX' : 'translateY';
-  const anim = strip.animate([{ transform: `${T}(0)` }, { transform: `${T}(-50%)` }], { duration: loop, iterations: Infinity, easing: 'linear' });
+  const anim = strip.animate([{ transform: `${T}(0)` }, { transform: `${T}(-50%)` }], { duration: loop, iterations: PASSES, easing: 'linear' });
   /* B10 · Calm §B 2: it picks up where it stopped (after Calm, or the sheet closing), with no catch-up run */
   const at = filmAt.get(strip); if (at) anim.currentTime = at;
   /* the visible pause control (WCAG 2.2.2) holds it until it is pressed again; hover and focus only pause it a while */
-  const pause = () => anim.pause(), play = () => { if (!held && !win.matches(':hover') && !win.contains(document.activeElement)) anim.play(); };
+  const pause = () => anim.pause(), play = () => { if (anim.playState === 'finished') return; if (!held && !win.matches(':hover') && !win.contains(document.activeElement)) anim.play(); };
   if (held) anim.pause();
   win.addEventListener('pointerenter', pause); win.addEventListener('pointerleave', play);
   win.addEventListener('focusin', pause); win.addEventListener('focusout', () => setTimeout(play));
