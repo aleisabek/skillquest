@@ -1,5 +1,5 @@
 /* B15 · DUAL REALITY inside the Black Box (DIRECTIONS-COMBINATION step 5; B7 #18). An opt-in trial (Look › Trials), off
-   by default, and only ever seen while the Black Box trial is on too: it lives in the Black Box frame, nowhere else.
+   by default. It lives in the Black Box frame (the default on this lesson since Nov 30), nowhere else.
    One pilot, in one lesson: Linux › Permissions, at its first sealed mark ("The app runs as www-data … which set does
    Linux give it?"). There the frame splits into two terminals lined up line for line, "Normal user" on the left and
    "Root" on the right, running the same harmless commands on the scene's own file (config.yml, root:root, mode 600).
@@ -7,8 +7,7 @@
    sides and the outcome labels read "Sealed". Once you pick, both results show, the labels read "Denied" and
    "Allowed", and every line that differs between the two sides lights up, with a ≠ mark and a word for screen readers,
    so colour is never the only signal.
-   A switch (role="switch") picks the active side: on a wide frame the other side dims; on a phone the panes stack and
-   only the active one shows.
+   (The Nov 30 redesign below replaced the two full terminals and their switch with one comparison table.)
    The pair below is display data written for this trial alone. The lesson, its scene, the banks and the labs are
    untouched; more lessons would need more pairs authored (in the ledger).
    Motion: the split (the panes part from the middle) and the reveal (results fade up, the diff bars sweep in) move
@@ -16,7 +15,7 @@
    step change and the pick already make theirs, and the switch gets the app's one click.
    Not copied: Codex's dual.webp (its pill toggle, its glowing active pane, its "status.txt / ready" lines, its
    outcome badges); the idea only. */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { Guide } from '../guide/lessons';
 import { EASE_OUT, motionOn } from './sq-motion';
 import { useTrialOn } from './BetaFx';
@@ -44,77 +43,71 @@ export function useDualHere(guide: Guide): boolean {
   return on && guide.lesson?.id === PAIR.lesson && guide.step === PAIR.step && !!guide.scene?.steps[PAIR.step]?.ask;
 }
 
-type Side = 'user' | 'root';
 
+/* NOV 30 REDESIGN (Alei: "don't overwhelm the reader; make it clear where to start and where to look, without repeating
+   the same text"). One comparison, not two terminals:
+     · each command is written once, in its own column;
+     · a line that is the same for both users is written once, across both sides, marked "same for both";
+     · only a line that differs splits in two, with a ≠ beside its command;
+     · step 1 shows the normal user alone, and one "Start here" mark sits on the sealed line the question asks about;
+     · step 2 (after the pick) opens the Root column beside it, and each side's verdict and reason come with it.
+   No switch: there is one thing to read at a time. On a narrow frame the command sits above its result(s). */
 export function DualReality({ guide }: { guide: Guide }) {
   const open = guide.picked !== undefined;
-  const [active, setActive] = useState<Side>('user');
   const box = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(open);
 
-  /* THE SPLIT: on arrival the two panes part from the middle (transform and opacity only) */
-  useLayoutEffect(() => {
-    if (!motionOn()) return;
-    const panes = box.current?.querySelectorAll<HTMLElement>('.b-dual-pane');
-    panes?.forEach((p, i) => p.animate([{ opacity: 0, transform: `translateX(${i ? -14 : 14}%) scaleX(.92)` }, { opacity: 1, transform: 'none' }],
-      { duration: 320, easing: EASE_OUT, fill: 'backwards' }));
-  }, []);
-  /* THE REVEAL: when the seal opens, both results come up together and the diff bars sweep in */
+  /* step 2 arrives: the Root column and the ≠ marks come in (transform and opacity only; Calm shows them at once) */
   useLayoutEffect(() => {
     const was = wasOpen.current; wasOpen.current = open;
     if (was || !open || !motionOn()) return;
-    box.current?.querySelectorAll<HTMLElement>('[data-was-sealed] .b-dual-out').forEach(e =>
-      e.animate([{ opacity: 0, transform: 'translateY(.4em)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE_OUT, fill: 'backwards' }));
-    box.current?.querySelectorAll<HTMLElement>('[data-was-sealed] .b-dual-bar, .b-dual-tag').forEach(e =>
-      e.animate([{ opacity: 0, transform: e.matches('.b-dual-bar') ? 'scaleX(0)' : 'scale(.9)' }, { opacity: 1, transform: 'none' }],
-        { duration: 280, delay: 120, easing: EASE_OUT, fill: 'backwards' }));
+    box.current?.querySelectorAll<HTMLElement>('[data-side="root"], .b-dual-ne, .b-dual-verdict').forEach((e, i) =>
+      e.animate([{ opacity: 0, transform: 'translateX(.6em)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: Math.min(i, 6) * 40, easing: EASE_OUT, fill: 'backwards' }));
   }, [open]);
 
-  const outcome = (s: Side) => (!open ? 'Sealed' : s === 'user' ? 'Denied' : 'Allowed');
-  const pane = (s: Side) => {
-    const prompt = s === 'user' ? '$' : '#';   /* short prompts: the frame is narrow, and `id -un` says who */
-    const name = s === 'user' ? 'Normal user' : 'Root';
-    const mark = !open ? 'sealed' : s === 'user' ? 'denied' : 'allowed';
-    return (
-      <section className="b-dual-pane" data-side={s} data-active={active === s || undefined} aria-label={`${name}: ${outcome(s)}`}>
-        <header className="b-dual-head">
-          <span className="b-dual-name">{name}</span>
-          <span className="b-dual-tag" data-mark={mark}>{outcome(s)}</span>
-        </header>
+  const sealedRow = PAIR.rows.findIndex(r => r.sealed);
+  return (
+    <div ref={box} className="b-dual" data-action="practice" data-open={open || undefined}>
+      <p className="b-dual-lead" aria-live="polite">
+        <span className="b-dual-step" aria-hidden="true">{open ? '2' : '1'}</span>
+        {open
+          ? <span><b>Now compare.</b> Same file, same commands; only the lines marked ≠ differ.</span>
+          : <span><b>Start here:</b> the app runs as <b>www-data</b>, a normal user. Predict what <code>cat</code> shows it. Root opens after.</span>}
+      </p>
+      <div className="b-dual-table" role="table" aria-label="The same commands, run as a normal user and as root">
+        <div className="b-dual-tr b-dual-thead" role="row">
+          <span role="columnheader" className="b-dual-th">Command</span>
+          <span role="columnheader" className="b-dual-th" data-side="user">Normal user{open && <span className="b-dual-tag" data-mark="denied">Denied</span>}</span>
+          {open && <span role="columnheader" className="b-dual-th" data-side="root">Root<span className="b-dual-tag" data-mark="allowed">Allowed</span></span>}
+        </div>
         {PAIR.rows.map((r, i) => {
           const hidden = !!r.sealed && !open;
-          const differs = r.user !== r.root && !hidden;
+          const same = r.user === r.root;
+          const differs = open && !same;
           return (
-            <div key={i} className="b-dual-row" data-differs={differs || undefined} data-was-sealed={r.sealed || undefined}>
-              <span className="b-dual-cmd"><span className="b-dual-ps">{prompt}</span> {r.cmd}</span>
-              <span className="b-dual-out">
-                {differs && <><i className="b-dual-bar" aria-hidden="true" /><span className="b-dual-ne" aria-hidden="true">≠</span><span className="b-sr">differs: </span></>}
-                {hidden ? <span className="b-dual-seal">▪▪▪ sealed until you predict</span> : r[s]}
+            <div key={i} className="b-dual-tr" role="row" data-same={(same && open) || undefined} data-differs={differs || undefined}>
+              <span role="rowheader" className="b-dual-cmd">
+                {differs ? <span className="b-dual-ne" aria-hidden="true">≠</span> : <span className="b-dual-ne" aria-hidden="true" />}
+                <span className="b-dual-ps">$</span> {r.cmd}{differs && <span className="b-sr"> (differs)</span>}
               </span>
+              {same && open
+                ? <span role="cell" className="b-dual-td b-dual-both">{r.user} <small>same for both</small></span>
+                : <>
+                    <span role="cell" className="b-dual-td" data-side="user" data-start={(i === sealedRow && !open) || undefined} data-was-sealed={r.sealed || undefined}>
+                      {hidden ? <><span className="b-dual-here">Start here</span><span className="b-dual-seal">▪▪▪ sealed until you predict</span></> : r.user}
+                    </span>
+                    {open && <span role="cell" className="b-dual-td" data-side="root" data-was-sealed={r.sealed || undefined}>{r.root}</span>}
+                  </>}
             </div>
           );
         })}
-        <div className="b-dual-row b-dual-why" hidden={!open}>{PAIR.why[s]}</div>
-      </section>
-    );
-  };
-
-  return (
-    <div ref={box} className="b-dual" data-action="practice" data-open={open || undefined}>
-      <div className="b-dual-bar-top">
-        <span className="b-sr">Same file, same commands, two users.</span>
-        <button type="button" role="switch" aria-checked={active === 'root'} className="b-dual-switch"
-          onClick={() => setActive(a => (a === 'user' ? 'root' : 'user'))}>
-          <span className="b-sr">Active side: </span>
-          <span data-on={active === 'user' || undefined} aria-hidden="true">Normal user</span>
-          <i aria-hidden="true" />
-          <span data-on={active === 'root' || undefined}>Root</span>
-        </button>
       </div>
-      <div className="b-dual-panes">
-        {pane('user')}
-        {pane('root')}
-      </div>
+      {open && (
+        <dl className="b-dual-verdict">
+          <div data-side="user"><dt>Normal user</dt><dd>{PAIR.why.user}</dd></div>
+          <div data-side="root"><dt>Root</dt><dd>{PAIR.why.root}</dd></div>
+        </dl>
+      )}
     </div>
   );
 }
