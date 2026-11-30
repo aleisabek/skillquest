@@ -17,7 +17,7 @@ vm.runInContext(before + '\n' + [
   line('function cardId('), line('function quizId('), line('function cardDue('), grab('quizStatus'), line('function fadingQuiz('),
   grab('rateCard'), grab('migrateQuiz'), grab('completeMission'), line('function afterStepOn('), grab('settlePastDay'), line('const REVIEW_CAP'), line('const STEP_KEYS'), grab('isFullDay'), 'function syncPlanFlags(){}', line('function afterStep('), line('function dueReviewCount('),
   line('const reviewsOk'), grab('checkReviews'), grab('noteReview'), grab('checkFullDay'),
-  line('const DATE_RE'), line('const isObj'), line('const clampNum'), line('const okDate'), grab('cleanMap'), grab('sanitizeBackup'), grab('cleanEntry'), line('const SAFE_TAGS'), grab('safeHTML'),
+  line('const DATE_RE'), line('const isObj'), line('const clampNum'), line('const okDate'), grab('cleanMap'), grab('sanitizeBackup'), grab('cleanCourse'), grab('mergeCourse'), grab('cleanEntry'), line('const SAFE_TAGS'), grab('safeHTML'),
   'globalThis.T = { completeMission, checkReviews, noteReview, checkFullDay, rateCard, isFullDay, dueReviewCount, migrateQuiz, sanitizeBackup, addMistake, journalResult, isDue, addDays, QUIZ, DEFAULT,',
   '  get S(){ return S; }, set S(v){ S = v; }, set today(v){ TODAY = v; } };'
 ].join('\n'), ctx);

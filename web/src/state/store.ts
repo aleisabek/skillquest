@@ -267,6 +267,7 @@ export function mergeIn(raw: string): boolean {
   if (!b || status.blocked) return false;
   const before = JSON.stringify(engine.getState());
   const next = engine.mergeProgress(engine.getState(), b);
-  if (JSON.stringify(next) !== before) { engine.setState(next); save(); }
+  /* afterStep: practice ticks merged from the other device may finish today's course day here (Nov 30 sync fix) */
+  if (JSON.stringify(next) !== before) { engine.setState(next); engine.afterStep(); save(); }
   return true;
 }

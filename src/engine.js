@@ -140,7 +140,44 @@ function mergeProgress(a, b){
     if(ga || gb){ m.goal = !ga ? gb : !gb ? ga : (ga.set||'') !== (gb.set||'') ? ((ga.set||'') > (gb.set||'') ? ga : gb) : tieLow(ga, gb); } else delete m.goal; }
   if(a.typed === false && b.typed === false) m.typed = false; else delete m.typed;
   mergePilot(m, a, b);
+  mergeCourse(m, a, b);
   return recountStreak(migrateQuiz(migrateTerm(m)));
+}
+/* THE COURSE PATH across devices (Nov 30, Alei: the laptop and the Mac showed different lessons for today). The path
+   itself (which lessons are on day k) is fixed by the content, so both devices already agree on it; what differs is
+   the record of progress along it: per day, when it opened, which lessons were practiced, when it was finished. Before
+   this, S.course was neither in the backup nor merged, so each device kept its own and one never saw the other's
+   finished days. The rule is "nothing done is lost": a day is opened and finished at the earliest date either device
+   has, a practice tick on either side stays, a missed date is kept unless the other device studied that day. Only
+   which day you chose to look at (view) stays with the device. Order does not matter (merging a into b = b into a). */
+function mergeCourse(m, a, b){
+  const obj = v=>!!v && typeof v === 'object' && !Array.isArray(v), ca = obj(a.course) ? a.course : null, cb = obj(b.course) ? b.course : null;
+  if(!ca && !cb){ delete m.course; return; }
+  if(!ca || !cb){ m.course = structuredClone(ca || cb); if(!ca) m.course.view = null; return; }
+  const early = (x, y)=>x && y ? (x <= y ? x : y) : x || y || null;
+  const c = {start:early(ca.start, cb.start), days:{}, missed:[], last:[ca.last, cb.last].filter(Boolean).sort().pop() || null, view:ca.view != null ? ca.view : null};
+  for(const k of new Set([...Object.keys(ca.days||{}), ...Object.keys(cb.days||{})])){
+    const x = (ca.days||{})[k] || {}, y = (cb.days||{})[k] || {};
+    const p = Object.assign({}, x.p||{}, y.p||{});
+    const r = {opened:early(x.opened, y.opened), p:Object.fromEntries(Object.keys(p).sort().map(i=>[i, p[i]])), done:early(x.done, y.done)};
+    if(r.done) r.late = !!(x.done === r.done && y.done === r.done ? x.late && y.late : x.done === r.done ? x.late : y.late);
+    c.days[k] = r;
+  }
+  /* studied: any step flag or review that day (a bare 'rev' check mark is not study) */
+  const studied = d=>!!m.days[d] && Object.entries(m.days[d]).some(([k, v])=>k !== 'rev' && (v === true || (k === 'reviews' && v > 0)));
+  const M = new Map(); for(const e of [...(ca.missed||[]), ...(cb.missed||[])]) if(!studied(e.day)){ const o = M.get(e.day); M.set(e.day, o && o.k <= e.k ? o : e); }
+  c.missed = [...M.values()].sort((x, y)=>x.day.localeCompare(y.day));
+  m.course = c;
+}
+/* a course record from a backup or sync file: only day indexes, dates, practice flags and the missed list */
+function cleanCourse(v){
+  if(!isObj(v)) return null;
+  const c = {start:okDate(v.start), days:{}, missed:[], last:okDate(v.last), view:null};
+  if(!c.start) return null;
+  c.days = cleanMap(v.days, (r, k)=>{ if(!/^\d{1,4}$/.test(k) || !isObj(r)) return;
+    const o = {opened:okDate(r.opened), p:cleanMap(r.p, x=>x === true ? true : undefined), done:okDate(r.done)}; if(o.done) o.late = r.late === true; return o; });
+  c.missed = (Array.isArray(v.missed) ? v.missed : []).filter(e=>isObj(e) && okDate(e.day)).map(e=>({day:e.day, k:Math.round(clampNum(e.k, 0, 1e4))})).slice(-400);
+  return c;
 }
 /* Imported backups are untrusted text: keep only known fields with the right types, so a damaged or tampered file
    can't break a tab or inject markup. Older backups (missing newer fields) still restore. null = not a SkillQuest backup. */
@@ -188,6 +225,7 @@ function sanitizeBackup(b){
   if(isObj(b.pilot) && okDate(b.pilot.worked)) s.pilot = {worked:b.pilot.worked};
   if(isObj(b.goal) && okDate(b.goal.set)) s.goal = {exam:okDate(b.goal.exam) || '', set:b.goal.set};
   if(b.typed === false) s.typed = false;
+  const course = cleanCourse(b.course); if(course) s.course = course;
   return s;
 }
 let EV_REJECTED = 0;   /* pilot reports refused by the last backup read; shown with the restore/merge message */

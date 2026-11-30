@@ -15,7 +15,7 @@ const expect = (ok, ...msg) => { checks++; if (!ok) fail(...msg); };
 const C = { saves: 0, structuredClone, console };
 vm.createContext(C);
 vm.runInContext(before + '\n' + [line('const DEFAULT'), line('const BOX_DAYS'), line('const QUIZ_FADE'), line('function dayStr('), line('function addDays('), line('function esc('),
-  line('const stableStr'), line('const tieLow'), line('const DATE_RE'), line('const isObj'), line('const clampNum'), line('const okDate'), grab('cleanMap'), grab('sanitizeBackup'),
+  line('const stableStr'), line('const tieLow'), line('const DATE_RE'), line('const isObj'), line('const clampNum'), line('const okDate'), grab('cleanMap'), grab('sanitizeBackup'), grab('cleanCourse'), grab('mergeCourse'),
   line('let EV_REJECTED'), line('const evNote'), grab('cleanEntry'), line('const SAFE_TAGS'), grab('safeHTML'), grab('migrateQuiz'), grab('isFullDay'), grab('recountStreak'),
   grab('mergeProgress'), grab('migrateTerm')].join('\n') +
   '\nvar S = structuredClone(DEFAULT); function save(){ saves++; return true; } function toast(){}' +

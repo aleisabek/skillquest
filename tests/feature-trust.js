@@ -126,7 +126,7 @@ expect(sqlOK(SQLT.find(t => /"printer" anywhere/.test(t[1])), "SELECT * FROM tic
     grab('save'), line('function warnSave('), line('const PREV'), line('function snapshot('), line('function prevSnapshot('),
     line('function prevRaw('), line('function putPrevRaw('), grab('undoLast'), grab('replaceProgress'), grab('importBackup'),
     grab('migrateTerm'), line('function dayStr('), line('function addDays('), line('function esc('),
-    line('const DATE_RE'), line('const isObj'), line('const clampNum'), line('const okDate'), grab('cleanMap'), grab('sanitizeBackup'), grab('cleanEntry'), line('const SAFE_TAGS'), grab('safeHTML'),
+    line('const DATE_RE'), line('const isObj'), line('const clampNum'), line('const okDate'), grab('cleanMap'), grab('sanitizeBackup'), grab('cleanCourse'), grab('mergeCourse'), grab('cleanEntry'), line('const SAFE_TAGS'), grab('safeHTML'),
     grab('migrateQuiz'), grab('isFullDay'), grab('recountStreak'), line('const stableStr'), line('const tieLow'), grab('mergeProgress'),
     'globalThis.T = { save, undoLast, importBackup, replaceProgress, replaceDone, KEY, PREV, DEFAULT, get S(){ return S; }, set S(v){ S = v; }, reset(){ saveBlocked = saveFailed = saveWarned = false; } };'
   ].join('\n'), ctx);
