@@ -124,23 +124,22 @@ export function halftoneDissolve(el: Element, { dur = 480, cell = 14, color = fx
 
 /* ── DRAW-ON LINE (§4.5): the skill track's connection, drawn as a lesson is finished ───────────────────────── */
 
-/** A line that draws itself from one point to another (stroke-dashoffset, 400-600 ms), holds, then fades. */
+/** A line that draws itself from one point to another (a bar grown with scaleX, 400-600 ms), holds, then fades. */
 export function drawLine(from: Element, to: Element, { dur = 500, color = fx('practice', '#22d3ee'), hold = 500 }:
   { dur?: number; color?: string; hold?: number } = {}): number {
   if (!motionOn()) return 0;
   const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
   if (!a.width || !b.width) return 0;
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.style.cssText = `position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60;overflow:visible;filter:drop-shadow(0 0 4px ${color});`;
-  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  /* Codex 150 §1.4: a 2 px bar turned to the angle and grown along it with scaleX (transform only), not an SVG
+     stroke-dashoffset */
   const x1 = a.left + a.width / 2, y1 = a.top + a.height / 2, x2 = b.left + b.width / 2, y2 = b.top + b.height / 2;
-  const len = Math.hypot(x2 - x1, y2 - y1);
-  Object.entries({ x1, y1, x2, y2, stroke: color, 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-dasharray': len })
-    .forEach(([k, v]) => line.setAttribute(k, String(v)));
-  svg.appendChild(line); document.body.appendChild(svg);
-  line.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: dur, easing: EASE_OUT, fill: 'both' });
-  svg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: dur + hold, fill: 'forwards' }).finished.finally(() => svg.remove());
+  const len = Math.hypot(x2 - x1, y2 - y1), turn = `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+  const bar = document.createElement('div');
+  bar.setAttribute('aria-hidden', 'true');
+  bar.style.cssText = `position:fixed;left:${x1}px;top:${y1 - 1}px;width:${len}px;height:2px;border-radius:1px;background:${color};box-shadow:0 0 4px ${color};pointer-events:none;z-index:60;transform-origin:0 50%;`;
+  document.body.appendChild(bar);
+  bar.animate([{ transform: `${turn} scaleX(0)` }, { transform: `${turn} scaleX(1)` }], { duration: dur, easing: EASE_OUT, fill: 'both' });
+  bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: dur + hold, fill: 'forwards' }).finished.finally(() => bar.remove());
   return dur;
 }
 
@@ -186,7 +185,7 @@ export function filmstrip(win: HTMLElement, strip: HTMLElement, { loop = 24000, 
 /* ── BLUR-TO-SHARP SCALE-UP (§4.1, beat 8): the one hero moment, a new rank ─────────────────────────────────── */
 
 /**
- * The word starts tiny and soft in the centre and scales toward the viewer until sharp (the blur is the anticipation,
+ * The word starts tiny and soft in the centre and scales toward the viewer until sharp (no blur since Codex 150 §1.4: scale and opacity only;
  * the sharp landing is the beat), holds, and goes. Behind it a faint pixel scatter (under 15%), and one four-point
  * sparkle in Pulse Amber on the landing. All of it is aria-hidden: the app says the news in words elsewhere.
  * Up to 800 ms to the landing (after `delay`, which lets a running beat finish first). onLand fires on the landing
@@ -208,7 +207,7 @@ export function heroWord(word: string, kicker: string, { land = 620, hold = 900,
   }
   const text = box.querySelector<HTMLElement>('.b-hero-text')!, spark = box.querySelector<HTMLElement>('.b-hero-spark')!;
   scatter.animate([{ opacity: 0 }, { opacity: 1 }], { duration: land, delay, easing: 'ease-out', fill: 'both' });
-  text.animate([{ opacity: 0, transform: 'scale(0.18)', filter: 'blur(14px)' }, { opacity: 1, transform: 'scale(1)', filter: 'blur(0)' }],
+  text.animate([{ opacity: 0, transform: 'scale(0.18)' }, { opacity: 1, transform: 'scale(1)' }],
     { duration: land, delay, easing: EASE_OUT, fill: 'both' });
   spark.animate([{ opacity: 0, transform: 'scale(0.2) rotate(0deg)' }, { opacity: 1, transform: 'scale(1.2) rotate(45deg)', offset: 0.4 }, { opacity: 0, transform: 'scale(0.6) rotate(90deg)' }],
     { duration: 260, delay: delay + land, easing: 'ease-out', fill: 'both' });

@@ -1335,11 +1335,14 @@ html[data-accent="night"] {
    it is short ("whole"), and otherwise only the note's left edge, so a long paragraph is never underlined ("margin"). */
 :is(.b-decide[data-light="whole"] .b-decide-text, .b-decide[data-light="phrase"] .b-decide-text :is(b, strong)) {
   text-decoration: underline 1px color-mix(in srgb, var(--signal) 55%, transparent); text-underline-offset: 4px;
-  background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--signal) 24%, transparent) 50%, transparent 65%) no-repeat;
-  background-size: 260% 100%; background-position: 160% 0; border-radius: 3px; }
-.b-evidence[data-open] :is(.b-decide[data-light="whole"] .b-decide-text, .b-decide[data-light="phrase"] .b-decide-text :is(b, strong)) {
+  position: relative; border-radius: 3px; }
+/* Codex 150 §1.4: the light is a glow layer that fades in and out (opacity only), not a moving background */
+:is(.b-decide[data-light="whole"] .b-decide-text, .b-decide[data-light="phrase"] .b-decide-text :is(b, strong))::after {
+  content: ""; position: absolute; inset: -1px -2px; border-radius: 3px; pointer-events: none; opacity: 0;
+  background: color-mix(in srgb, var(--signal) 18%, transparent); }
+.b-evidence[data-open] :is(.b-decide[data-light="whole"] .b-decide-text, .b-decide[data-light="phrase"] .b-decide-text :is(b, strong))::after {
   animation: b-decide 1.1s var(--ease) .65s both; }
-@keyframes b-decide { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+@keyframes b-decide { 0%, 100% { opacity: 0; } 40% { opacity: 1; } }
 .b-decide[data-light="margin"] { position: relative; }
 .b-decide[data-light="margin"]::before { content: ""; position: absolute; left: -2px; top: 0; bottom: 0; width: 2px; border-radius: 1px;
   background: color-mix(in srgb, var(--signal) 85%, #fff); box-shadow: 0 0 10px color-mix(in srgb, var(--signal) 60%, transparent);
@@ -1506,11 +1509,14 @@ html[data-motion="calm"] .b-evidence[data-open] .b-decide[data-light="margin"]::
 
 /* ---------- Light hand-offs (flash.ts): one short brass highlight on the object that explains what just happened ---------- */
 @keyframes b-flash { from { outline-color: color-mix(in srgb, var(--actInk) 75%, transparent); box-shadow: 0 0 22px -4px color-mix(in srgb, var(--actInk) 45%, transparent); } }
-@keyframes b-flash-bit { from { background-color: color-mix(in srgb, var(--actInk) 40%, transparent); color: var(--ink); } }
+/* Codex 150 §1.4: the bits switch at once; a highlight layer over each changed bit fades out (opacity only) */
+@keyframes b-flash-bit { from { opacity: 1; } to { opacity: 0; } }
 [data-flash]:not(.b-permbits) { outline: 1px solid transparent; outline-offset: 2px; animation: b-flash 1s ease-out; }
 .b-permbits { display: contents; }
-.b-permbits[data-flash] .sq-perm-trio i[data-change] { animation: b-flash-bit 1s ease-out; }
-html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data-flash] .sq-perm-trio i { animation: none; }
+.b-permbits[data-flash] .sq-perm-trio i[data-change] { position: relative; }
+.b-permbits[data-flash] .sq-perm-trio i[data-change]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: color-mix(in srgb, var(--actInk) 40%, transparent); opacity: 0; animation: b-flash-bit 1s ease-out; }
+html[data-motion="calm"] [data-flash], html[data-motion="calm"] .b-permbits[data-flash] .sq-perm-trio i, html[data-motion="calm"] .b-permbits[data-flash] .sq-perm-trio i::after { animation: none; }
 
 /* =====================================================================================================================
    THE NAMEPLATE AND THE RAIL ICONS (Alei, 2026-11-27: "high quality, not a plain tab stuck on there: lighting,
