@@ -254,7 +254,12 @@ const today = (() => { const d = new Date(); d.setHours(d.getHours() - 4); retur
           const panes = qa('.sq-wb-list, .sq-wb-lab, .sq-dash, .sq-drill .sq-fit, .sq-dr-console, .sq-dr-pbq').filter(visible);
           if (!panes.length) say(`the card shows nothing (${step})`);
           for (const p of panes) {
-            if (p.scrollWidth > p.clientWidth + 1) say(`a pane overflows sideways (${step})`);
+            if (p.scrollWidth > p.clientWidth + 1) {
+              /* name what sticks out (Codex 150 could not tell which child overflowed at 360 x 640) */
+              const edge = p.getBoundingClientRect().right;
+              const wide = [...p.querySelectorAll('*')].filter(c => { const r = c.getBoundingClientRect(); return r.width > 0 && r.right > edge + 1; }).pop();
+              say(`a pane overflows sideways (${step}${wide ? `; ${wide.tagName.toLowerCase()}.${[...wide.classList].join('.')} "${wide.textContent.trim().slice(0, 40)}"` : ''})`);
+            }
             const r = p.getBoundingClientRect();
             if (r.bottom > card.bottom + 0.5 || r.right > card.right + 0.5) say(`a pane runs out of the card (${step})`);
             // Today's tiles give way by priority before the grid would scroll (today/Today.tsx, useDashFit)
