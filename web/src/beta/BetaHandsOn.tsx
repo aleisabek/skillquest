@@ -88,6 +88,7 @@ function Hints({ bench, lab }: { bench: Labs; lab: Lab }) {
           <li key={i} data-age={i === n - 1 ? 'new' : 'old'} data-flash={(opened && i === n - 1) || undefined}>
             <span className="b-rung"><i aria-hidden="true">{i + 1}</i><b>{hintStage(i, total)}</b></span>
             <span>{h}</span>
+            {opened && i === n - 1 && <i className="b-flashring" aria-hidden="true" />}
           </li>
         ) : (
           <li key={i} data-age="shut">
