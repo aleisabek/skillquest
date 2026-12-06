@@ -121,7 +121,7 @@ export function consoleStats(kind: 'term' | 'sql', xp: number) {
 }
 
 /* ---------- Job prep: practice ---------- */
-const EXAM_CERTS = ['secplus8', 'secplus', 'netplus'];
+const EXAM_CERTS = ['secplus', 'secplus8', 'netplus'];
 export function PracticeList({ drills: d }: { drills: Drills }) {
   const cats = ivCategories();
   return (

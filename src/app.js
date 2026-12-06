@@ -342,12 +342,12 @@ function vLog(){
    just offers to add one. Days are counted from today's date, the exam day itself not included. */
 function missionClock(edit){
   const g = S.goal || {}, n = examDays();
-  if(edit || !g.exam) return '<div class="slim mclock"><b>🚀 Security+ SY0-801 exam date</b> '+
+  if(edit || !g.exam) return '<div class="slim mclock"><b>🚀 Security+ SY0-701 exam date</b> '+
     '<label class="small" for="goalDate">'+(g.exam ? 'Change it:' : 'Booked or aiming for a day? Add it for a countdown:')+'</label> '+
     '<input type="date" id="goalDate" value="'+esc(g.exam||'')+'" min="'+dayStr()+'"> <button id="goalSave">Save</button>'+(g.exam ? ' <button id="goalClear" class="quiet">Remove date</button>' : '')+'</div>';
   const when = new Date(g.exam+'T12:00:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
   const txt = n > 1 ? 'T-'+n+' days' : n === 1 ? 'Tomorrow' : n === 0 ? 'Today' : 'Exam day has passed';
-  return '<div class="slim mclock"><b>🚀 Security+ SY0-801 · '+txt+'</b> <span class="small">'+esc(when)+(n > 0 ? ' · '+Math.ceil(n / 7)+' week'+(Math.ceil(n / 7) === 1 ? '' : 's')+' of daily loops left' : n < 0 ? ' · set your next date when you have one' : ' · good luck')+'</span> <button id="goalEdit" class="quiet">Change</button></div>';
+  return '<div class="slim mclock"><b>🚀 Security+ SY0-701 · '+txt+'</b> <span class="small">'+esc(when)+(n > 0 ? ' · '+Math.ceil(n / 7)+' week'+(Math.ceil(n / 7) === 1 ? '' : 's')+' of daily loops left' : n < 0 ? ' · set your next date when you have one' : ' · good luck')+'</span> <button id="goalEdit" class="quiet">Change</button></div>';
 }
 function wireMissionClock(){
   const on = (sel, f)=>{ const b = $(sel); if(b) b.onclick = f; };
@@ -365,7 +365,7 @@ function wireMissionClock(){
    last three days (so the same exam pool doesn't repeat every night). Progress is read from saved data plus three
    true-only day flags (sAcr, sPbq, sWeak), which the backup merge keeps as "set on either device = set". None of this
    touches the four steps, isFullDay or the streak. SESSION is in memory only: it decides whether end screens offer
-   "Next in session". While an SY0-801 exam date is set and not yet past, the session card moves to the top of Today
+   "Next in session". While an SY0-701 exam date is set and not yet past, the session card moves to the top of Today
    (exam study first); nothing it saves changes. */
 let SESSION = false, SESSION_WEAK = null;
 function weakSecSkill(){
@@ -374,14 +374,14 @@ function weakSecSkill(){
   return list.slice().sort((a,b)=>skillScore(a.id) - skillScore(b.id) || ((hashStr(a.id) ^ d) - (hashStr(b.id) ^ d)))[0];
 }
 function sessionStops(){
-  const day = S.days[dayStr()] || {}, ex = (S.exams || []).filter(e=>e.cert === 'secplus8');
+  const day = S.days[dayStr()] || {}, ex = (S.exams || []).filter(e=>e.cert === 'secplus');
   const examToday = ex.some(e=>e.date === dayStr()), examRecent = ex.some(e=>e.date < dayStr() && e.date >= addDays(dayStr(), -2));
   const w = SESSION_WEAK ? skillById(SESSION_WEAK) : weakSecSkill();
   const stops = [
     {k:'acr', name:'Acronyms round', mins:5, done:!!day.sAcr, run:()=>go('acronyms')},
     {k:'pbq', name:'PBQ round', mins:12, done:!!day.sPbq, run:()=>go('pbq')},
     {k:'weak', name:'Weakest Security+ skill: '+w.sk, mins:8, done:!!day.sWeak, run:()=>{ SESSION_WEAK = w.id; startSkill(w, 6, null); }}];
-  if(!examRecent) stops.push({k:'exam', name:'Practice exam, 20 questions', mins:20, done:examToday, run:()=>{ go('exams'); startExam('secplus8', 20); }});
+  if(!examRecent) stops.push({k:'exam', name:'Practice exam, 20 questions', mins:20, done:examToday, run:()=>{ go('exams'); startExam('secplus', 20); }});
   return stops;
 }
 function sessionFlag(k){ const d = dayStr(); S.days[d] = S.days[d] || {}; if(!S.days[d][k]){ S.days[d][k] = true; save(); } }

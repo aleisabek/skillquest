@@ -31,7 +31,7 @@ const PATHS: { id: string; name: string; status: string; items: [string, number]
   { id: 'redteam', name: 'Penetration Tester (red team)', status: 'Path goal · long-term target', items: [['offsec', 1], ['offsec', 2], ['sec', 1], ['sec', 2], ['net', 1], ['linux', 1], ['code', 1]] },
   { id: 'soc', name: 'Junior Security / SOC Analyst', status: 'Future goal · needs Security+ first', items: [['sec', 1], ['sec', 2], ['net', 1], ['net', 2], ['linux', 1]] },
 ];
-export const EXAM: LegacyCert | undefined = CERTS.find(c => c.code === 'SY0-801');
+export const EXAM: LegacyCert | undefined = CERTS.find(c => c.code === 'SY0-701');
 const trackName = (tid: string) => tracks.find(t => t.id === tid)?.name ?? tid;
 
 function item(tid: string, lv: number): GoalItem {
@@ -59,7 +59,7 @@ export function useJobPrep() {
 
   const goals = useMemo<Goal[]>(() => {
     const paths = PATHS.map(p => { const items = p.items.map(([t, l]) => item(t, l)); return { id: p.id, name: p.name, status: p.status, items, score: average(items), kind: 'path' as const }; });
-    /* the exam goal: the Security track's two levels, which is where the fixed SY0-801 questions live */
+    /* the exam goal: the Security track's two levels, which is where the fixed Security+ questions live */
     const examItems = [item('sec', 1), item('sec', 2)];
     const exam: Goal = { id: 'exam', name: EXAM ? `Security+ ${EXAM.code}` : 'Security+', status: 'Certification · practice only', items: examItems, score: average(examItems), kind: 'exam' };
     return [exam, ...paths];

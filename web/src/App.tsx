@@ -124,7 +124,7 @@ export default function App() {
     onFocus: stop => {
       if (stop.k === 'weak' && stop.skillId) drills.start.skill(stop.skillId, 'today');
       else if (stop.k === 'pbq') { if (drills.start.pbq()) setScreen('jobprep'); }
-      else if (stop.k === 'exam') { if (drills.start.exam('secplus8', 20)) setScreen('jobprep'); }
+      else if (stop.k === 'exam') { if (drills.start.exam('secplus', 20)) setScreen('jobprep'); }
     },
   };
 
@@ -231,7 +231,7 @@ export default function App() {
     { label: 'Loop', value: `${today.doneCount}/4`, tone: today.full ? 'ok' : undefined },
     { label: 'Due', value: String(today.due), tone: today.due ? 'bad' : 'ok' },
     { label: 'Streak', value: `${today.streak} (best ${today.best})`, priority: 2 },
-    { label: 'SY0-801', value: today.examDays === null ? 'no date' : today.examDays >= 0 ? `T-${today.examDays}d` : 'passed', priority: 2 },
+    { label: 'SY0-701', value: today.examDays === null ? 'no date' : today.examDays >= 0 ? `T-${today.examDays}d` : 'passed', priority: 2 },
   ] : onReview ? [
     { label: 'Due', value: String(review.counts.due), tone: review.counts.due ? 'bad' : 'ok' },
     { label: 'Fading', value: String(review.counts.fading), priority: 2 },
@@ -276,7 +276,7 @@ export default function App() {
             back={studyFrom ? { label: SCREENS.find(x => x.id === studyFrom)?.label ?? '', on: () => { setScreen(studyFrom); setStudyFrom(null); } } : undefined} />
         : onLabs ? <HandsOnDock bench={bench} /> : onGuide ? <GuideDock guide={guide} /> : onToday ? <TodayDock today={today} actions={actions} />
           : onReview ? <ReviewDock review={review} onStudy={studyTrack} onGoStudy={() => studyTrack(trackId)} onDueCards={studyDue} /> : <JobPrepDock jobprep={jobs} onStudy={studyTrack} list={jobList} onList={setJobList}
-              practice={{ pbq: () => { drills.start.pbq(); }, exam: () => { drills.start.exam('secplus8', 20); } }} />}
+              practice={{ pbq: () => { drills.start.pbq(); }, exam: () => { drills.start.exam('secplus', 20); } }} />}
     />
     <ToastHost />
     </>
