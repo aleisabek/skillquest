@@ -164,7 +164,7 @@ export function JobPrepStage({ jobprep: j, onStudy, list, onList, practice }: { 
         </span>
         <button className="sq-btn sq-wb-back" data-kind="quiet" onClick={() => j.setView('list')}>‹ All goals</button>
         <Crumbs items={['Job prep', 'Paths and certification']} />
-        <span className="sq-pill" data-priority="2" title="Security+ exam countdown">SY0-801 <b>{j.examDays === null ? 'no date' : j.examDays >= 0 ? `T-${j.examDays}d` : 'passed'}</b></span>
+        <span className="sq-pill" data-priority="2" title="Security+ exam countdown">SY0-701 <b>{j.examDays === null ? 'no date' : j.examDays >= 0 ? `T-${j.examDays}d` : 'passed'}</b></span>
         <JobTabs list={list} onList={onList} />
       </header>
       <div className="sq-wb">
@@ -198,8 +198,8 @@ export function JobPrepDock({ jobprep: j, onStudy, list, onList, practice }: { j
         <div className="sq-actions">
           <button className="sq-btn" data-kind="quiet" onClick={() => onList('goals')}>‹ Goals</button>
           <button className="sq-btn" onClick={practice.pbq} title="A round of performance-based tasks">PBQ round</button>
-          <button className="sq-btn" data-kind="primary" data-key="enter" onClick={practice.exam} title="A timed SY0-801 practice exam: 20 questions in 20 minutes">
-            SY0-801 exam · 20 <kbd>Enter</kbd>
+          <button className="sq-btn" data-kind="primary" data-key="enter" onClick={practice.exam} title="A timed SY0-701 practice exam: 20 questions in 20 minutes">
+            SY0-701 exam · 20 <kbd>Enter</kbd>
           </button>
         </div>
         ) : (

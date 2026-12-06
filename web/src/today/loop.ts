@@ -49,7 +49,7 @@ export function reviewsFirst(due: number, cap: number, examDays: number | null =
   return examDays !== null && examDays >= 0 && examDays <= REVIEWS_EXAM_WINDOW && due >= Math.ceil(cap / 2);
 }
 
-/** THE EXAM-FOCUS SESSION, ported from the vanilla app (src/app.js sessionStops): while an SY0-801 exam date is set
+/** THE EXAM-FOCUS SESSION, ported from the vanilla app (src/app.js sessionStops): while an SY0-701 exam date is set
     and not past, Today shows it first. Stops: a PBQ round, the weakest Security+ skill, and a 20-question practice
     exam when none was taken in the last three days. Done-ness is read from saved data only (the day's sPbq flag, the
     skill's last practice day, the exam history); nothing new is saved. The vanilla acronyms round is left out: web/
@@ -62,7 +62,7 @@ export function weakSecSkill() {
 export function focusStops(): FocusStop[] {
   const S = engine.getState() as unknown as { days: Record<string, Record<string, unknown> | undefined>; exams?: { cert: string; date: string }[]; mastery?: Record<string, { last?: string }> };
   const day = engine.dayStr(), rec = S.days[day] ?? {};
-  const ex = (S.exams ?? []).filter(e => e.cert === 'secplus8');
+  const ex = (S.exams ?? []).filter(e => e.cert === 'secplus');
   const examToday = ex.some(e => e.date === day), examRecent = ex.some(e => e.date < day && e.date >= engine.addDays(day, -2));
   const w = weakSecSkill(), M = S.mastery ?? {};
   const stops: FocusStop[] = [{ k: 'pbq', name: 'PBQ round', mins: 12, done: !!rec.sPbq }];

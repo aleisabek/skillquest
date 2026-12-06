@@ -220,7 +220,7 @@ function Path({ t, a }: { t: Today; a: TodayActions }) {
   );
 }
 
-/** THE EXAM-FOCUS SESSION (vanilla sessionCard(true)): first on Today while an SY0-801 date is set and not past. It
+/** THE EXAM-FOCUS SESSION (vanilla sessionCard(true)): first on Today while an SY0-701 date is set and not past. It
     replaces nothing in the loop; it is the first tile, and it never drops out of the ladder (no data-priority). */
 function Focus({ t, a }: { t: Today; a: TodayActions }) {
   const stops = t.focus; if (!stops) return null;
@@ -293,7 +293,7 @@ function Exam({ t }: { t: Today }) {
   const id = 'sq-examdate';
   return (
     <div className="sq-dtile" data-priority="3">
-      <span className="sq-label">Security+ SY0-801 · countdown</span>
+      <span className="sq-label">Security+ SY0-701 · countdown</span>
       <span className="sq-dnum">{countdown(t.examDays)}{t.examDate && <small> · {t.examDate}</small>}</span>
       <div className="sq-dform">
         <label className="sr-only" htmlFor={id}>Exam date</label>
@@ -338,7 +338,7 @@ export function TodayStage({ today: t, actions }: { today: Today; actions: Today
         <span className="sq-mode" data-mode="today" role="img" aria-label="Today: the daily loop" title="Today: the daily loop"><Icon d={ICON} /><span>Today</span></span>
         <Crumbs items={['Today', dateLabel(t.today)]} />
         <span className="sq-pill" data-tone={t.streak ? 'ok' : undefined} title="Full days in a row">▲<span className="sq-pillword">streak</span><b>{t.streak}</b></span>
-        <span className="sq-pill" data-priority="2" title="Security+ SY0-801 exam countdown">SY0-801 <b>{countdown(t.examDays)}</b></span>
+        <span className="sq-pill" data-priority="2" title="Security+ SY0-701 exam countdown">SY0-701 <b>{countdown(t.examDays)}</b></span>
       </header>
       <div className="sq-scenewrap">
         <div ref={dash} className="sq-dash sq-dscene" inert={more || undefined}>
