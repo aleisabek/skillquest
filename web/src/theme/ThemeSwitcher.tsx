@@ -5,7 +5,7 @@ import { backupText, importBackup, showToast, useProgress } from '../state/store
 import { LAYOUTS, TEXT_SIZES, THEMES } from './themes';
 import { useTheme } from './ThemeProvider';
 import { REPLAY_OPENING } from '../motion/Opening';
-import { switchEdition } from '../edition';
+import { STUDY_ONLY, switchEdition } from '../edition';
 
 const SIZE_NAMES = ['Normal', 'Large', 'Larger'];
 
@@ -66,15 +66,16 @@ export function ThemeSwitcher() {
             </div>
           </section>
 
-          {/* THE VERSION: Stable is this app; Beta is the 3D glass build over the same progress (edition.ts). It reloads. */}
-          <section className="grid gap-2">
+          {/* THE VERSION: Stable is this app; Beta is the 3D glass build over the same progress (edition.ts). It reloads.
+              The Study app has no switch (STUDY_ONLY); only the Workshop's Preview shows it. */}
+          {!STUDY_ONLY && <section className="grid gap-2">
             <h2 className="sq-label">Version</h2>
             <div className="sq-seg">
               <button aria-pressed="true">Stable</button>
               <button aria-pressed="false" onClick={() => switchEdition('beta')} title="The 3D glass version. Same progress; you can come back any time.">Beta <span className="text-xs text-muted">(beta)</span></button>
             </div>
             <p className="text-xs text-muted">Both versions use the same saved progress. Switching reloads the page.</p>
-          </section>
+          </section>}
 
           <section className="grid gap-2">
             <h2 className="sq-label">Terminal in this look</h2>

@@ -7,9 +7,15 @@
 export type Edition = 'stable' | 'beta';
 export const EDITION_KEY = 'skillquest-web:edition';
 
+/* THE LANES (Dec 6): the Study app (npm run build, then publish:local) is Stable only, with no Version switch, so
+   studying never turns into testing a build. A saved or linked Beta choice is ignored and left where it is (the same
+   storage keys, so no progress moves). The Workshop's Preview (npm run preview:file) and npm run dev keep both. */
+export const STUDY_ONLY: boolean = import.meta.env.VITE_SQ_LANE !== 'workshop' && !import.meta.env.DEV;
+
 const valid = (v: string | null): v is Edition => v === 'stable' || v === 'beta';
 
 export function resolveEdition(): Edition {
+  if (STUDY_ONLY) return 'stable';
   let fromLink: string | null = null;
   try { fromLink = new URLSearchParams(location.search).get('edition'); } catch { /* no location */ }
   if (valid(fromLink)) {

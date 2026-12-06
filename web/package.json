@@ -15,6 +15,7 @@
     "check:paths": "node scripts/check-paths.mjs",
     "icons": "node scripts/make-icons.mjs",
     "publish:local": "node scripts/publish-local.mjs",
+    "preview:file": "node scripts/preview-file.mjs",
     "check:review": "node scripts/check-review.mjs"
   },
   "dependencies": {
