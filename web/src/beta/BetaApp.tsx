@@ -1,6 +1,7 @@
 /* SKILLQUEST BETA: the 3D glass edition. Its own shell, pages and styles (beta.css); it shares only the data with
-   Stable: the saved progress, the questions, lessons and labs, and the review schedule. Features that live only in
-   Stable (drills, job prep, practice paths) hand over to Stable with switchEdition('stable'). */
+   Stable: the saved progress, the questions, lessons and labs, and the review schedule. Drills, job prep and practice
+   paths run inside Beta too (BetaDrill.tsx, Dec 6) on Stable's own drill logic (drill/drills.ts), so nothing in a study
+   day reloads into Stable. Only Settings › Version switches edition, and only when you press it. */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { tracks } from '../data/model';
 import { engine } from '../engine/engine';
@@ -17,6 +18,12 @@ import { useProgress } from '../state/store';
 import { useSession } from '../study/useSession';
 import { useToday } from '../today/loop';
 import { switchEdition } from '../edition';
+import { PATHS, useDrills } from '../drill/drills';
+import type { FocusStop } from '../today/loop';
+import { BetaDrillDock, BetaDrillStage, drillBetaStats, PractiseCtx, type DrillActions } from './BetaDrill';
+import { BetaConsoleDock, BetaConsoleStage, consoleBetaStats, HandsModes, type HandsMode } from './BetaConsole';
+import { BetaJobPrepDock, BetaJobPrepStage, type JobList } from './BetaJobPrep';
+import { useJobPrep } from '../jobprep/goals';
 import { BetaStudyDock, BetaStudyStage } from './BetaStudy';
 import { BetaTodayDock, BetaTodayStage } from './BetaToday';
 import { BetaGuideDock, BetaGuideStage } from './BetaGuide';
@@ -27,12 +34,12 @@ import { Nameplate } from './BetaNameplate';
 import { KitIcon, RailIcon } from './BetaIcons';
 import { calmLabel, CalmScene, type CalmFrom, type CalmState, Flap, SoundSection, SoundToggle, useLessonLineFx, useRankUpFx, useUiSound, usePopoverOrigin, TrialsSection, WorldSwitch } from './BetaFx';
 
-export type Page = 'today' | 'study' | 'guide' | 'handson' | 'review';
-/* the five pages, in Stable's rail order (Stable's Job prep has no Beta page); their rail icons are Beta's own,
+export type Page = 'today' | 'study' | 'guide' | 'handson' | 'jobprep' | 'review';
+/* the six pages, in Stable's rail order (Job prep has its own Beta page since Dec 6); their rail icons are Beta's own,
    each acting out its page on hover (BetaIcons.tsx) */
 export const PAGES: { id: Page; label: string }[] = [
   { id: 'today', label: 'Today' }, { id: 'study', label: 'Study' }, { id: 'handson', label: 'Hands-on' },
-  { id: 'review', label: 'Review' }, { id: 'guide', label: 'Guide' },
+  { id: 'jobprep', label: 'Job prep' },   { id: 'review', label: 'Review' }, { id: 'guide', label: 'Guide' },
 ];
 /* THE LOOK (60-30-10): a dark room, Steel Mist as the second colour, and one loud colour that contrasts with the room
    for the one next action. Saved on this device and set on <html> in a layout effect, before the first paint, so the
@@ -151,7 +158,7 @@ function RailShape({ rail, wide, onToggle }: { rail: RefObject<HTMLElement | nul
   );
 }
 
-const KIT_HERE: Record<Page, KeyContext> = { today: 'today', study: 'study', handson: 'labs', review: 'review', guide: 'guide' };
+const KIT_HERE: Record<Page, KeyContext> = { today: 'today', study: 'study', handson: 'labs', jobprep: 'jobprep', review: 'review', guide: 'guide' };
 const TRACK_SAYS = { read: 'Read', skip: 'Healthy', todo: 'To read' } as const;
 
 export function BetaApp() {
@@ -180,8 +187,33 @@ export function BetaApp() {
   /* a session started from another page remembers it, and the finished session offers the way back */
   const studyTrack = (id: string) => { changeTrack(tracks.some(t => t.id === id) ? id : trackId); setFrom(page === 'study' ? null : page); setPageRaw('study'); setMoreRaw(false); };
   const studyDue = () => { session.restartWith(buildDueQueue()); setFrom(page === 'study' ? null : page); setPageRaw('study'); setMoreRaw(false); };
-  const openLab = (id: string) => { bench.select(id); go('handson'); };
+  /* Hands-on: the WSL labs, or one of the two browser consoles (kept, so a finished set comes back to its console) */
+  const [handsMode, setHandsMode] = useState<HandsMode>('labs');
+  const openLab = (id: string) => { bench.select(id); setHandsMode('labs'); go('handson'); };
   const openLesson = (id: string) => { guide.select(id); go('guide'); };
+  /* DRILLS (Stable's useDrills): a run belongs to the page it was started from and takes that page's card and dock while
+     it lasts. It is held here, so an exam's clock or a half-typed query survives a trip to another page. */
+  const drills = useDrills();
+  const jobs = useJobPrep();
+  const [jobList, setJobListRaw] = useState<JobList>('goals');
+  /* Practice is a list: on a one-pane layout it must be the pane shown, not hidden behind an open goal */
+  const setJobList = (l: JobList) => { setJobListRaw(l); if (l === 'practice') jobs.setView('list'); };
+  const drill = drills.run && drills.run.home === page ? drills.run : null;
+  const consoleKind = page === 'handson' && !drill && handsMode !== 'labs' ? handsMode : null;
+  const drillActions: DrillActions = { onStudy: studyTrack, onLab: openLab, onPbq: () => go('jobprep'), onReview: () => go('review') };
+  /* the exam-focus stops: a PBQ round and a practice exam live on Job prep (their home), the weak skill on Today */
+  const onFocus = (stop: FocusStop) => {
+    if (stop.k === 'weak' && stop.skillId) drills.start.skill(stop.skillId, 'today');
+    else if (stop.k === 'pbq') { if (drills.start.pbq()) go('jobprep'); }
+    else if (stop.k === 'exam') { if (drills.start.exam('secplus8', 20)) go('jobprep'); }
+  };
+  /* a learning path's next step: a Terminal set (Hands-on, then its lab) or a policy set (here, then its PBQ) */
+  const onPath = (id: keyof typeof PATHS) => { if (drills.start.path(id) && PATHS[id].lab) { setHandsMode('term'); go('handson'); } };
+  /* the Orbital Core's Practise: a Terminal drill on that skill, on Hands-on (the skills map closes first) */
+  const practise = (skill: string) => {
+    document.querySelector<HTMLDialogElement>('dialog[open].b-orb')?.close();
+    if (drills.start.term(0, skill)) { setHandsMode('term'); go('handson'); }
+  };
   const label = PAGES.find(p => p.id === page)!.label;
   /* THE SIDEBAR: wide (Stable's open rail: names, today's lessons, Kit and Look) when the window has room, narrow
      (icons) on a smaller window. It stays put while More for today is open (motion pass, 2026-11-26): its slide
@@ -256,9 +288,29 @@ export function BetaApp() {
         if ((e.key === 'Enter' || e.key === ' ') && !el?.closest('input, textarea, select, [contenteditable]')) e.preventDefault();
         return;
       }
+      /* Esc inside a drill's own answer box (Terminal, SQL, notes) still reaches ✕ End: Esc types nothing there */
+      if (drill && e.key === 'Escape' && el?.closest('.b-drill input, .b-drill textarea')) {
+        const b = document.querySelector<HTMLButtonElement>('.b-dock [data-key="escape"]');
+        if (b && !b.disabled) { e.preventDefault(); b.click(); }
+        return;
+      }
       /* B12: keys inside an open dialog (the wall's drawer, the skills map) belong to it; Esc closes it natively */
       if (el?.closest('input, textarea, select, [contenteditable], [popover], dialog[open]')) return;
       const k = e.key.toLowerCase();
+      /* a drill: the keys press the controls that show them (a keycap on an option, H, N and Enter in the dock), so a
+         key does exactly what that click does, and nothing when it is disabled (Stable's rule) */
+      if (drill) {
+        const onOpt = !!el?.closest('.b-drill .b-opt');
+        if ((k === 'enter' || k === ' ') && el?.closest('button, summary') && !(onOpt && k === 'enter')) return;   // the focused control acts
+        const press = (sel: string) => { const b = document.querySelector<HTMLButtonElement>(sel); if (b && !b.disabled) b.click(); };
+        if (k >= '1' && k <= '9') press(`.b-drill .b-opt[data-key="${k}"]`);
+        else if (k === 'h') press('.b-dock [data-key="h"]');
+        else if (k === 'n') press('.b-drill [data-key="n"]');                          // an exam's next flagged
+        else if (k === 'escape') press('.b-dock [data-key="escape"]');                // ✕ End (an exam asks first)
+        else if (k === 'b' && drill.kind === 'exam' && !drill.report) drills.exam.nextBlank();
+        else if (k === 'enter') { e.preventDefault(); press('.b-dock [data-kind="main"]'); }
+        return;
+      }
       if (k === 'escape') {
         /* Esc steps back one level: the sheet or the retry first, then the page you came from */
         if (page === 'today' && more) { setMoreRaw(false); return; }
@@ -266,6 +318,7 @@ export function BetaApp() {
         if (from) { setPage(from); return; }
       }
       const main = () => { const b = document.querySelector<HTMLButtonElement>('.b-dock [data-kind="main"]'); if (b && !b.disabled) b.click(); };
+      if (consoleKind || page === 'jobprep') { if (k === 'enter' && !el?.closest('button, input, a, select')) main(); return; }
       if (page === 'handson') { if (k === 'h') bench.hint(); return; }
       if (page === 'today') {
         if (k === 'enter' && !el?.closest('button, input, a')) main();
@@ -298,11 +351,16 @@ export function BetaApp() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [page, from, more, review, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch]);
+  }, [page, from, more, review, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch, drill, drills.exam, consoleKind]);
 
   /* THE TOP BAR'S NUMBERS, the same as Stable's per page. Right is green, missed red, due amber: the role colours. */
   const due = (n: number): BStat['tone'] => (n ? 'due' : 'ok');
-  const stats: BStat[] = page === 'study' ? [
+  const stats: BStat[] = drill ? [...drillBetaStats(drill), { label: 'XP', value: String(S.xp), tone: 'xp', wide: true }]
+  : consoleKind ? consoleBetaStats(consoleKind, S.xp) : page === 'jobprep' ? [
+    { label: 'Goals', value: String(jobs.goals.length) },
+    { label: 'Security+', value: `${jobs.goals[0]?.score ?? 0}% retained`, wide: true },
+    { label: 'XP', value: String(S.xp), tone: 'xp', wide: true },
+  ] : page === 'study' ? [
     { label: 'Queue', value: `${Math.min(s.i + 1, s.items.length)}/${s.items.length}`, wide: true },
     { label: 'Right', value: String(session.right + session.assisted), tone: 'ok' },
     { label: 'Missed', value: String(session.wrong), tone: 'bad' },
@@ -331,20 +389,31 @@ export function BetaApp() {
   if (status.blocked || status.failed) stats.unshift({ label: 'Save', value: status.blocked ? '⚠ blocked' : '⚠ not saved', tone: 'bad' });
 
   const back = from ? { label: PAGES.find(p => p.id === from)!.label, on: () => setPage(from) } : undefined;
-  const toStable = () => switchEdition('stable');
+  const toStable = () => switchEdition('stable');   // Settings › Version only: an edition switch you ask for
   let stage: ReactNode, dock: ReactNode;
-  if (page === 'study') {
+  const modes = <HandsModes mode={handsMode} onMode={setHandsMode} />;
+  if (drill) {
+    stage = <BetaDrillStage drills={drills} />;
+    dock = <BetaDrillDock drills={drills} actions={drillActions} />;
+  } else if (consoleKind) {
+    stage = <BetaConsoleStage kind={consoleKind} drills={drills} modes={modes} />;
+    dock = <BetaConsoleDock kind={consoleKind} drills={drills} onLabs={() => setHandsMode('labs')} />;
+  } else if (page === 'jobprep') {
+    stage = <BetaJobPrepStage jobprep={jobs} drills={drills} onStudy={studyTrack} list={jobList} onList={setJobList} />;
+    dock = <BetaJobPrepDock jobprep={jobs} drills={drills} onStudy={studyTrack} list={jobList} onList={setJobList} />;
+  } else if (page === 'study') {
     stage = <BetaStudyStage session={session} onToday={() => go('today')} />;
     dock = <BetaStudyDock session={session} onRestart={() => changeTrack(trackId)} back={back} />;
   } else if (page === 'today') {
-    const actions = { onLesson: openLesson, onReview: () => go('review'), onStudy: studyTrack, onLab: openLab, onStable: toStable };
+    const actions = { onLesson: openLesson, onReview: () => go('review'), onStudy: studyTrack, onLab: openLab,
+      onPractice: () => { drills.start.mix('today'); }, onApply: () => { drills.start.apply('today'); }, onFocus };
     stage = <BetaTodayStage today={today} actions={actions} more={more} setMore={setMoreRaw} calm={calmState} />;
     dock = <BetaTodayDock today={today} actions={actions} more={more} />;
   } else if (page === 'guide') {
-    stage = <BetaGuideStage guide={guide} onLab={openLab} onStable={toStable} />;
+    stage = <BetaGuideStage guide={guide} onLab={openLab} onPractice={id => { drills.start.skill(id, 'guide'); }} onPath={onPath} />;
     dock = <BetaGuideDock guide={guide} />;
   } else if (page === 'handson') {
-    stage = <BetaHandsOnStage bench={bench} review={review} onStudy={() => studyTrack('linux')} onStable={toStable} />;
+    stage = <BetaHandsOnStage bench={bench} review={review} onStudy={() => studyTrack('linux')} onBrowser={() => setHandsMode('term')} modes={modes} />;
     dock = <BetaHandsOnDock bench={bench} review={review} />;
   } else {
     stage = <BetaReviewStage review={review} onStudy={() => studyTrack(trackId)} onDueCards={studyDue} />;
@@ -352,10 +421,10 @@ export function BetaApp() {
   }
 
   return (
-    <>
+    <PractiseCtx.Provider value={practise}>
       <div className="b-haze" aria-hidden="true" />
       <div className="b-light" aria-hidden="true" />
-      <div ref={app} className="b-app" data-page={page} data-rail={rail} data-more={(page === 'today' && more) || undefined}>
+      <div ref={app} className="b-app" data-page={page} data-drill={drill?.kind} data-rail={rail} data-more={(page === 'today' && more) || undefined}>
         {/* Stable's Watchfloor rail, in Beta's materials: full height, the outer edge bowing out, the SQ monogram,
             Stable's line icons over small mono labels, and one marker that glides to the current page */}
         <RailShape rail={railEl} wide={rail === 'wide'} onToggle={rail === 'wide' || canWide ? toggleRail : undefined} />
@@ -390,7 +459,7 @@ export function BetaApp() {
             </div>
           )}
           <div className="b-railfoot">
-            <FieldKit closed={false} here={KIT_HERE[page]} />
+            <FieldKit closed={drills.run?.kind === 'exam' && !drills.run.report} here={drill ? (drill.kind === 'exam' ? 'exam' : 'drill') : consoleKind ? 'console' : KIT_HERE[page]} />
             <KitIcon rail={railEl} />
             <button className="b-railbtn" popoverTarget="b-settings" aria-label="Look and settings"><RailIcon id="look" /><span>Look</span></button>
           </div>
@@ -463,6 +532,6 @@ export function BetaApp() {
       <ToastHost />
       <BetaOpening calm={calm} onEnd={() => setOpeningDone(true)} />
       <CalmHint from={calmFrom} ready={openingDone} />
-    </>
+    </PractiseCtx.Provider>
   );
 }

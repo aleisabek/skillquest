@@ -4,9 +4,9 @@
    from where it sat before), any new misses as debris, and a line that draws itself to the app's next-up skill. Then it
    tucks away, unless the pointer or focus is in it.
 
-   WHAT "A TASK LANDED" MEANS. Beta has no Terminal drill of its own (that runs in Stable), so the peek compares what the
-   app has saved with what it saw last: a Terminal skill's practice record (S.mastery) changed, or a new open Terminal
-   miss is in the mistake journal. That catches a drill finished in Stable (seen when Hands-on next opens) and a lab pass
+   WHAT "A TASK LANDED" MEANS. The peek compares what the app has saved with what it saw last: a Terminal skill's
+   practice record (S.mastery) changed, or a new open Terminal miss is in the mistake journal. That catches a Terminal
+   drill finished in either edition (Beta has its own since Dec 6; seen when Hands-on next opens) and a lab pass
    that credits a Terminal skill (seen at once). What it saw last is a display marker on this device
    (sq-beta-orbit-peek), never progress; the first visit only records it.
 
@@ -294,7 +294,7 @@ export function TerminalPeek({ review, root, labId }: { review: Review; root: Re
             <li><span className="b-peek-k">Landed</span><span><b>{landedNode.name}</b> · {landedNode.band || landedNode.kind === 'learning' ? `${whenWords(landedNode)}, score ${landedNode.score}` : 'not on the rings yet'}
               {landing?.misses.length ? <> · {misses(landing.misses.length)}</> : null}</span></li>
           ) : (
-            <li><span className="b-peek-k">Since last time</span><span>Nothing new has landed. A Terminal drill in Stable, or a lab that credits a Terminal skill, shows here.</span></li>
+            <li><span className="b-peek-k">Since last time</span><span>Nothing new has landed. A Terminal drill, or a lab that credits a Terminal skill, shows here.</span></li>
           )}
           {next && <li><span className="b-peek-k">Next up</span><span><b>{next.name}</b> · {whenWords(next)}</span></li>}
           <li><span className="b-peek-k">Debris</span><span>{debris.total ? `${debris.total} open Terminal miss${debris.total === 1 ? '' : 'es'} in orbit` : 'None: no open Terminal misses.'}</span></li>

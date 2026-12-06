@@ -2,12 +2,13 @@ import { useEffect, useState, type ReactElement, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 /* BETA'S RAIL ICONS (Nov 27, from the approved preview). Each one acts out its page when you point at it (or tab to
-   it): Today's sun rises over the horizon, Study's book turns a page, Hands-on types a command, Review's loop turns
+   it): Today's sun rises over the horizon, Study's book turns a page, Hands-on types a command, Job prep's case lifts
+   by its handle and its badge checks, Review's loop turns
    and ticks, Guide's compass needle swings and settles, the Kit's lid lifts, Look's slider knobs slide. The current page's
    icon has its key part in the accent. Each plays once per hover, under a second and a half; Calm plays none.
    The parts that move are classed (.sun, .page…); beta.css holds the motion. */
 
-export type RailIconId = 'today' | 'study' | 'handson' | 'review' | 'guide' | 'kit' | 'look';
+export type RailIconId = 'today' | 'study' | 'handson' | 'jobprep' | 'review' | 'guide' | 'kit' | 'look';
 
 export function RailIcon({ id }: { id: RailIconId }) {
   return (
@@ -42,6 +43,15 @@ const ART: Record<RailIconId, ReactElement> = {
     <path className="hot prompt" d="M6.8 11.2l2.3 2-2.3 2" />
     <path className="typed" d="M11.2 15.2h6.2" />
     <path className="cur hot" d="M11.2 15.2h2" />
+  </>,
+  jobprep: <>
+    {/* a case: on hover it lifts by its handle and the badge on its front checks (Dec 6) */}
+    <g className="case">
+      <path className="handle" d="M9 7.5V5.6h6v1.9" />
+      <rect x="3.5" y="7.5" width="17" height="12" rx="2" />
+      <path d="M3.5 12.2h17" opacity=".55" />
+      <path className="badge hot" d="M10 13.6l1.5 1.5 2.8-2.9" />
+    </g>
   </>,
   review: <>
     <g className="loop">

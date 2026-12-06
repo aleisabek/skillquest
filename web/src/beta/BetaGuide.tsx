@@ -18,6 +18,10 @@ import { PERM } from '../paths/perm';
 import { pad } from '../shell/AppShell';
 import { Rich } from '../study/StudyStage';
 
+/* where a lesson hands on to: a lab (Hands-on), its six practice problems, or a learning path's next step. The two
+   drills run in Beta (BetaDrill.tsx, Dec 6), on Stable's own drill logic. */
+interface Go { onLab: (id: string) => void; onPractice: (lessonId: string) => void; onPath: (id: PathId) => void }
+
 const levelsOf = (l: Lesson) => (l.levels.length ? l.levels.map(n => 'L' + n).join('/') : 'L1');
 
 function LessonList({ guide }: { guide: Guide }) {
@@ -136,7 +140,7 @@ function Recall({ guide, lesson }: { guide: Guide; lesson: Lesson }) {
   );
 }
 
-function WhatNext({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onStable: () => void }) {
+function WhatNext({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide; lesson: Lesson } & Go) {
   const { lab, locked, readToday } = guide;
   const pathId = (Object.keys(PATHS) as PathId[]).find(k => PATHS[k].lesson === lesson.id);
   const path = !locked && pathId ? PATHS[pathId] : null;
@@ -155,7 +159,7 @@ function WhatNext({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: Le
           <span>You read about <b>{lesson.name}</b>. Next: {path.lab
             ? <>{path.n} short tasks on <b>{path.skill}</b> in the browser terminal, then the WSL lab <b>{path.labTitle}</b>.</>
             : <>{path.n} questions on <b>{path.skill}</b> (reading what a policy allows), then the PBQ <b>{path.pbq}</b>.</>}</span>
-          <button className="b-btn" data-size="s" onClick={onStable}>{path.lab ? 'Next: Terminal practice →' : 'Next: Policy practice →'}</button>
+          <button className="b-btn" data-size="s" onClick={() => pathId && onPath(pathId)}>{path.lab ? 'Next: Terminal practice →' : 'Next: Policy practice →'}</button>
         </div>
       )}
       {lab && !locked && (
@@ -170,7 +174,7 @@ function WhatNext({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: Le
         <div className="b-note">
           <span className="b-kicker">In-browser practice · six fresh problems</span>
           <span>Problems on {lesson.name}, made new each time. Today’s Practice step mixes them with your other skills.</span>
-          <button className="b-btn" data-size="s" onClick={onStable} title={`Six fresh problems on ${lesson.name}`}>Practice now →</button>
+          <button className="b-btn" data-size="s" onClick={() => onPractice(lesson.id)} title={`Six fresh problems on ${lesson.name}`}>Practice now →</button>
         </div>
       )}
     </>
@@ -190,7 +194,7 @@ function Connection({ name, why, onOpen }: { name: string; why: string; onOpen: 
   );
 }
 
-function Section({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onStable: () => void }) {
+function Section({ guide, lesson, ...go }: { guide: Guide; lesson: Lesson } & Go) {
   switch (guide.kind) {
     case 'why': return <Rich html={lesson.why} />;
     case 'idea': return <Rich html={lesson.idea} />;
@@ -231,13 +235,13 @@ function Section({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: Les
         ) : <button className="b-face b-hidden" data-hidden onClick={guide.main}>Say it first, then compare with a model answer</button>}
       </>
     );
-    case 'next': return <WhatNext guide={guide} lesson={lesson} onLab={onLab} onStable={onStable} />;
+    case 'next': return <WhatNext guide={guide} lesson={lesson} {...go} />;
     case 'watch': return <Watch guide={guide} />;
     case 'recall': return <Recall guide={guide} lesson={lesson} />;
   }
 }
 
-function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onStable: () => void }) {
+function LessonCard({ guide, lesson, ...go }: { guide: Guide; lesson: Lesson } & Go) {
   const { kind, page, pages } = guide;
   const read = guide.readOn(lesson.id);
   const [status] = engine.skillStatus(lesson.id);
@@ -284,7 +288,7 @@ function LessonCard({ guide, lesson, onLab, onStable }: { guide: Guide; lesson: 
         <span className="b-small">▮ <b>{page + 1}</b>/{pages.length}{kind === 'watch' && <> · step <b>{guide.step + 1}</b>/{guide.lastStep + 1}</>}</span>
       </div>
       <div ref={body} className="b-read" tabIndex={0} aria-label="Section text">
-        <Section guide={guide} lesson={lesson} onLab={onLab} onStable={onStable} />
+        <Section guide={guide} lesson={lesson} {...go} />
       </div>
     </article>
   );
@@ -299,7 +303,7 @@ function FileCard({ guide }: { guide: Guide }) {
   );
 }
 
-export function BetaGuideStage({ guide, onLab, onStable }: { guide: Guide; onLab: (id: string) => void; onStable: () => void }) {
+export function BetaGuideStage({ guide, ...go }: { guide: Guide } & Go) {
   const { lesson } = guide;
   const card = !!lesson && lesson.id === PERM.lesson && CHAPTER_OF[guide.kind] === 1;
   const tab = guide.view === 'list' ? 'list' : 'read';
@@ -312,7 +316,7 @@ export function BetaGuideStage({ guide, onLab, onStable }: { guide: Guide; onLab
         <span className="b-chip" data-tone={guide.readCount ? 'ok' : undefined}>{guide.readCount ? '✓' : '○'} read <b>{guide.readCount}/{guide.lessons.length}</b></span>
       </div>
       <LessonList guide={guide} />
-      {lesson && <LessonCard guide={guide} lesson={lesson} onLab={onLab} onStable={onStable} />}
+      {lesson && <LessonCard guide={guide} lesson={lesson} {...go} />}
       {card && <FileCard guide={guide} />}
     </div>
   );

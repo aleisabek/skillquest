@@ -26,7 +26,7 @@
    Evidence Wall's own store; a piece, or its row in the card or the List view, opens the wall's retry drawer. The
    Terminal peek beside Hands-on's terminal (peek.tsx) draws the same map small. */
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type SyntheticEvent } from 'react';
-import { practiseInStable } from '../../edition';
+import { usePractise } from '../BetaDrill';
 import type { Review } from '../../review/journal';
 import { WallDrawer } from '../BetaReview';
 import { motionOn } from '../sq-motion';
@@ -40,13 +40,13 @@ import { Breadcrumb, GenList, Minimap, SkillLevel, TaskPanel, genSpots, generato
 const DIALOG_ID = 'b-orbital';
 const CORE = '·core';
 const RING_ORDER: (BandId | 'tray')[] = ['now', 'today', 'week', 'later', 'tray'];
-const toStable = (skill: string) => practiseInStable(skill);
 
 /** the pinned or looked-at skill's card: what it is, where it stands, and the one thing to do about it */
 function Card({ n, next, spot, floating, onEnter, onLeave, onZoom, debris, onDebris }: {
   n: SkillNode; next: boolean; spot?: Spot; floating: boolean; onEnter: () => void; onLeave: () => void; onZoom?: () => void;
   debris?: Cluster[]; onDebris?: (id: string) => void;
 }) {
+  const practise = usePractise();
   const left = spot ? (spot.x / VIEW) * 100 : 0, top = spot ? (spot.y / VIEW) * 100 : 0;
   const style = floating && spot ? { left: `${left}%`, top: `${top}%` } : undefined;
   return (
@@ -67,9 +67,9 @@ function Card({ n, next, spot, floating, onEnter, onLeave, onZoom, debris, onDeb
       {onDebris && <DebrisList clusters={debris} onOpen={onDebris} compact />}
       <div className="b-orb-card-do">
         {onZoom && <button type="button" className="b-btn" data-size="s" onClick={onZoom}>Zoom in ⤢</button>}
-        <button type="button" className="b-btn" data-kind="main" data-size="s" onClick={() => toStable(n.name)} disabled={n.kind === 'locked'}
-          title={`Beta has no Terminal drill yet: this opens Stable on a ${n.name} drill.`}>
-          Practise in Stable →
+        <button type="button" className="b-btn" data-kind="main" data-size="s" onClick={() => practise?.(n.name)} disabled={n.kind === 'locked'}
+          title={`A Terminal drill on ${n.name}, on Hands-on`}>
+          Practise →
         </button>
       </div>
     </div>
@@ -81,6 +81,7 @@ interface Zoom { skill: string | null; gen: number | null }
 interface ZoomFx { dir: 'in' | 'out'; x: number; y: number; k: number }
 
 function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolean } | null }; review: Review }) {
+  const practise = usePractise();
   // read once per opening: the dialog's contents mount when it opens
   const { nodes, next, dial } = useMemo(() => {
     const ns = terminalSkills();
@@ -339,7 +340,7 @@ function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolea
         <div className="b-orb-grid">
           <div className="b-orb-stage b-orb-zoomed" key={`t${fx?.k ?? 0}`} data-zoom={fx?.dir} style={fxStyle}>
             <TaskPanel skill={zSkill} g={zGen} task={task} headRef={el => { taskHead.current = el; }}
-              onAnother={() => { setTask(sampleOf(zGen.id)); setSay('A new task from the same generator.'); }} onPractise={() => toStable(zSkill.name)} />
+              onAnother={() => { setTask(sampleOf(zGen.id)); setSay('A new task from the same generator.'); }} onPractise={() => practise?.(zSkill.name)} />
             <Minimap spots={spots} skill={zSkill.id} onHome={home} />
           </div>
           <div className="b-orb-side">
@@ -362,7 +363,7 @@ function Instrument({ apiRef, review }: { apiRef: { current: { esc: () => boolea
             </div>
             <div className="b-orb-side">
               <Card n={zSkill} next={zSkill.id === next} floating={false} onEnter={() => undefined} onLeave={() => undefined} debris={debris.map.get(zSkill.id)} onDebris={openDebris} />
-              <p className="b-small b-orb-hint">Each generator makes a fresh task every time, the same way Stable’s Terminal drill does. Enter or click one to see a task it makes.</p>
+              <p className="b-small b-orb-hint">Each generator makes a fresh task every time, the same way the Terminal drill does. Enter or click one to see a task it makes.</p>
             </div>
           </div>
         ) : <GenList gens={gens} onOpen={openGen} />
@@ -443,6 +444,7 @@ function ListView({ nodes, next, matches, skip, onZoom, debris, onDebris }: {
   nodes: SkillNode[]; next: string | null; matches: (n: SkillNode) => boolean; skip: boolean; onZoom: (id: string) => void;
   debris: Map<string, Cluster[]>; onDebris: (id: string) => void;
 }) {
+  const practise = usePractise();
   const band = (n: SkillNode) => (skip ? n.skipBand : n.band), depth = (n: SkillNode) => (skip ? n.skipDepth : n.depth);
   const groups: { id: BandId | 'learning' | 'tray'; name: string; rows: SkillNode[] }[] = [
     ...BANDS.map(b => ({ id: b.id, name: b.name, rows: nodes.filter(n => band(n) === b.id && matches(n)).sort((p, q) => depth(q) - depth(p)) })),
@@ -466,8 +468,8 @@ function ListView({ nodes, next, matches, skip, onZoom, debris, onDebris }: {
                   </span>
                   <span className="b-orb-row-do">
                     <button type="button" className="b-btn" data-size="s" onClick={() => onZoom(n.id)} aria-label={`Zoom in to ${n.name}’s generators`}>Zoom ⤢</button>
-                    <button type="button" className="b-btn" data-size="s" onClick={() => toStable(n.name)} disabled={n.kind === 'locked'}
-                      aria-label={`Practise ${n.name} in Stable`}>Practise →</button>
+                    <button type="button" className="b-btn" data-size="s" onClick={() => practise?.(n.name)} disabled={n.kind === 'locked'}
+                      aria-label={`Practise ${n.name}`}>Practise →</button>
                   </span>
                 </li>
               ))}

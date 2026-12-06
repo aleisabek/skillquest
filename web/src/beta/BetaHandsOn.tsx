@@ -38,7 +38,7 @@ function termLine(l: TermLine): ReactNode {
   }
 }
 
-function LabList({ bench, onStable }: { bench: Labs; onStable: () => void }) {
+function LabList({ bench, onBrowser }: { bench: Labs; onBrowser: () => void }) {
   return (
     <div className="b-flat b-lessons b-labs" aria-label="Labs">
       <div role="list" aria-label="Labs">
@@ -60,7 +60,7 @@ function LabList({ bench, onStable }: { bench: Labs; onStable: () => void }) {
         <span>Open PowerShell in your SkillQuest folder: the folder you downloaded or cloned, the one that contains <code>labs\install.sh</code>. In File Explorer, open that folder, type <b>powershell</b> in the address bar and press Enter. Then run:</span>
         <code>{LAB_SETUP}</code>
         <button className="b-btn" data-size="s" data-kind="quiet" onClick={() => bench.copy(LAB_SETUP)}>⧉ Copy setup command</button>
-        <span className="b-small">No Ubuntu (WSL)? <button type="button" className="b-link" onClick={onStable}>Practice the commands in the browser ›</button></span>
+        <span className="b-small">No Ubuntu (WSL)? <button type="button" className="b-link" onClick={onBrowser}>Practice the commands in the browser ›</button></span>
       </div>
     </div>
   );
@@ -125,8 +125,8 @@ function Copy({ text, what, bench }: { text: string; what: string; bench: Labs }
   return <button type="button" className="b-copy" onClick={() => bench.copy(text)} aria-label={`Copy ${what}`} title={`Copy ${what}`}>⧉</button>;
 }
 
-function Task({ bench, lab, full, setFull, onStudy, onStable }:
-  { bench: Labs; lab: Lab; full: boolean; setFull: (v: boolean) => void; onStudy: () => void; onStable: () => void }) {
+function Task({ bench, lab, full, setFull, onStudy, onBrowser }:
+  { bench: Labs; lab: Lab; full: boolean; setFull: (v: boolean) => void; onStudy: () => void; onBrowser: () => void }) {
   /* B11 · the device diagram trial, off by default: it opens on Devices. Nov 30: only in labs where device roles matter */
   const devices = useTrialOn('devices') && hasDeviceRoles(lab);
   const [sec, setSec] = useState<Sec>(devices ? 'devices' : 'brief');
@@ -168,7 +168,7 @@ function Task({ bench, lab, full, setFull, onStudy, onStable }:
       </ol>
       {lab.goal && <p className="b-p b-goal"><span className="b-kicker">You'll show</span> <span>{lab.goal}</span></p>}
       {/* (on a desktop the way to practise without WSL is in the lab list's setup note) */}
-      <p className="b-small b-nowsl">No Ubuntu (WSL)? <button type="button" className="b-link" onClick={onStable}>Practice the same commands in the browser terminal ›</button></p>
+      <p className="b-small b-nowsl">No Ubuntu (WSL)? <button type="button" className="b-link" onClick={onBrowser}>Practice the same commands in the browser terminal ›</button></p>
     </>
   ) : id === 'devices' ? <Devices lab={lab} copy={bench.copy} />
     : id === 'bits' ? <PermBits passed={bench.passed} labId={lab.id} />
@@ -249,7 +249,7 @@ function Terminal({ bench, lab }: { bench: Labs; lab: Lab }) {
 }
 
 type Tab = 'labs' | 'task' | 'term';
-export function BetaHandsOnStage({ bench, review, onStudy, onStable }: { bench: Labs; review: Review; onStudy: () => void; onStable: () => void }) {
+export function BetaHandsOnStage({ bench, review, onStudy, onBrowser, modes }: { bench: Labs; review: Review; onStudy: () => void; onBrowser: () => void; modes: ReactNode }) {
   const { lab } = bench;
   const orbital = useTrialOn('orbital');   // B17 · the Terminal orbit peek rides on the Orbital Core trial
   const [tab, setTab] = useState<Tab>('task');
@@ -279,14 +279,15 @@ export function BetaHandsOnStage({ bench, review, onStudy, onStable }: { bench: 
        the open lab's row wears the doing colour. */
     <div ref={root} className="b-hands" data-tab={tab} data-full={full || undefined} data-action="apply" data-orbit={(orbital && !!lab) || undefined}>
       <Floor />
+      {modes}
       <div className="b-hands-tabs b-seg" role="group" aria-label="Show">
         <button className="b-btn" data-size="s" aria-pressed={tab === 'labs'} onClick={() => show('labs')}>Labs</button>
         <button className="b-btn" data-size="s" aria-pressed={tab === 'task'} disabled={!lab} onClick={() => show('task')}>Task</button>
         <button className="b-btn" data-size="s" aria-pressed={tab === 'term'} disabled={!lab} onClick={() => show('term')}>Terminal</button>
         <span className="b-chip" data-tone={bench.passedCount ? 'ok' : undefined}>{bench.passedCount ? '✓' : '○'} passed <b>{bench.passedCount}/{bench.labs.length}</b></span>
       </div>
-      <LabList bench={bench} onStable={onStable} />
-      {lab && <Task bench={bench} lab={lab} full={full} setFull={setFull} onStudy={onStudy} onStable={onStable} />}
+      <LabList bench={bench} onBrowser={onBrowser} />
+      {lab && <Task bench={bench} lab={lab} full={full} setFull={setFull} onStudy={onStudy} onBrowser={onBrowser} />}
       {lab && <Terminal bench={bench} lab={lab} />}
       {orbital && lab && <TerminalPeek review={review} root={root} labId={lab.id} />}
     </div>

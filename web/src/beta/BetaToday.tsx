@@ -11,12 +11,12 @@ import { lineReveal, popIn } from './sq-motion';
 import type { CourseDayStatus } from '../legacy/loadLegacy';
 import { Icon, pad } from '../shell/AppShell';
 import { selectCourseDay, setExamDate, startCourse } from '../state/record';
-import type { DayCell, LoopStep, StepState, Today } from '../today/loop';
+import type { DayCell, FocusStop, LoopStep, StepState, Today } from '../today/loop';
 
 export interface BetaTodayActions {
   onLesson: (id: string) => void; onReview: () => void; onStudy: (trackId: string) => void; onLab: (id: string) => void;
-  /** practice, apply and exam focus live in Stable only: Beta sends you there */
-  onStable: () => void;
+  /** Beta's own drills (BetaDrill.tsx, Dec 6): today's mixed practice, the Apply rep, and an exam-focus stop */
+  onPractice: () => void; onApply: () => void; onFocus: (stop: FocusStop) => void;
 }
 
 /* line icons in Stable's Icon style (24 grid, 1.6 stroke) */
@@ -59,12 +59,13 @@ const SHORT: Record<string, string> = { learn: 'Learn', practice: 'Practice', ap
 
 function stepGo(s: LoopStep, t: Today, a: BetaTodayActions) {
   if (s.id === 'learn') { const l = t.lessons.find(x => x.state === 'todo') ?? t.lessons[0]; if (l) a.onLesson(l.id); }
-  else if (s.id === 'practice' || s.id === 'apply') a.onStable();
+  else if (s.id === 'practice') a.onPractice();
+  else if (s.id === 'apply') a.onApply();
   else a.onReview();
 }
 function goNext(t: Today, a: BetaTodayActions) {
   const n = t.next;
-  if (n.kind === 'lesson') a.onLesson(n.id); else if (n.kind === 'practice' || n.kind === 'apply') a.onStable();
+  if (n.kind === 'lesson') a.onLesson(n.id); else if (n.kind === 'practice') a.onPractice(); else if (n.kind === 'apply') a.onApply();
   else if (n.kind === 'study') a.onStudy(n.trackId); else a.onReview();
 }
 function dockLabel(t: Today) {
@@ -109,7 +110,7 @@ function Hero({ t, a, more, onMore, moreBtn }: { t: Today; a: BetaTodayActions; 
         {also.length > 0 && <span>Also today <b>{also.join(' · ')}</b></span>}
         <span>Review <b data-tone={t.due ? 'due' : 'ok'}>{review}</b></span>
         <span>Streak <b>{t.streak} day{t.streak === 1 ? '' : 's'}</b></span>
-        {focusLeft.length > 0 && <button type="button" className="b-link" onClick={a.onStable}>Exam focus <b>{focusLeft.length} left →</b></button>}
+        {focusLeft.length > 0 && <button type="button" className="b-link" onClick={() => focusLeft[0] && a.onFocus(focusLeft[0])}>Exam focus <b>{focusLeft.length} left →</b></button>}
       </p>
     </section>
   );
@@ -338,7 +339,7 @@ function Focus({ t, a }: { t: Today; a: BetaTodayActions }) {
     <div className="b-glass b-tile" data-z="far" data-area="wide" style={tile(7)}>
       <span className="b-kicker">8. Security+ exam focus · {left.length ? `about ${mins} min left` : 'done today ✓'}</span>
       <ol className="b-list" aria-label="Exam-focus stops">{stops.map(x => <li key={x.k}>{x.done ? '✓ ' : ''}{x.name}</li>)}</ol>
-      {first && <button className="b-btn" data-size="s" onClick={a.onStable}>{stops.some(x => x.done) ? 'Continue' : 'Start'}: {first.name.replace(/^Weakest Security\+ skill: /, 'weakest skill')} →</button>}
+      {first && <button className="b-btn" data-size="s" onClick={() => a.onFocus(first)}>{stops.some(x => x.done) ? 'Continue' : 'Start'}: {first.name.replace(/^Weakest Security\+ skill: /, 'weakest skill')} →</button>}
     </div>
   );
 }
