@@ -32,7 +32,7 @@ function Row({ name, sub, value, tone, go, label = 'Start', title, attr }: { nam
   );
 }
 
-const EXAM_CERTS = ['secplus8', 'secplus', 'netplus'];
+const EXAM_CERTS = ['secplus', 'secplus8', 'netplus'];
 function Practice({ d }: { d: Drills }) {
   const cats = ivCategories();
   return (
@@ -200,7 +200,7 @@ export function BetaJobPrepDock({ jobprep: j, drills: d, onStudy, list, onList }
         <>
           <button className="b-btn" data-kind="quiet" onClick={() => onList('goals')}>‹ Goals</button>
           <button className="b-btn" onClick={() => { d.start.pbq(); }} title="A round of performance-based tasks">PBQ round</button>
-          <button className="b-btn" data-kind="main" onClick={() => { d.start.exam('secplus8', 20); }} title="A timed SY0-801 practice exam: 20 questions in 20 minutes">SY0-801 exam · 20 <kbd>Enter</kbd></button>
+          <button className="b-btn" data-kind="main" onClick={() => { d.start.exam('secplus', 20); }} title="A timed SY0-701 practice exam: 20 questions in 20 minutes">SY0-701 exam · 20 <kbd>Enter</kbd></button>
         </>
       ) : (
         <>

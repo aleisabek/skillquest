@@ -205,7 +205,7 @@ export function BetaApp() {
   const onFocus = (stop: FocusStop) => {
     if (stop.k === 'weak' && stop.skillId) drills.start.skill(stop.skillId, 'today');
     else if (stop.k === 'pbq') { if (drills.start.pbq()) go('jobprep'); }
-    else if (stop.k === 'exam') { if (drills.start.exam('secplus8', 20)) go('jobprep'); }
+    else if (stop.k === 'exam') { if (drills.start.exam('secplus', 20)) go('jobprep'); }
   };
   /* a learning path's next step: a Terminal set (Hands-on, then its lab) or a policy set (here, then its PBQ) */
   const onPath = (id: keyof typeof PATHS) => { if (drills.start.path(id) && PATHS[id].lab) { setHandsMode('term'); go('handson'); } };
@@ -378,7 +378,7 @@ export function BetaApp() {
     { label: 'Loop', value: `${today.doneCount}/4`, tone: today.full ? 'ok' : undefined },
     { label: 'Due', value: String(today.due), tone: due(today.due) },
     { label: 'Streak', value: `${today.streak} (best ${today.best})`, wide: true },
-    { label: 'SY0-801', value: today.examDays === null ? 'no date' : today.examDays >= 0 ? `T-${today.examDays}d` : 'passed', wide: true },
+    { label: 'SY0-701', value: today.examDays === null ? 'no date' : today.examDays >= 0 ? `T-${today.examDays}d` : 'passed', wide: true },
   ] : [
     { label: 'Due', value: String(review.counts.due), tone: due(review.counts.due) },
     { label: 'Fading', value: String(review.counts.fading), wide: true },

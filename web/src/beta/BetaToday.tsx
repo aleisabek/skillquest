@@ -36,12 +36,12 @@ export const ICON = {
   look: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8',
 } as const;
 
-/* FREE RESOURCES (new in Beta): public pages, opened in your browser. Checked 2026-11-26: CompTIA's SY0-801 (V8) page,
+/* FREE RESOURCES (new in Beta): public pages, opened in your browser. Point at SY0-701, the exam being studied for (Dec 6): CompTIA's SY0-701 (V7) page,
    which links the objectives PDF (the PDF's own address is a download link that can change); Professor Messer's
-   SY0-801 course page (his /security-plus/ address now lands on the old SY0-401 course); OverTheWire Bandit. */
+   SY0-701 course page (the same address src/messer.js links; his /security-plus/ address lands on the old SY0-401 course); OverTheWire Bandit. */
 const RESOURCES = [
-  { name: 'Exam objectives', note: 'Official SY0-801 exam page and objectives, from CompTIA.', href: 'https://www.comptia.org/en-us/certifications/security/v8/', d: ICON.doc },
-  { name: 'Free video course', note: 'Full SY0-801 course, by Professor Messer.', href: 'https://www.professormesser.com/sy0-801-certification-course/', d: ICON.play },
+  { name: 'Exam objectives', note: 'Official SY0-701 exam page and objectives, from CompTIA.', href: 'https://www.comptia.org/en-us/certifications/security/v7/', d: ICON.doc },
+  { name: 'Free video course', note: 'Full SY0-701 course, by Professor Messer.', href: 'https://www.professormesser.com/security-plus/sy0-701/sy0-701-video/sy0-701-comptia-security-plus-course/', d: ICON.play },
   { name: 'Practice labs', note: 'Hands-on Linux you can practise: OverTheWire Bandit.', href: 'https://overthewire.org/wargames/bandit/', d: ICON.term },
 ] as const;
 
@@ -315,7 +315,7 @@ function ExamTile({ t }: { t: Today }) {
   const id = 'b-examdate';
   return (
     <div className="b-glass b-tile" data-z="far" data-area="count" style={tile(5)}>
-      <span className="b-kicker">7. Security+ SY0-801 · countdown</span>
+      <span className="b-kicker">7. Security+ SY0-701 · countdown</span>
       <div className="b-countrow">
         <span className="b-bigicon"><Icon d={ICON.cal} /></span>
         {/* unset, the countdown is a quiet prompt rather than big "no date" type: the loop row carries the emphasis */}
@@ -506,7 +506,7 @@ export function BetaTodayStage({ today: t, actions, more, setMore, calm }: { tod
           <span className="b-crumb">Today <i aria-hidden="true">›</i> {dayLabel()}</span>
           <span className="b-grow" />
           <span className="b-badge">Streak {t.streak}</span>
-          <span className="b-badge">SY0-801 {countdown(t.examDays)}</span>
+          <span className="b-badge">SY0-701 {countdown(t.examDays)}</span>
           <CalmBadge calm={calm} />
         </div>
         <div ref={pair} className="b-pair">
