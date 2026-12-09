@@ -866,37 +866,46 @@ function randTickets(){
   return rows;
 }
 function miniTable(rows){ return tableHTML(['id','priority','status','assigned_to'], rows); }
+/* Dec 8 (Alei): an explanation names the rows behind a count, so the count can be checked against the table */
+function rowsWord(n){ return n===1 ? '1 row' : n+' rows'; }
+function ticketIds(rows){ return (rows.length===1 ? 'ticket ' : 'tickets ')+rows.map(r=>r[0]).join(', '); }
+/* status → its ticket ids, in the order the statuses first appear in the table */
+function statusGroups(rows){ const g = {}; rows.forEach(r=>(g[r[2]] = g[r[2]] || []).push(r[0])); return g; }
+function groupsText(g){ return Object.entries(g).map(([s,ids])=>s+' → '+(ids.length===1?'ticket ':'tickets ')+ids.join(', ')+' = '+ids.length).join('; '); }
+const ONE_TICKET = '<p class="ps">Each row is one ticket.</p>';
 function countWrongs(right, n){ return Array.from({length:n+2},(_,i)=>i).filter(x=>x!==right); }
 GEN.sql[1].push(
   sk('Filtering', ()=>{ const rows = randTickets(), col = pick([1,2]), val = rows[rnd(0,rows.length-1)][col], name = col===1?'priority':'status', c = rows.filter(r=>r[col]===val).length;
-      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets WHERE '+name+' = \''+val+'\';</code> return?', c, countWrongs(c, rows.length), c+' rows have '+name+' = \''+val+'\'.',
+      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets WHERE '+name+' = \''+val+'\';</code> return?', c, countWrongs(c, rows.length), rowsWord(c)+' '+(c===1?'has':'have')+' '+name+' = \''+val+'\': '+ticketIds(rows.filter(r=>r[col]===val))+'.',
         o=>+o === rows.length ? 'That is every row in the table, but WHERE keeps only the rows with '+name+' = \''+val+'\'.'
           : +o > c ? 'That is more than match: only '+c+' rows have '+name+' = \''+val+'\'.' : 'That misses some: '+c+' rows have '+name+' = \''+val+'\'.'); }),
   sk('Filtering', ()=>{ const rows = randTickets(), c = rows.filter(r=>r[3]===null).length;
-      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets WHERE assigned_to IS NULL;</code> return?', c, countWrongs(c, rows.length), c+' rows have no assignee (NULL).',
+      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets WHERE assigned_to IS NULL;</code> return?', c, countWrongs(c, rows.length), c ? rowsWord(c)+' '+(c===1?'has':'have')+' no assignee (NULL): '+ticketIds(rows.filter(r=>r[3]===null))+'.' : 'No ticket here has a NULL assignee, so 0 rows.',
         o=>+o === rows.length ? 'That is every row, but IS NULL keeps only the rows with no assignee.'
           : +o > c ? 'That is more than match: only '+c+' rows have no assignee.' : 'That misses some: '+c+' rows have no assignee (NULL).'); }),
   sk('Grouping', ()=>{ const rows = randTickets(), c = new Set(rows.map(r=>r[2])).size;
-      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT status, COUNT(*) FROM tickets GROUP BY status;</code> return?', c, [1,2,3,4,rows.length], 'GROUP BY makes one row per different status. There are '+c+' different statuses here.',
+      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+ONE_TICKET+'How many rows does <code>SELECT status, COUNT(*) FROM tickets GROUP BY status;</code> return?', c, [1,2,3,4,rows.length],
+        'GROUP BY makes one row per different status, and COUNT(*) counts the tickets in each: '+groupsText(statusGroups(rows))+'. That is '+rowsWord(c)+'.',
         o=>+o === rows.length ? 'That is one row per ticket, but GROUP BY makes one row per different status.' : 'GROUP BY makes one row per different status, and this table has '+c+'.'); }),
   sk('Sorting & limiting', ()=>{ const rows = randTickets(), want = pick(['high','low']), f = rows.filter(r=>r[1]===want);
       if(!f.length) return null; const top = Math.max(...f.map(r=>r[0]));
-      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'What id does <code>SELECT id FROM tickets WHERE priority = \''+want+'\' ORDER BY id DESC LIMIT 1;</code> return?', top, rows.map(r=>r[0]), 'Filter to '+want+' priority, sort ids from biggest to smallest, take the first: '+top+'.',
+      return mcq('sql',1,'Using this tickets table:'+miniTable(rows)+'What id does <code>SELECT id FROM tickets WHERE priority = \''+want+'\' ORDER BY id DESC LIMIT 1;</code> return?', top, rows.map(r=>r[0]), 'Filter to '+want+' priority ('+ticketIds(f)+'), sort the ids from biggest to smallest, take the first: '+top+'.',
         o=>{ const r = rows.find(x=>String(x[0])===String(o)); if(!r) return '';
           return r[1] !== want ? 'Ticket '+o+' has priority '+r[1]+', so the WHERE drops it.' : 'Ticket '+o+' is '+want+' too, but '+top+' is bigger, and DESC puts the biggest first.'; }); })
 );
 GEN.sql[2].push(
   sk('Joins', ()=>{ const rows = randTickets(), left = Math.random()<.5, c = left ? rows.length : rows.filter(r=>r[3]!==null).length;
       return mcq('sql',2,'Using this tickets table (every assigned_to value exists in users):'+miniTable(rows)+'How many rows does <code>SELECT * FROM tickets '+(left?'LEFT ':'')+'JOIN users ON tickets.assigned_to = users.id;</code> return?', c, countWrongs(c, rows.length),
-        left ? 'LEFT JOIN keeps every ticket, even unassigned ones: '+c+' rows.' : 'An inner JOIN drops tickets with no assignee: '+c+' rows.',
+        (()=>{ const none = rows.filter(r=>r[3]===null), un = none.length ? ' ('+ticketIds(none)+(none.length===1?' has':' have')+' no assignee)' : ' (every ticket here has an assignee)';
+          return (left ? 'LEFT JOIN keeps every ticket, even unassigned ones' : 'An inner JOIN drops tickets with no assignee')+un+': '+rowsWord(c)+'.'; })(),
         o=>{ const assigned = rows.filter(r=>r[3]!==null).length;
           if(!left && +o === rows.length) return 'That counts every ticket, but an inner JOIN drops the ones with no assignee.';
           if(left && +o === assigned) return 'That drops the unassigned tickets, but LEFT JOIN keeps them.';
           return left ? 'LEFT JOIN keeps all '+rows.length+' tickets, one row each here.' : 'Only the '+c+' tickets with an assignee find a matching user.'; }); }),
-  sk('Grouping', ()=>{ const rows = randTickets(), counts = {}; rows.forEach(r=>counts[r[2]]=(counts[r[2]]||0)+1);
+  sk('Grouping', ()=>{ const rows = randTickets(), groups = statusGroups(rows), counts = {}; Object.entries(groups).forEach(([k,ids])=>counts[k]=ids.length);
       const c = Object.values(counts).filter(v=>v>1).length;
-      return mcq('sql',2,'Using this tickets table:'+miniTable(rows)+'How many rows does <code>SELECT status, COUNT(*) FROM tickets GROUP BY status HAVING COUNT(*) &gt; 1;</code> return?', c, [0,1,2,3,4],
-        'Counts per status: '+Object.entries(counts).map(([k,v])=>k+' = '+v).join(', ')+'. HAVING keeps the ones above 1: '+c+'.',
+      return mcq('sql',2,'Using this tickets table:'+miniTable(rows)+ONE_TICKET+'How many rows does <code>SELECT status, COUNT(*) FROM tickets GROUP BY status HAVING COUNT(*) &gt; 1;</code> return?', c, [0,1,2,3,4],
+        'COUNT(*) counts the tickets (table rows) in each status group: '+groupsText(groups)+'. HAVING COUNT(*) &gt; 1 keeps the groups with more than 1 ticket: '+rowsWord(c)+'.',
         o=>+o === Object.keys(counts).length ? 'That counts every status, but HAVING keeps only those with more than 1 ticket.' : 'HAVING keeps the statuses with more than 1 ticket, and there are '+c+'.'); })
 );
 /* ---- Randomized Terminal tasks, grouped by skill. Each returns [task, accepted patterns, model answer, hint, level]. ---- */

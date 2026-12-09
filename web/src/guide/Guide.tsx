@@ -44,7 +44,7 @@ function LessonList({ guide }: { guide: Guide }) {
   const rowUp = useMilestones('guide-rows', Object.fromEntries(guide.lessons.map(l => [l.id, guide.readOn(l.id) ? 1 : 0])));
   let n = 0;
   return (
-    <div ref={box} className="sq-wb-list">
+    <div ref={box} id="sq-lesson-list" className="sq-wb-list">
       <div className="sq-ls-filters">
         <label className="sq-ls-filter">
           <span className="sq-label">Find</span>
@@ -371,9 +371,17 @@ export function GuideStage({ guide, onLab, onPractice, onPath }: { guide: Guide;
           {guide.readCount ? '✓' : '○'}<span className="sq-pillword">read</span><b>{guide.readCount}/{guide.lessons.length}</b>
         </span>
       </header>
-      <div className="sq-wb">
+      {/* data-menu: on a wide card the list can be hidden (the tab on its edge, or the [ key), and the lesson takes the
+          whole card. A narrow card shows one pane at a time, keeps "‹ All lessons" and has no tab (shell.css). */}
+      <div className="sq-wb" data-menu={guide.menuOpen ? 'open' : 'closed'}>
         <LessonList guide={guide} />
         {lesson && <LessonPane guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} onPath={onPath} />}
+        <button type="button" className="sq-wb-tab" aria-controls="sq-lesson-list" aria-expanded={guide.menuOpen}
+          aria-label={guide.menuOpen ? 'Hide the lesson list' : 'Show the lesson list'}
+          title={guide.menuOpen ? 'Hide the lesson list  [' : 'Show the lesson list  ['} onClick={() => guide.setMenuOpen(!guide.menuOpen)}>
+          <span className="sq-wb-tabarrow" aria-hidden="true">{guide.menuOpen ? '‹' : '›'}</span>
+          <span className="sq-wb-tabword" aria-hidden="true">Lessons</span>
+        </button>
       </div>
     </section>
   );
@@ -389,12 +397,14 @@ export function GuideDock({ guide }: { guide: Guide }) {
   const { pages, page } = guide;
   /* finishing the lesson (read today goes 0 → 1) lights the section boxes in a wave, left to right */
   const wave = useMilestones(`lessondock:${guide.lesson?.id ?? ''}`, { read: guide.readToday ? 1 : 0 }).has('read');
-  /* On a narrow card the list is the other pane, so this opens it. On a wide card it is already beside the lesson, so
-     this moves the focus to it. The CSS knows which (the same question AppShell asks about the scrim). */
+  /* On a narrow card the list is the other pane, so this opens it. On a wide card it is beside the lesson, so this
+     moves the focus to it, first showing it if it was hidden with the tab. The CSS knows which (the same question
+     AppShell asks about the scrim). */
   const toList = () => {
     const list = document.querySelector<HTMLElement>('.sq-wb-list');
-    if (list && !list.getClientRects().length) guide.setView('list');
-    else list?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+    if (list && !list.getClientRects().length) { guide.setView('list'); return; }
+    const focus = () => list?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+    if (!guide.menuOpen) { guide.setMenuOpen(true); requestAnimationFrame(focus); } else focus();
   };
   return (
     <footer className="sq-dock sq-panel">

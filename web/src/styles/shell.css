@@ -291,6 +291,14 @@
   .sq-frame { width: min(100%, var(--sq-card-max)); height: auto; min-height: min(100%, 23rem); max-height: 100%; }
   .sq-frame[data-size="wide"] { width: min(100%, 72rem); height: 100%; }   /* lists, consoles, dashboards */
 }
+/* Dec 8 (Alei): on a big wide display a 72rem card left wide empty bands each side. There the wide card may grow:
+   112rem at 16:10 and 1400px or wider, 140rem on an ultrawide (21:9, 2000px or wider). */
+@media (min-aspect-ratio: 16/10) and (min-width: 1400px) {
+  @container sq-stage (min-width: 38rem) { .sq-frame[data-size="wide"] { width: min(100%, 112rem); } }
+}
+@media (min-aspect-ratio: 21/9) and (min-width: 2000px) {
+  @container sq-stage (min-width: 38rem) { .sq-frame[data-size="wide"] { width: min(100%, 140rem); } }
+}
 .sq-frame::before, .sq-frame::after {   /* corner brackets: on in the matte family only */
   content: ""; position: absolute; z-index: 1; width: .8rem; height: .8rem; pointer-events: none;
   border: 2px solid var(--sq-accent); opacity: var(--sq-bracket-on);
@@ -530,6 +538,28 @@
 .sq-rich > :last-child { margin-bottom: 0; }
 .sq-rich ul { margin: .2em 0; padding-left: 1.2em; list-style: square; }
 .sq-rich .ps { display: block; margin-top: .7em; font-size: .82em; color: var(--sq-text-muted); }
+.sq-rich .small { font-size: .82em; color: var(--sq-text-muted); }   /* the old app's side note (Incident Response's lifecycle note) */
+/* Data tables in question and lesson text (tableHTML() in src/engine.js: <div class="tw"><table class="res">). Dec 8
+   (Alei): the old app's styles for them were never carried over, so the cells ran together in the question's display
+   font. A bordered box that scrolls sideways when the table is wider than the card, set smaller than the question,
+   in monospace with even figures; a muted header, a line between columns, every other row shaded, NULL dim. */
+.sq-rich .tw {
+  width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: thin; margin: .55em 0 .75em;
+  background: var(--sq-well); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); box-shadow: inset 0 1px 2px var(--sq-lo);
+}
+.sq-rich table.res {
+  max-width: none; border-collapse: collapse; font: 500 .74em/1.4 var(--sq-font-mono);
+  font-variant-numeric: tabular-nums; font-variant-ligatures: none; overflow-wrap: normal;
+}
+.sq-rich table.res :is(th, td) { padding: .38em 1em; text-align: left; vertical-align: top; white-space: nowrap; }
+.sq-rich table.res th {
+  color: var(--sq-text-muted); background: var(--sq-raised); font-size: .82em; font-weight: 650; letter-spacing: .06em; text-transform: uppercase;
+  border-bottom: 1px solid var(--sq-border-strong);
+}
+.sq-rich table.res :is(td + td, th + th) { border-left: 1px solid var(--sq-line); }
+.sq-rich table.res tr:nth-child(odd) td { background: color-mix(in srgb, var(--sq-text) 4%, transparent); }
+.sq-rich table.res td:first-child { color: var(--sq-text-muted); }   /* the id column */
+.sq-rich table.res td.null { color: var(--sq-text-muted); font-style: italic; opacity: .75; }
 .sq-term { margin: 0; padding: .7rem .8rem; border-radius: var(--sq-radius-s); color: var(--sq-term-text); font-size: .76rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: inset 0 2px 6px var(--sq-lo); }
 .sq-term .p { color: var(--sq-term-prompt); } .sq-term .c { color: var(--sq-syn-cmd); font-weight: 600; }
 .sq-term .f { color: var(--sq-syn-flag); } .sq-term .s { color: var(--sq-syn-str); } .sq-term .n { color: var(--sq-syn-num); }
@@ -549,6 +579,39 @@
   .sq-wb-list { border-right: 0; }
   .sq-frame[data-view="list"] .sq-wb-lab, .sq-frame[data-view="lab"] .sq-wb-list, .sq-frame[data-view="lesson"] .sq-wb-list { display: none; }
   .sq-frame[data-view="lab"] .sq-btn.sq-wb-back, .sq-frame[data-view="lesson"] .sq-btn.sq-wb-back { display: inline-flex; }
+}
+/* Guide only (Dec 8, Alei): the lesson list can be hidden with a tab on its edge, so the lesson takes the whole card.
+   Only Guide's .sq-wb carries data-menu (Hands-on's does not). The list's width follows the card. The tab is shown on a
+   wide card only: a narrow card shows one pane at a time and keeps "‹ All lessons". The width change is a transition,
+   so Calm and reduced motion (tokens.css switches every transition off) simply jump. */
+.sq-btn.sq-wb-tab, .sq-wb-tab { display: none; }
+@container sq-card (width > 46rem) {
+  .sq-wb[data-menu] {
+    --sq-wb-list: clamp(15rem, 26cqi, 22rem);
+    position: relative; grid-template-columns: var(--sq-wb-list) minmax(0, 1fr);
+    transition: grid-template-columns var(--sq-dur-3) var(--sq-ease-out);
+  }
+  .sq-wb[data-menu="closed"] { grid-template-columns: 0px minmax(0, 1fr); }
+  .sq-wb[data-menu] > .sq-wb-list { transition: opacity var(--sq-dur-2) ease, visibility 0s; }
+  /* hidden, not removed: its search and scroll position are still there when it comes back; visibility also takes it
+     out of the tab order and away from screen readers */
+  .sq-wb[data-menu="closed"] > .sq-wb-list {
+    opacity: 0; visibility: hidden; padding-inline: 0; border-right: 0; overflow: hidden;
+    transition: opacity var(--sq-dur-2) ease, visibility 0s var(--sq-dur-3);
+  }
+  .sq-wb[data-menu="closed"] > .sq-ls { padding-left: 2.4rem; }   /* room for the tab, so it never sits on the text */
+  .sq-wb-tab {
+    position: absolute; z-index: 3; top: 50%; left: var(--sq-wb-list); translate: -50% -50%;
+    display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .6rem .25rem .7rem;
+    font: 600 .68rem/1 var(--sq-font-mono); letter-spacing: .12em; text-transform: uppercase;
+    color: var(--sq-text-muted); background: var(--sq-raised); cursor: pointer;
+    border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); box-shadow: var(--sq-elev-1);
+    transition: left var(--sq-dur-3) var(--sq-ease-out), translate var(--sq-dur-3) var(--sq-ease-out), color var(--sq-dur-1), border-color var(--sq-dur-1);
+  }
+  .sq-wb[data-menu="closed"] > .sq-wb-tab { left: 0; translate: 0 -50%; border-left: 0; border-radius: 0 var(--sq-radius-s) var(--sq-radius-s) 0; }
+  .sq-wb-tab:is(:hover, :focus-visible) { color: var(--sq-accent); border-color: var(--sq-accent); }   /* keeps the app's focus ring (index.css) */
+  .sq-wb-tabarrow { font-size: 1.35em; line-height: .8; letter-spacing: 0; }
+  .sq-wb-tabword { writing-mode: vertical-rl; }
 }
 /* rows: the option-card recipe, with a state mark where the keycap would be (○ not started, ◐ started, ✓ passed) */
 .sq-rows { display: grid; gap: .4rem; }
@@ -658,12 +721,17 @@
 .sq-ls-cap b { color: var(--sq-text); }
 /* the page. .sq-ls-stage clips the entrance (a page slides in from the side); .sq-ls-page is what enters. */
 .sq-ls-stage { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+/* Dec 8 (Alei): the lesson text grows with the reading pane (.sq-ls is the sq-lesson size container): about 15px in a
+   small pane, 19px at most, and smaller again in a short one, so a short pane keeps its room. Lines stop near 70
+   characters. Paged counts its columns again on any resize, so the page count stays right. Text size (rem) still scales it. */
+.sq-ls-stage { font-size: clamp(.95rem, min(.6rem + .85cqi, 3.4cqb), 1.2rem); }
 .sq-ls-page { min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.sq-ls-view { min-width: 0; min-height: 0; overflow: hidden; }
+.sq-ls-view { min-width: 0; min-height: 0; overflow: hidden; width: 100%; max-width: 70ch; justify-self: start; }
+@media (min-aspect-ratio: 21/9) and (min-width: 2000px) { .sq-ls-view { max-width: 76ch; } }   /* an ultrawide's card is wider still */
 /* Columns exactly as wide as the page, 2rem apart. --p is the column showing: the row of columns moves one page width
    (100% of this element) plus the gap for each. Nothing is animated here; the page's entrance is on .sq-ls-page. */
 .sq-ls-flow {
-  height: 100%; column-count: 1; column-gap: 2rem; column-fill: auto; line-height: 1.55;
+  height: 100%; column-count: 1; column-gap: 2rem; column-fill: auto; line-height: 1.6;
   translate: calc(var(--p, 0) * (-100% - 2rem)) 0;
 }
 .sq-ls-flow > * + * { margin-top: .8em; }

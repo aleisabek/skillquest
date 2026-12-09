@@ -27,6 +27,9 @@ export const PAGE_TITLE: Record<PageKind, string> = {
 };
 
 const byId = new Map(lessons.map(l => [l.id, l]));
+/* Dec 8 (Alei): on a wide card the lesson list can be hidden, so the lesson gets the whole card. Saved on this device. */
+const MENU_KEY = 'skillquest-web:guide-menu';
+const menuSaved = () => { try { return localStorage.getItem(MENU_KEY) !== 'closed'; } catch { return true; } };
 export const sceneFor = (id: string): LegacyScene | undefined => legacy.SCENES[id];
 export const SCENE_REPLY = legacy.SCENE_REPLY;
 const isOpen = (l: Lesson) => engine.trackOpen(l.track.id);
@@ -65,6 +68,12 @@ export function useGuide() {
   const [visit, setVisit] = useState<Visit>(() => open((lessons.find(l => !engine.getState().lessons?.[l.id] && isOpen(l)) ?? lessons[0])?.id ?? ''));
   /** which pane a narrow card shows; a wide card shows both (CSS decides, see .sq-wb in shell.css). 'list' is only ever set from a narrow card. */
   const [view, setView] = useState<'list' | 'lesson'>('lesson');
+  /** whether the lesson list shows beside the lesson on a wide card (a narrow card ignores it: it shows one pane at a time) */
+  const [menuOpen, setMenuState] = useState(menuSaved);
+  const setMenuOpen = useCallback((on: boolean) => {
+    setMenuState(on);
+    try { localStorage.setItem(MENU_KEY, on ? 'open' : 'closed'); } catch { /* storage blocked: it holds for this visit */ }
+  }, []);
   const [area, setArea] = useState('all');
   /* topic search over the 102 lessons: name, area and track, every word must match (case ignored). Held with the
      guide in App, so it is still there when you come back from a lesson. */
@@ -185,7 +194,7 @@ export function useGuide() {
 
   return {
     lessons, shown, areas, area, setArea, query, setQuery, lesson, locked, scene, lab, links,
-    view, setView, select, readOn, readToday, markUnread, undoUnread, canUndoUnread,
+    view, setView, menuOpen, setMenuOpen, select, readOn, readToday, markUnread, undoUnread, canUndoUnread,
     pages, page, kind, sub, parts, setParts, furthest: visit.furthest, dir: visit.dir,
     step, lastStep, picked: visit.picks[step], pick: (option: number) => setVisit(v => ({ ...v, picks: { ...v.picks, [step]: option } })),
     /* B11 (Beta's Black Box trial): every prediction made on this visit, and a jump to one scene step (clamped). Stable

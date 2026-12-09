@@ -191,6 +191,8 @@ export default function App() {
         return;
       }
       if (onGuide) {
+        /* [ hides or shows the lesson list, only where its tab shows (a wide card) */
+        if (k === '[' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (document.querySelector('.sq-wb-tab')?.getClientRects().length) { e.preventDefault(); guide.setMenuOpen(!guide.menuOpen); } return; }
         if ((k === 'enter' || k === ' ') && el?.closest('button, summary')) return;           // let the focused control act
         if (k === 'enter' || k === 'arrowright') { pressKey(k); guide.main(); }
         else if (k === 'arrowleft') { pressKey(k); guide.back(); }
@@ -209,7 +211,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [drill, consoleKind, studying, onLabs, onGuide, onToday, onReview, onJobs, review, jobs.weakest, bench.hint, guide.main, guide.back, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
+  }, [drill, consoleKind, studying, onLabs, onGuide, onToday, onReview, onJobs, review, jobs.weakest, bench.hint, guide.main, guide.back, guide.menuOpen, guide.setMenuOpen, done, item, s.revealed, dispatch, nextTheme, toggleEvidence]);
 
   /* The strip shows the session's own counts, then what is SAVED (reviews due and XP come from the engine). The daily
      loop, the streak and the exam countdown arrive with the Today screen. */
