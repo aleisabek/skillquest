@@ -22,7 +22,7 @@ export function Rich({ html, className = '', title }: { html: Html; className?: 
 
 /** A prompt that carries an artifact to read (a log, a table, a block of code or JSON). On a wide screen such a
  *  question splits 50/50: the artifact on the left, the options on the right (see .sq-ask[data-artifact]). */
-export const hasArtifact = (h: Html) => /<(pre|table)/i.test(h);
+export const hasArtifact = (h: Html) => /<(pre|table)\b/i.test(h);
 
 /** The first few words of an answer, for the flashcard hint. */
 const opening = (h: Html) => plain(h).split(' ').slice(0, 4).join(' ') + ' …';
