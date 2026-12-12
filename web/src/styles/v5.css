@@ -215,7 +215,9 @@
 .sq-scenewrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .sq-dash.sq-dscene { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-content: stretch; }
 
-.sq-scene {
+/* Dec 12: .sq-dtile.sq-scene, not .sq-scene: the lesson's animated SVG is also .sq-scene (guide/Scene.tsx), and this
+   tile's padding and gradient were landing on it, shrinking every lesson demo inside a brown box */
+.sq-dtile.sq-scene {
   position: relative; isolation: isolate; display: grid; align-content: center; min-height: 0; padding: clamp(1rem, 4cqi, 2.6rem);
   border-color: color-mix(in oklch, var(--sq-accent) 30%, var(--sq-border));
   border-radius: calc(var(--sq-radius-m) * 1.6);
@@ -249,7 +251,9 @@
 .sq-scene-orbit {
   --o: min(46cqi, 82cqh, 22rem); --r: calc(var(--o) / 2 - .6rem);
   right: clamp(.5rem, 6cqi, 4rem); top: 50%; width: var(--o); aspect-ratio: 1; margin-top: calc(var(--o) / -2); border-radius: 50%;
-  translate: calc(var(--px) * -16px) calc(var(--py) * -12px);
+  /* Dec 12 (Alei): the orbit holds buttons, so it never leans with the pointer (only the grid and the horizon do):
+     a station that slid away from the cursor was hard to click */
+  translate: none;
   animation: sq-fade var(--sq-dur-4) var(--sq-ease-out) backwards; animation-delay: var(--sq-dur-2);
 }
 .sq-scene-path {
@@ -263,26 +267,40 @@
   background: radial-gradient(closest-side, color-mix(in oklch, var(--sq-accent) 22%, transparent), transparent);
   border: 1px dashed color-mix(in oklch, var(--sq-accent) 30%, transparent);
 }
+/* Dec 12 (Alei): THE HIT CIRCLE NEVER MOVES. The button is a fixed 2.75rem circle on the orbit, placed by a transform
+   that nothing changes afterwards: no scale, no lean, no hover offset. (It used to scale on hover, and `scale` is
+   applied around the button's own centre AFTER the orbit transform, so the 25% grew the radius too: the dot jumped
+   ~50px outward, left the cursor, dropped back under it, and looped.) Only the dot inside (.sq-scene-dot) grows and
+   glows, and it can never take the circle with it. */
 .sq-scene-node {
-  position: absolute; left: 50%; top: 50%; width: 1.1rem; height: 1.1rem; margin: -.55rem; padding: 0; font: inherit; color: inherit;
-  border-radius: 50%; border: 2px solid color-mix(in oklch, var(--sq-text) 35%, transparent); background: var(--sq-bg);
+  --hit: 2.75rem;
+  position: absolute; left: 50%; top: 50%; width: var(--hit); height: var(--hit); margin: calc(var(--hit) / -2); padding: 0;
+  display: grid; place-items: center; font: inherit; color: inherit; background: none; border: 0; border-radius: 50%;
   transform: rotate(calc(var(--k) * 90deg - 90deg)) translate(var(--r)) rotate(calc(var(--k) * -90deg + 90deg));
-  /* a button (Nov 27): the sky ignores the pointer, the stations take it; the hit area is wider than the dot */
-  pointer-events: auto; cursor: pointer; transition: scale var(--sq-dur-2) var(--sq-ease-spring), box-shadow var(--sq-dur-2) var(--sq-ease-out);
+  /* a button (Nov 27): the sky ignores the pointer, the stations take it */
+  pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-.sq-scene-node::after { content: ""; position: absolute; inset: -.9rem; border-radius: 50%; }
-.sq-scene-node:hover { scale: 1.25; }
-.sq-scene-node:hover > b { color: var(--sq-text); }
-.sq-scene-node:focus-visible { outline: 2px solid var(--sq-accent); outline-offset: .3rem; }
-.sq-scene-node:active { scale: 1.1; }
-.sq-scene-node[data-state="done"], .sq-scene-node[data-state="clear"] { background: var(--sq-ok); border-color: var(--sq-ok); box-shadow: 0 0 .8rem color-mix(in oklch, var(--sq-ok) 60%, transparent); }
-.sq-scene-node[data-next] { border-color: var(--sq-accent); background: color-mix(in oklch, var(--sq-accent) 35%, var(--sq-bg)); box-shadow: 0 0 0 .35rem color-mix(in oklch, var(--sq-accent) 18%, transparent), 0 0 1.2rem var(--sq-accent); }
+.sq-scene-dot {
+  width: 1.1rem; height: 1.1rem; border-radius: 50%; pointer-events: none;
+  border: 2px solid color-mix(in oklch, var(--sq-text) 35%, transparent); background: var(--sq-bg);
+  transition: scale var(--sq-dur-2) var(--sq-ease-spring), box-shadow var(--sq-dur-2) var(--sq-ease-out), border-color var(--sq-dur-1);
+}
+.sq-scene-node:is(:hover, :focus-visible) > .sq-scene-dot { scale: 1.3; border-color: var(--sq-accent); }
+.sq-scene-node:active > .sq-scene-dot { scale: 1.12; }
+.sq-scene-node:is(:hover, :focus-visible) > b { color: var(--sq-text); }
+.sq-scene-node:focus-visible { outline: 2px solid var(--sq-accent); outline-offset: 0; }
+.sq-scene-node:is([data-state="done"], [data-state="clear"]) > .sq-scene-dot { background: var(--sq-ok); border-color: var(--sq-ok); box-shadow: 0 0 .8rem color-mix(in oklch, var(--sq-ok) 60%, transparent); }
+.sq-scene-node[data-next] > .sq-scene-dot { border-color: var(--sq-accent); background: color-mix(in oklch, var(--sq-accent) 35%, var(--sq-bg)); box-shadow: 0 0 0 .35rem color-mix(in oklch, var(--sq-accent) 18%, transparent), 0 0 1.2rem var(--sq-accent); }
 .sq-scene-node > b {
-  position: absolute; top: 50%; left: 50%; translate: -50% .9rem; white-space: nowrap;
+  position: absolute; top: 50%; left: 50%; translate: -50% 1.35rem; white-space: nowrap; pointer-events: none;
   font: 600 .6rem/1 var(--sq-font-mono); letter-spacing: var(--sq-label-tracking); text-transform: uppercase; color: var(--sq-text-faint);
+  transition: color var(--sq-dur-1);
 }
 .sq-scene-node[data-next] > b { color: var(--sq-accent); }
-.sq-scene-node:nth-of-type(1) > b { translate: -50% -1.6rem; }
+.sq-scene-node:nth-of-type(1) > b { translate: -50% -2.05rem; }
+/* Calm and reduced motion: the dot still says hover by its colour, it just does not grow */
+:root[data-motion="calm"] .sq-scene-node > .sq-scene-dot { scale: none; }
+@media (prefers-reduced-motion: reduce) { .sq-scene-node > .sq-scene-dot { scale: none; } }
 .sq-scene-core { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--sq-text-muted); font: 500 .8rem/1 var(--sq-font-mono); }
 .sq-scene-core > b { font: 700 clamp(2rem, 9cqi, 3.4rem)/1 var(--sq-font-display); color: var(--sq-text); }
 
@@ -324,7 +342,7 @@
 
 /* side by side when there is room; on a narrow card the orbit sits small and faint in the top right, behind the words */
 @container sq-dash (max-width: 40rem) {
-  .sq-scene { align-content: end; }
+  .sq-dtile.sq-scene { align-content: end; }
   .sq-scene-orbit { --o: min(44cqi, 10rem); top: clamp(.6rem, 4cqi, 1.2rem); right: clamp(.4rem, 4cqi, 1rem); margin-top: 0; opacity: .7; }
   .sq-scene-node > b { display: none; }
   .sq-dash .sq-dherohead.sq-scene-head { max-width: none; }
@@ -337,7 +355,7 @@
 .sq-dash.sq-dscene:is([data-drop="3"], [data-drop="4"], [data-drop="5"]) .sq-dherohead.sq-scene-head { font-size: clamp(1.3rem, 4.4cqi, 2rem); }
 .sq-dash.sq-dscene:is([data-drop="4"], [data-drop="5"]) .sq-scene-eyebrow { display: none; }
 .sq-dash.sq-dscene[data-drop="5"] .sq-scene-orbit { display: none; }
-.sq-dash.sq-dscene[data-drop="5"] .sq-scene { padding: .8rem; }
+.sq-dash.sq-dscene[data-drop="5"] .sq-dtile.sq-scene { padding: .8rem; }
 
 /* the lean only with full motion: calm and reduced motion keep the sky still */
 :root:not([data-motion="full"]) .sq-scene-sky > * { translate: none; }

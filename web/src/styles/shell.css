@@ -458,7 +458,7 @@
   box-shadow: var(--sq-elev-1);
   transition: border-color var(--sq-dur-1), background-color var(--sq-dur-1), box-shadow var(--sq-dur-1), transform var(--sq-dur-1) var(--sq-ease-out);
 }
-.sq-opt:hover:not(:disabled) { border-color: var(--sq-accent); transform: translateY(-1px); box-shadow: var(--sq-elev-2); }
+.sq-opt:hover:not(:disabled) { border-color: var(--sq-accent); box-shadow: var(--sq-elev-2); }   /* Dec 12: no lift: a box that moves on hover can slide out from under the pointer at its edge and flicker */
 .sq-opt:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 4px var(--sq-lo); }
 /* the keycap: which key picks this option */
 .sq-key {
@@ -974,7 +974,7 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 }
 
 /* the scene's own picture (guide/Scene.tsx). The classes are the vanilla scenes' (../../src/scenes.js); the colors are tokens. */
-.sq-scene { display: block; width: 100%; height: 100%; min-height: 0; font-family: var(--sq-font-body); }
+svg.sq-scene { display: block; width: 100%; height: 100%; min-height: 0; font-family: var(--sq-font-body); }
 .sq-scene .sc { transition: opacity var(--sq-dur-4) var(--sq-ease-out), fill var(--sq-dur-4) var(--sq-ease-out), stroke var(--sq-dur-4) var(--sq-ease-out), transform var(--sq-dur-4) var(--sq-ease-out); }
 .sq-scene text.sc { animation: sq-fade var(--sq-dur-3) var(--sq-ease-out) backwards; }   /* new words fade in (Scene.tsx re-makes a text whose words changed) */
 .sq-scene text { fill: var(--sq-text); font-size: 15px; }
@@ -1043,7 +1043,7 @@ button.sq-dstep:hover { border-color: var(--sq-accent); }
 .sq-popover::backdrop { background: color-mix(in srgb, var(--sq-bg) 74%, transparent); }
 .sq-tiles { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(8.2rem, 1fr)); }
 .sq-tile { display: grid; gap: .45rem; padding: .6rem; text-align: left; background: var(--sq-bg); color: var(--sq-text); border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-m); box-shadow: var(--sq-elev-1); transition: transform var(--sq-dur-1) var(--sq-ease-out), border-color var(--sq-dur-1), box-shadow var(--sq-dur-1); }
-.sq-tile:hover { transform: translateY(-1px); box-shadow: var(--sq-elev-2); }
+.sq-tile:hover { border-color: var(--sq-accent); box-shadow: var(--sq-elev-2); }   /* Dec 12: no lift (see .sq-opt:hover) */
 .sq-tile[aria-pressed="true"] { border-color: var(--sq-accent); box-shadow: 0 0 0 1px var(--sq-accent), var(--sq-elev-1); }
 .sq-tile i { width: .8rem; height: .8rem; border-radius: 50%; display: inline-block; }
 .sq-seg { display: inline-flex; border: 1px solid var(--sq-border-strong); border-radius: var(--sq-radius-s); overflow: hidden; background: var(--sq-well); box-shadow: inset 0 1px 2px var(--sq-lo); }

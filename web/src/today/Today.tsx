@@ -117,6 +117,9 @@ function Scene({ t, a, more, onMore }: { t: Today; a: TodayActions; more: boolea
           {t.steps.map((s, i) => (
             <button key={s.id} type="button" className="sq-scene-node" style={{ '--k': i }} data-step={s.id} data-state={s.state} data-next={s.id === t.nextStep || undefined}
               onClick={() => stepGo(s, t, a)} aria-label={`${STEP_NAMES[i]}: ${STEP_SAYS[s.state]} ${s.detail}`} title={`${STEP_NAMES[i]} · ${s.detail}`}>
+              {/* Dec 12 (Alei): the button is a fixed, generous hit circle that never moves or scales; only this dot
+                  inside it grows and glows on hover, so the pointer can never fall off it */}
+              <i className="sq-scene-dot" aria-hidden="true" />
               <b aria-hidden="true">{STEP_NAMES[i]}</b>
             </button>
           ))}
