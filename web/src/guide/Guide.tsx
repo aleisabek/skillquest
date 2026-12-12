@@ -127,27 +127,59 @@ function Chapters({ lessonId, pages, page }: { lessonId: string; pages: PageKind
    column flows into a second one beside it, out of sight; `sub` slides the row of columns along. So the text keeps its
    size on every screen, and a small screen simply has more pages. The only thing read back from the layout is how
    many columns there are. `k` must change whenever the content does (section, something revealed, text size). */
-function Paged({ sub, onParts, k, children }: { sub: number; onParts: (n: number) => void; k: string; children: ReactNode }) {
+/* Dec 12 (hub, for Alei): a SHORT section ("Why it matters" is often two lines) left most of a big pane empty. With
+   `grow`, its text is set larger, up to GROW_MAX times the lesson size (and never past 1.7rem, in CSS), until it fills
+   about GROW_FILL of the page's height. Only a section that fits on one page grows, so the page count never changes.
+   It is measured in the layout effect, before the page is painted, so the size never jumps while stepping, and it is
+   never animated (Calm and reduced motion included). Sections with something to reveal do not grow: the text would
+   shrink when the answer opened. */
+const GROW_MAX = 1.5, GROW_FILL = 0.85;
+function Paged({ sub, onParts, k, grow = false, children }: { sub: number; onParts: (n: number) => void; k: string; grow?: boolean; children: ReactNode }) {
   const flow = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = flow.current;
-    if (!el) return;
+    const el = flow.current, view = el?.parentElement, room = view?.parentElement;
+    if (!el || !view || !room) return;
     const count = () => {
       const gap = parseFloat(getComputedStyle(el).columnGap) || 0, w = el.clientWidth;
       onParts(w > 0 ? Math.max(1, Math.round((el.scrollWidth + gap) / (w + gap))) : 1);
     };
-    count();
-    const ro = new ResizeObserver(count);   // the box is sized by the layout, never by the content: a resize means the room changed
-    ro.observe(el);
+    /* one column, and the content's height within the fill line. Layout offsets, not rects: the page's entrance and
+       the lines rising in are transforms, and they must not count. (.sq-ls-flow is position: relative, the offset parent.) */
+    const fits = () => {
+      if (el.scrollWidth > el.clientWidth + 1 || el.clientHeight <= 0) return false;
+      let bottom = 0;
+      for (const c of el.children) if (c instanceof HTMLElement) bottom = Math.max(bottom, c.offsetTop + c.offsetHeight);
+      return bottom <= el.clientHeight * GROW_FILL;
+    };
+    let roomSize = '';
+    const fit = () => {
+      roomSize = `${room.clientWidth}x${room.clientHeight}`;
+      view.style.setProperty('--grow', '1');
+      if (!grow || !fits()) return;
+      let lo = 1, hi = GROW_MAX;   // six halvings: within 1% of the largest size that fits
+      for (let i = 0; i < 6; i++) {
+        const mid = (lo + hi) / 2;
+        view.style.setProperty('--grow', mid.toFixed(3));
+        if (fits()) lo = mid; else hi = mid;
+      }
+      view.style.setProperty('--grow', lo.toFixed(3));
+    };
+    fit(); count();
+    /* the room is sized by the layout, never by the content: when it changes, the size is measured again. The flow's
+       own box follows the text size (its 70ch line), so it only recounts the pages. */
+    const ro = new ResizeObserver(() => { if (roomSize !== `${room.clientWidth}x${room.clientHeight}`) fit(); count(); });
+    ro.observe(el); ro.observe(room);
     // and anything revealed inside it (an answer, a connection) is counted again, whether or not `k` knew about it
-    const mo = new MutationObserver(count);
+    const mo = new MutationObserver(() => { fit(); count(); });
     mo.observe(el, { childList: true, subtree: true, characterData: true });
     let live = true;
-    void document.fonts.ready.then(() => { if (live) count(); });
+    void document.fonts.ready.then(() => { if (live) { fit(); count(); } });
     return () => { live = false; ro.disconnect(); mo.disconnect(); };
-  }, [k, onParts]);
+  }, [k, onParts, grow]);
   return <div className="sq-ls-view"><div ref={flow} className="sq-ls-flow" style={{ '--p': sub }}>{children}</div></div>;
 }
+/** the sections that may grow: plain reading, nothing in them opens or changes size later */
+const GROWS: ReadonlySet<PageKind> = new Set(['why', 'idea', 'seen', 'example', 'prevent', 'detect', 'mistakes']);
 
 /* ---------- the sections ---------- */
 function Watch({ guide }: { guide: Guide }) {
@@ -345,7 +377,7 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
           {kind === 'watch' ? <Watch guide={guide} />
             : kind === 'recall' ? <Recall guide={guide} lesson={lesson} />
               : (
-                <Paged key={`${lesson.id}:${kind}`} sub={sub} onParts={guide.setParts} k={`${lesson.id}:${kind}:${guide.spotShown}:${guide.sayShown}:${prefs.textSize}`}>
+                <Paged key={`${lesson.id}:${kind}`} sub={sub} onParts={guide.setParts} grow={GROWS.has(kind)} k={`${lesson.id}:${kind}:${guide.spotShown}:${guide.sayShown}:${prefs.textSize}`}>
                   <Section guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} onPath={onPath} />
                 </Paged>
               )}
@@ -357,10 +389,23 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
 
 /** The stage: one wide card. The list and the lesson sit side by side when the card is wide, one at a time when it is not. */
 export function GuideStage({ guide, onLab, onPractice, onPath }: { guide: Guide; onLab: (id: string) => void; onPractice: (id: string) => void; onPath?: (id: PathId) => void }) {
-  const { lesson } = guide;
+  const { lesson, view, setView } = guide;
+  /* Dec 12: `view` only means something on a narrow card (one pane at a time). If the card turns wide while the list
+     was the pane showing, the lesson is showing too, so the view goes back to "lesson" and the dock's main button says
+     Next again instead of "Open lesson". The CSS decides wide or narrow; this only asks whether the lesson is drawn. */
+  const card = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el || view !== 'list') return;
+    const check = () => { if (el.querySelector('.sq-wb-lab')?.getClientRects().length) setView('lesson'); };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view, setView]);
   return (
     // data-enter is set once, here: the card rises when the screen is opened (spec section 14.5)
-    <section className="sq-frame sq-panel" data-size="wide" data-view={guide.view} data-enter="rise" aria-label="Guide: lessons">
+    <section ref={card} className="sq-frame sq-panel" data-size="wide" data-view={guide.view} data-enter="rise" aria-label="Guide: lessons">
       <header className="sq-framehead">
         <span className="sq-mode" data-mode="lesson" role="img" aria-label="Lesson: read it a section at a time, then say it in your own words" title="Lesson: read it a section at a time, then say it in your own words">
           <Icon d={ICON} /><span>Lesson</span>

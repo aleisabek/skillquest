@@ -537,6 +537,11 @@
 .sq-rich p { margin: 0 0 .5em; }
 .sq-rich > :last-child { margin-bottom: 0; }
 .sq-rich ul { margin: .2em 0; padding-left: 1.2em; list-style: square; }
+/* Dec 12: lists marked class="clean" (most lessons) had a terminal "$ " in the old app. A small, muted monospace "$"
+   as the list's own marker (it sits on the line's baseline, in the list's left margin, and splits across a lesson's
+   columns like any list item). */
+.sq-rich ul.clean { list-style-type: "$ "; }   /* two monospace characters at .8em: about 1em, inside the list's 1.2em padding */
+.sq-rich ul.clean > li::marker { font-family: var(--sq-font-mono); font-size: .8em; font-weight: 600; color: var(--sq-text-muted); }
 .sq-rich .ps { display: block; margin-top: .7em; font-size: .82em; color: var(--sq-text-muted); }
 .sq-rich .small { font-size: .82em; color: var(--sq-text-muted); }   /* the old app's side note (Incident Response's lifecycle note) */
 /* Data tables in question and lesson text (tableHTML() in src/engine.js: <div class="tw"><table class="res">). Dec 8
@@ -727,10 +732,15 @@
 .sq-ls-stage { font-size: clamp(.95rem, min(.6rem + .85cqi, 3.4cqb), 1.2rem); }
 .sq-ls-page { min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .sq-ls-view { min-width: 0; min-height: 0; overflow: hidden; width: 100%; max-width: 70ch; justify-self: start; }
+/* Dec 12: a short section's text grows to fill more of the page (--grow, measured per section by Paged in Guide.tsx):
+   at most 1.5 times the lesson size and never past 1.7rem. The 70ch line grows with it, so a line keeps its length in
+   characters. Never transitioned: the size is set before the page is painted. */
+.sq-ls-view { font-size: min(calc(1em * var(--grow, 1)), max(1em, 1.7rem)); }
 @media (min-aspect-ratio: 21/9) and (min-width: 2000px) { .sq-ls-view { max-width: 76ch; } }   /* an ultrawide's card is wider still */
 /* Columns exactly as wide as the page, 2rem apart. --p is the column showing: the row of columns moves one page width
    (100% of this element) plus the gap for each. Nothing is animated here; the page's entrance is on .sq-ls-page. */
 .sq-ls-flow {
+  position: relative;   /* the offset parent Paged measures a short section's height against */
   height: 100%; column-count: 1; column-gap: 2rem; column-fill: auto; line-height: 1.6;
   translate: calc(var(--p, 0) * (-100% - 2rem)) 0;
 }
