@@ -163,6 +163,12 @@ export default function App() {
       if (el?.closest('input, textarea, select, [contenteditable], [popover]')) return;     // typing, or the look picker
       const k = e.key.toLowerCase();
       if (k === 't') { nextTheme(); return; }
+      /* Dec 12 (Alei): [ hides or shows the list on any list page, only where its tab shows (a wide card) */
+      if (k === '[' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tab = [...document.querySelectorAll<HTMLButtonElement>('.sq-wb-tab')].find(t => t.getClientRects().length);
+        if (tab) { e.preventDefault(); tab.click(); }
+        return;
+      }
       /* a drill: the keys press the controls that show them (a keycap on an option, H and Enter in the dock), so a
          key does exactly what that click does, and nothing when it is disabled */
       if (drill) {
@@ -191,8 +197,6 @@ export default function App() {
         return;
       }
       if (onGuide) {
-        /* [ hides or shows the lesson list, only where its tab shows (a wide card) */
-        if (k === '[' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (document.querySelector('.sq-wb-tab')?.getClientRects().length) { e.preventDefault(); guide.setMenuOpen(!guide.menuOpen); } return; }
         if ((k === 'enter' || k === ' ') && el?.closest('button, summary')) return;           // let the focused control act
         if (k === 'enter' || k === 'arrowright') { pressKey(k); guide.main(); }
         else if (k === 'arrowleft') { pressKey(k); guide.back(); }

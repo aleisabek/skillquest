@@ -9,6 +9,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useMilestones } from '../motion/hooks';
 import { TermLines, VerifyBadge } from '../motion/primitives';
 import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
+import { ListTab, useListMenu } from '../shell/ListTab';
 import { LAB_SETUP, type Lab, type Labs, type TermLine } from './labs';
 import { PERM, PermInspector, PermLabStep } from '../paths/perm';
 
@@ -40,7 +41,7 @@ function Setup({ bench, onPractice }: { bench: Labs; onPractice?: () => void }) 
 
 function LabList({ bench, onPractice }: { bench: Labs; onPractice?: () => void }) {
   return (
-    <div className="sq-wb-list">
+    <div className="sq-wb-list" id="sq-lab-list">
       {/* rows arrive one after another; --i is set here because the list is longer than the twelve motion.css numbers */}
       <div className="sq-rows sq-m-stagger" role="list" aria-label="Labs">
         {bench.labs.map((l, n) => {
@@ -169,6 +170,7 @@ function Bench({ bench, lab, onPractice, onStudy }: { bench: Labs; lab: Lab; onP
 /** The stage: one wide card. The list and the bench sit side by side when the card is wide, one at a time when it is not. */
 export function HandsOnStage({ bench, tabs, onPractice, onStudy }: { bench: Labs; tabs?: ReactNode; onPractice?: () => void; onStudy?: () => void }) {
   const { lab } = bench;
+  const [menu, setMenu] = useListMenu('labs');
   return (
     // data-enter is set once, here: the card rises when the screen is opened (spec section 14.5, Labs)
     <section className="sq-frame sq-panel" data-size="wide" data-view={bench.view} data-enter="rise" aria-label="Hands-on labs">
@@ -183,9 +185,10 @@ export function HandsOnStage({ bench, tabs, onPractice, onStudy }: { bench: Labs
         </span>
         {tabs}
       </header>
-      <div className="sq-wb">
+      <div className="sq-wb" data-menu={menu ? 'open' : 'closed'}>
         <LabList bench={bench} onPractice={onPractice} />
         {lab && <Bench bench={bench} lab={lab} onPractice={onPractice} onStudy={onStudy} />}
+        <ListTab open={menu} onToggle={setMenu} controls="sq-lab-list" noun="lab list" word="Labs" />
       </div>
     </section>
   );

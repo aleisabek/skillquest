@@ -16,6 +16,7 @@ import { engine } from '../engine/engine';
 import { useEnter, useMilestones } from '../motion/hooks';
 import { CHAPTERS, chaptersOf } from './chapters';
 import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
+import { ListTab } from '../shell/ListTab';
 import { Rich } from '../study/StudyStage';
 import { useTheme } from '../theme/ThemeProvider';
 import { PAGE_TITLE, SCENE_REPLY, type Guide, type PageKind } from './lessons';
@@ -151,18 +152,36 @@ function Paged({ sub, onParts, k, grow = false, children }: { sub: number; onPar
       for (const c of el.children) if (c instanceof HTMLElement) bottom = Math.max(bottom, c.offsetTop + c.offsetHeight);
       return bottom <= el.clientHeight * GROW_FILL;
     };
+    /* Dec 12 (Alei): a page that fits with room to spare sits lower, so its text is not stuck to the top of a big
+       empty pane: --lift moves it down by half the room left (at most a fifth of the page). A translate, so it never
+       changes the layout that is measured. When something opens on the page (an answer, a connection) the lift may
+       only shrink, so nothing jumps down under the pointer. */
+    let lift = 0;
+    const spare = () => {
+      if (el.scrollWidth > el.clientWidth + 1) return 0;
+      let bottom = 0;
+      for (const c of el.children) if (c instanceof HTMLElement) bottom = Math.max(bottom, c.offsetTop + c.offsetHeight);
+      return Math.max(0, el.clientHeight - bottom);
+    };
+    const place = (fresh: boolean) => {
+      const want = Math.min(spare() / 2, el.clientHeight * 0.2);
+      lift = fresh ? want : Math.min(lift, want);
+      el.style.setProperty('--lift', `${Math.floor(lift)}px`);
+    };
     let roomSize = '';
-    const fit = () => {
+    const fit = (fresh = true) => {
       roomSize = `${room.clientWidth}x${room.clientHeight}`;
       view.style.setProperty('--grow', '1');
-      if (!grow || !fits()) return;
-      let lo = 1, hi = GROW_MAX;   // six halvings: within 1% of the largest size that fits
-      for (let i = 0; i < 6; i++) {
-        const mid = (lo + hi) / 2;
-        view.style.setProperty('--grow', mid.toFixed(3));
-        if (fits()) lo = mid; else hi = mid;
+      if (grow && fits()) {
+        let lo = 1, hi = GROW_MAX;   // six halvings: within 1% of the largest size that fits
+        for (let i = 0; i < 6; i++) {
+          const mid = (lo + hi) / 2;
+          view.style.setProperty('--grow', mid.toFixed(3));
+          if (fits()) lo = mid; else hi = mid;
+        }
+        view.style.setProperty('--grow', lo.toFixed(3));
       }
-      view.style.setProperty('--grow', lo.toFixed(3));
+      place(fresh);
     };
     fit(); count();
     /* the room is sized by the layout, never by the content: when it changes, the size is measured again. The flow's
@@ -170,7 +189,7 @@ function Paged({ sub, onParts, k, grow = false, children }: { sub: number; onPar
     const ro = new ResizeObserver(() => { if (roomSize !== `${room.clientWidth}x${room.clientHeight}`) fit(); count(); });
     ro.observe(el); ro.observe(room);
     // and anything revealed inside it (an answer, a connection) is counted again, whether or not `k` knew about it
-    const mo = new MutationObserver(() => { fit(); count(); });
+    const mo = new MutationObserver(() => { fit(false); count(); });
     mo.observe(el, { childList: true, subtree: true, characterData: true });
     let live = true;
     void document.fonts.ready.then(() => { if (live) { fit(); count(); } });
@@ -189,7 +208,9 @@ function Watch({ guide }: { guide: Guide }) {
   const ask = now.ask;
   return (
     <div className="sq-ls-watch">
-      <ScenePicture scene={scene} step={step} />
+      {/* Dec 12 (Alei): the picture sits in its own frame, centred, and scales to fill it; on a wide pane the
+          caption strip moves beside it (shell.css), so a tall diagram gets the pane's whole height */}
+      <div className="sq-ls-pic"><ScenePicture scene={scene} step={step} /></div>
       {/* a fixed-height strip under the picture (spec section 6): the picture never changes size from step to step */}
       <div className="sq-ls-strip">
         <SceneCaption say={now.say} />
@@ -328,7 +349,7 @@ function Section({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide; l
 }
 
 /* ---------- the lesson pane ---------- */
-function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void; onPath?: (id: PathId) => void }) {
+function LessonPane({ guide, lesson, onLab, onPractice, onPath, big, onBig }: { guide: Guide; lesson: Lesson; onLab: (id: string) => void; onPractice: (id: string) => void; onPath?: (id: PathId) => void; big: boolean; onBig: () => void }) {
   const { prefs } = useTheme();
   const { kind, page, pages, sub, parts } = guide;
   const read = guide.readOn(lesson.id);
@@ -371,6 +392,12 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
           {parts > 1 && <> · page <b>{sub + 1}</b>/{parts}</>}
           {kind === 'watch' && <> · step <b>{guide.step + 1}</b>/{guide.lastStep + 1}</>}
         </span>
+        {/* Dec 12 (Alei): make the page bigger: the list and the lesson's heading rows step aside and the page (a
+            demo, a table, an answer) takes the whole card. Esc or the same button brings them back. */}
+        <button type="button" className="sq-btn sq-ls-big" data-kind="quiet" aria-pressed={big} onClick={onBig}
+          title={big ? 'Back to the normal size (Esc)' : 'Make the page bigger'}>
+          <span aria-hidden="true">{big ? '⤡' : '⤢'}</span><span className="sq-pillword">{big ? ' Smaller' : ' Bigger'}</span>
+        </button>
       </div>
       <div className="sq-ls-stage">
         <div ref={pageBox} className="sq-ls-page" data-reveal={fresh || undefined}>
@@ -390,6 +417,13 @@ function LessonPane({ guide, lesson, onLab, onPractice, onPath }: { guide: Guide
 /** The stage: one wide card. The list and the lesson sit side by side when the card is wide, one at a time when it is not. */
 export function GuideStage({ guide, onLab, onPractice, onPath }: { guide: Guide; onLab: (id: string) => void; onPractice: (id: string) => void; onPath?: (id: PathId) => void }) {
   const { lesson, view, setView } = guide;
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    if (!big) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as HTMLElement | null)?.closest?.('input, textarea, select')) { e.stopPropagation(); setBig(false); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [big]);
   /* Dec 12: `view` only means something on a narrow card (one pane at a time). If the card turns wide while the list
      was the pane showing, the lesson is showing too, so the view goes back to "lesson" and the dock's main button says
      Next again instead of "Open lesson". The CSS decides wide or narrow; this only asks whether the lesson is drawn. */
@@ -418,15 +452,10 @@ export function GuideStage({ guide, onLab, onPractice, onPath }: { guide: Guide;
       </header>
       {/* data-menu: on a wide card the list can be hidden (the tab on its edge, or the [ key), and the lesson takes the
           whole card. A narrow card shows one pane at a time, keeps "‹ All lessons" and has no tab (shell.css). */}
-      <div className="sq-wb" data-menu={guide.menuOpen ? 'open' : 'closed'}>
+      <div className="sq-wb" data-menu={guide.menuOpen ? 'open' : 'closed'} data-big={big || undefined}>
         <LessonList guide={guide} />
-        {lesson && <LessonPane guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} onPath={onPath} />}
-        <button type="button" className="sq-wb-tab" aria-controls="sq-lesson-list" aria-expanded={guide.menuOpen}
-          aria-label={guide.menuOpen ? 'Hide the lesson list' : 'Show the lesson list'}
-          title={guide.menuOpen ? 'Hide the lesson list  [' : 'Show the lesson list  ['} onClick={() => guide.setMenuOpen(!guide.menuOpen)}>
-          <span className="sq-wb-tabarrow" aria-hidden="true">{guide.menuOpen ? '‹' : '›'}</span>
-          <span className="sq-wb-tabword" aria-hidden="true">Lessons</span>
-        </button>
+        {lesson && <LessonPane guide={guide} lesson={lesson} onLab={onLab} onPractice={onPractice} onPath={onPath} big={big} onBig={() => setBig(b => !b)} />}
+        <ListTab open={guide.menuOpen} onToggle={guide.setMenuOpen} controls="sq-lesson-list" noun="lesson list" word="Lessons" />
       </div>
     </section>
   );
@@ -446,6 +475,7 @@ export function GuideDock({ guide }: { guide: Guide }) {
      moves the focus to it, first showing it if it was hidden with the tab. The CSS knows which (the same question
      AppShell asks about the scrim). */
   const toList = () => {
+    document.querySelector<HTMLButtonElement>('.sq-wb[data-big] .sq-ls-big')?.click();   // leave Bigger first: the list is behind it
     const list = document.querySelector<HTMLElement>('.sq-wb-list');
     if (list && !list.getClientRects().length) { guide.setView('list'); return; }
     const focus = () => list?.querySelector<HTMLElement>('[aria-current="true"]')?.focus();

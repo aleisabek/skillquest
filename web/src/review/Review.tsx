@@ -8,6 +8,7 @@
 import { useRef } from 'react';
 import { useGlide } from '../motion/hooks';
 import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
+import { ListTab, useListMenu } from '../shell/ListTab';
 import { Rich } from '../study/StudyStage';
 import { FILTERS, type Counts, type Review, type Row } from './journal';
 import { dueCardCount } from '../state/record';
@@ -47,7 +48,7 @@ function List({ r, onStudy, onDueCards }: { r: Review; onStudy: () => void; onDu
   const glide = useGlide(seg, '[aria-pressed="true"]', r.filter);
   const cardsDue = dueCardCount();   // re-read on every render: the store re-renders this screen on each save
   return (
-    <div className="sq-wb-list">
+    <div className="sq-wb-list" id="sq-review-list">
       {/* the counts belong to a populated journal; at zero due the other pane leads with the next review instead */}
       {!r.clear && <MasteryBar c={r.total} />}
       {/* R-08: due FLASHCARDS are not in the journal, so they get their own count and their own way in */}
@@ -170,6 +171,7 @@ function RetryCard({ r }: { r: Review }) {
 
 export function ReviewStage({ review: r, onStudy, onDueCards }: { review: Review; onStudy: () => void; onDueCards: () => void }) {
   const { row } = r;
+  const [menu, setMenu] = useListMenu('review');
   return (
     <section className="sq-frame sq-panel" data-size="wide" data-view={r.view === 'item' ? 'lab' : 'list'} data-enter="rise" aria-label="Review">
       <header className="sq-framehead">
@@ -182,8 +184,9 @@ export function ReviewStage({ review: r, onStudy, onDueCards }: { review: Review
           {r.counts.due + r.counts.fading ? '◐' : '✓'}<span className="sq-pillword">due</span><b>{r.counts.due + r.counts.fading}</b>
         </span>
       </header>
-      <div className="sq-wb">
+      <div className="sq-wb" data-menu={menu ? 'open' : 'closed'}>
         <List r={r} onStudy={onStudy} onDueCards={onDueCards} />
+        <ListTab open={menu} onToggle={setMenu} controls="sq-review-list" noun="review list" word="List" />
         <div className="sq-wb-lab sq-rv-item" aria-live="polite">
           {row ? (r.retry ? <RetryCard r={r} /> : <Detail row={row} />)
             : r.rows.length ? <p className="sq-dsmall">Choose an item in the list to see it or retry it.</p>

@@ -7,6 +7,7 @@ import { useRef, type ReactNode } from 'react';
 import { useGlide } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
 import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
+import { ListTab, useListMenu } from '../shell/ListTab';
 import { setExamDate } from '../state/record';
 import type { Goal, GoalItem, JobPrep } from './goals';
 import { focusDomain } from './lever';
@@ -40,7 +41,7 @@ function JobTabs({ list, onList }: { list: JobList; onList: (l: JobList) => void
 }
 function GoalList({ j, list, practice }: { j: JobPrep; list: JobList; practice: ReactNode }) {
   return (
-    <div className="sq-wb-list" data-list={list}>
+    <div className="sq-wb-list" id="sq-goal-list" data-list={list}>
       {list === 'practice' ? practice : <>
       <span className="sq-label">Goals · retained now</span>
       <div className="sq-rows sq-m-stagger" role="list" aria-label="Goals">
@@ -156,6 +157,7 @@ function GoalPane({ j, g, onStudy }: { j: JobPrep; g: Goal; onStudy: (tid: strin
 }
 
 export function JobPrepStage({ jobprep: j, onStudy, list, onList, practice }: { jobprep: JobPrep; onStudy: (tid: string) => void; list: JobList; onList: (l: JobList) => void; practice: ReactNode }) {
+  const [menu, setMenu] = useListMenu('jobprep');
   return (
     <section className="sq-frame sq-panel" data-size="wide" data-view={j.view === 'goal' ? 'lab' : 'list'} data-enter="rise" aria-label="Job prep">
       <header className="sq-framehead">
@@ -167,9 +169,10 @@ export function JobPrepStage({ jobprep: j, onStudy, list, onList, practice }: { 
         <span className="sq-pill" data-priority="2" title="Security+ exam countdown">SY0-701 <b>{j.examDays === null ? 'no date' : j.examDays >= 0 ? `T-${j.examDays}d` : 'passed'}</b></span>
         <JobTabs list={list} onList={onList} />
       </header>
-      <div className="sq-wb">
+      <div className="sq-wb" data-menu={menu ? 'open' : 'closed'}>
         <GoalList j={j} list={list} practice={practice} />
         {j.goal && <GoalPane j={j} g={j.goal} onStudy={onStudy} />}
+        <ListTab open={menu} onToggle={setMenu} controls="sq-goal-list" noun="goal list" word={list === 'practice' ? 'Practice' : 'Goals'} />
       </div>
     </section>
   );

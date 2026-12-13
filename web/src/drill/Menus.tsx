@@ -4,6 +4,7 @@ import { useRef, type ReactNode } from 'react';
 import { useGlide } from '../motion/hooks';
 import { CERTS, SCEN, SGEN, TGEN } from '../engine/engine';
 import { Crumbs, Icon, pad } from '../shell/AppShell';
+import { ListTab, useListMenu } from '../shell/ListTab';
 import { examHistory, ivCategories, PBQ_ROUND, solvedCount, ticketBest, type Drills } from './drills';
 
 export type HandsTab = 'labs' | 'term' | 'sql';
@@ -48,6 +49,7 @@ export function ConsoleStage({ kind, drills: d, tabs, view }: { kind: 'term' | '
   const c = CONSOLE[kind], go = kind === 'term' ? d.start.term : d.start.sql;
   const l1 = solvedCount(kind, 1), l2 = solvedCount(kind, 2);
   /* a skill can have several generators, at one level or both: one row per skill (a set draws from all of them) */
+  const [menu, setMenu] = useListMenu('console');
   const skills = [...c.gens().reduce((m, s) => m.set(s.sk, [...new Set([...(m.get(s.sk) ?? []), s.lv])].sort()), new Map<string, number[]>())]
     .map(([sk, lvs]) => ({ sk, lv: lvs.join(' and ') }));
   return (
@@ -57,8 +59,8 @@ export function ConsoleStage({ kind, drills: d, tabs, view }: { kind: 'term' | '
         <Crumbs items={['Hands-on', `${c.name} · In-browser practice`]} />
         {tabs}
       </header>
-      <div className="sq-wb">
-        <div className="sq-wb-list">
+      <div className="sq-wb" data-menu={menu ? 'open' : 'closed'}>
+        <div className="sq-wb-list" id="sq-set-list">
           <span className="sq-label">Sets of 8 · by level</span>
           <p className="sq-wb-goal">{c.what}</p>
           <div className="sq-rows sq-m-stagger" role="list" aria-label={`${c.name} sets`}>
@@ -79,6 +81,7 @@ export function ConsoleStage({ kind, drills: d, tabs, view }: { kind: 'term' | '
             {skills.map(s => <Row key={s.sk} name={s.sk} sub={`Level ${s.lv}`} attr={{ 'data-skill': s.sk }} go={() => go(0, s.sk)} label="Drill" title={`A set of 8 freshly generated ${s.sk} tasks`} />)}
           </div>
         </div>
+        <ListTab open={menu} onToggle={setMenu} controls="sq-set-list" noun="list of sets" word="Sets" />
       </div>
     </section>
   );

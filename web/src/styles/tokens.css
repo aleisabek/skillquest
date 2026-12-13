@@ -135,3 +135,8 @@
   }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Dec 12 (Alei): on a big screen (a 1080p monitor or larger) an 800px study card sat small in a wide, empty stage.
+   There it may be 60rem wide. Its body still fits by the same ladder (study/fit.ts); the 50rem rule above stays for
+   laptops and smaller. */
+@media (min-width: 1600px) and (min-height: 900px) { :root { --sq-card-max: 60rem; } }

@@ -9,6 +9,7 @@ import { DB, IV, PBQ_STATION, SCEN, type Cell } from '../engine/engine';
 import { trailingRight, useEnter, useMilestones, type Enter } from '../motion/hooks';
 import { Dial } from '../motion/primitives';
 import { Crumbs, Icon, pad, SCREENS } from '../shell/AppShell';
+import { ListTab, useListMenu } from '../shell/ListTab';
 import { hasArtifact, Rich } from '../study/StudyStage';
 import { useFit } from '../study/fit';
 import { useTheme } from '../theme/ThemeProvider';
@@ -375,9 +376,11 @@ function ExamBody({ r, d }: { r: ExamRun; d: Drills }) {
 }
 function ExamReport({ r, d }: { r: ExamRun; d: Drills }) {
   const rep = r.report!;
+  const [menu, setMenu] = useListMenu('exam-report');
   return (
-    <div className="sq-wb">
-      <div className="sq-wb-list">
+    <div className="sq-wb" data-menu={menu ? 'open' : 'closed'}>
+      <ListTab open={menu} onToggle={setMenu} controls="sq-exam-summary" noun="results summary" word="Summary" />
+      <div className="sq-wb-list" id="sq-exam-summary">
         <div className="sq-wb-head">
           <div className="sq-zone"><span className="sq-label">Partial practice results</span>
             <h2 className="sq-wb-title">{rep.right} / {rep.n} on what this practice covers</h2>
