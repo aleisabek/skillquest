@@ -620,7 +620,7 @@
 }
 /* Dec 12 (Alei): Bigger (guide/Guide.tsx): the list and the lesson's heading rows step aside, the page takes the card.
    The caption row (where you are, and the button back) stays. */
-.sq-btn.sq-ls-big { flex: none; min-height: 1.9rem; padding: .15rem .6rem; font-size: .78rem; }
+.sq-btn.sq-ls-big { flex: none; min-height: 1.65rem; margin-block: -.35rem; padding: .1rem .6rem; font-size: .78rem; }   /* the negative margin: the button never makes the caption row taller (a short pane needs every pixel) */
 @container sq-card (width > 46rem) {
   .sq-wb[data-big] { grid-template-columns: 0px minmax(0, 1fr); }
   .sq-wb[data-big] > .sq-wb-list { visibility: hidden; opacity: 0; padding-inline: 0; border-right: 0; overflow: hidden; }
@@ -827,6 +827,7 @@
 /* A short pane (a phone, or a short laptop window) gives the room to the page: first the line above the title goes,
    then, on the scene's page only, the title and the route too. The caption line under them still says where you are. */
 @container sq-lesson (max-height: 30rem) {
+  .sq-ls-pic { padding: .2rem; }   /* the demo's frame gives its padding back to the picture */
   .sq-ls > .sq-wb-head .sq-label { display: none; }
   .sq-ls > .sq-wb-head .sq-wb-title { font-size: 1.05em; }
   .sq-ls[data-kind="watch"] > .sq-wb-head, .sq-ls[data-kind="watch"] > .sq-ls-route { display: none; }
@@ -835,6 +836,7 @@
 /* a very short pane (a short laptop window in Classic, larger text): the picture keeps a readable size, the strip
    under it gives up a line (it scrolls its own words, never the page) */
 @container sq-lesson (max-height: 18rem) {
+  .sq-ls-pic { padding: 0; border-color: transparent; background: none; }
   .sq-ls-strip { height: 4.8em; }
 }
 /* A narrow, tall pane (a phone at 360-390): a wide diagram drawn at full height would sit in empty bands above and

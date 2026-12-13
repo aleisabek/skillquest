@@ -156,7 +156,7 @@ const WALK = async (LABS, GUIDE) => {
           if (shell.dataset.nav !== 'closed') say('the nav did not close');
           lookBtn('Full').click(); await frame();
         }
-        const cardMax = parseFloat(getComputedStyle(document.documentElement).fontSize) * 50;
+        const cardMax = parseFloat(getComputedStyle(document.documentElement).fontSize) * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sq-card-max')) || 50);   // the token in rem: 50, or 60 on a 1080p screen or larger (Dec 12)
         let home = null, stillAt = null;
         for (let n = 0; n < 60; n++) {
           await frame();
