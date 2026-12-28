@@ -83,7 +83,10 @@ for (const [id, n] of [['secplus8', 5], ['secplus', 5], ['netplus', 4]]) for (le
       and every answer still has 3 wrong options left once its "not" list is removed */
 for (const [name, [rows, ALL]] of Object.entries(T.TABLES)) {
   const seen = new Set();
-  for (const [s, a, not] of rows) {
+  for (const [s, a, not, , near] of rows) {
+    /* close options: real options, never the answer, never on the "not" list, and at least three of them */
+    if (near && (near.length < 3 || new Set(near).size !== near.length || near.some(x => !ALL.includes(x) || x === a || (not || []).includes(x)))) fail(name, 'bad close options for', a, near.join(', '));
+    if (!near && new Set(ALL).size > 4) fail(name, 'has', new Set(ALL).size, 'options, so each situation needs its close ones listed:', s.slice(0, 60));
     if (seen.has(s)) fail(name, 'repeats a situation:', s.slice(0, 60)); seen.add(s);
     if (!ALL.includes(a)) fail(name, 'answer not among the options:', a);
     for (const x of not || []) if (!ALL.includes(x)) fail(name, '"not" names something that is never offered:', x);
